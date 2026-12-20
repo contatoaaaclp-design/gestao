@@ -1,5 +1,7 @@
 # Gestão
 
+**[Guia de uso e pendências](docs/GUIA-DO-GESTAO.md)** — primeiro acesso, quadros, permissões, Muse, anexos, Agenda, PWA, backup e manutenção; inclui a situação de produção conferida em 20/12/2026.
+
 O visual original foi restaurado, com identidade roxa e navegação anterior. A estrutura e os dados importados continuam preservados. [Registro da configuração funcional](docs/MARINE-2027.md).
 
 Sistema interno em português para projetos, CRM, desenvolvimento e atendimento. Interface própria inspirada nos fluxos do monday, com Firebase, arquivos privados no Supabase e API para um conector personalizado do aplicativo Muse.

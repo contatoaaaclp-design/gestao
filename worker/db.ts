@@ -1,6 +1,6 @@
 import { importPKCS8, SignJWT } from "jose";
 export interface Env {
-  ASSETS: Fetcher;
+  ASSETS: Pick<Fetcher, "fetch">;
   FIREBASE_PROJECT_ID: string;
   FIREBASE_CLIENT_EMAIL: string;
   FIREBASE_PRIVATE_KEY: string;

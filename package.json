@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "config:init": "node scripts/config-env.mjs init",
+    "config:check": "node scripts/config-env.mjs check",
+    "config:cloudflare": "node scripts/config-env.mjs cloudflare",
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
     "test:pwa": "playwright test --config playwright.pwa.config.ts",

@@ -19,3 +19,12 @@ As últimas alterações visuais de apresentação das datas foram verificadas n
 - Instalação efetiva na tela inicial e comportamento no Safari precisam de confirmação em dispositivos reais após a publicação HTTPS.
 
 Ainda dependem das contas e credenciais da empresa: publicação, login real, envio/recebimento Google, sincronização GitHub, upload Supabase, conector no aplicativo Muse, migração do monday e restauração completa em ambiente de homologação. Testes locais e de emulador não comprovam esses fluxos de produção.
+
+## Configuração Firebase/Cloudflare — 20/12/2026
+
+- 33 testes de domínio/backend aprovados, incluindo quatro testes da entrada alternativa Vercel: preservação de rota, ausência de segredo no status, autorização do cron e resposta JSON para rotas inexistentes.
+- TypeScript/Vite e os 12 testes PWA passaram com a configuração pública real do aplicativo Firebase; três combinações de dispositivo continuam não aplicáveis.
+- Regras e índices publicados em `gestao-189af`; Google habilitado e domínio Workers autorizado.
+- Autenticação, gravação, leitura e remoção de registro temporário verificadas com a conta de serviço de produção.
+- Cloudflare recebeu o deploy e o cron. HTTPS do novo subdomínio, primeiro administrador, login e operação completa pela interface ainda precisam de confirmação.
+- Supabase, Gmail/Agenda, GitHub e Muse continuam sem validação real. Nenhuma compra ou ativação de plano pago foi realizada.

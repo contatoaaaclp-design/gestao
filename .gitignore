@@ -13,6 +13,7 @@ test-results/
 pwa-test-results/
 *-debug.log
 .firebase/
+.vercel/
 serviceAccountKey.json
 firebase-admin*.json
 *service-account*.json

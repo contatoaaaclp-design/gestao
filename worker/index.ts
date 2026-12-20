@@ -759,7 +759,7 @@ export default {
     ctx.waitUntil(runScheduled(env));
   },
 };
-async function runScheduled(env: Env) {
+export async function runScheduled(env: Env) {
   const db = new DB(env);
   try {
     const phase = Math.floor(Date.now() / 60000) % 4;

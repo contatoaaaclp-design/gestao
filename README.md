@@ -50,6 +50,10 @@ Os ícones são exportações da identidade vetorial em `public/icons/gestao.svg
 
 ## Conectar Firebase e Supabase
 
+Configuração da empresa em **Cloudflare + Firebase**: [guia de configuração](docs/CONFIGURAR-CLOUDFLARE-FIREBASE.md).
+
+Para **Vercel**, siga [Configurar Firebase e Vercel](docs/CONFIGURAR-VERCEL-FIREBASE.md), com todas as variáveis e o agendamento protegido. `npm run config:init -- SEU_PROJECT_ID` prepara `.env.local` sem sobrescrever valores existentes; `npm run config:check` verifica campos ausentes sem imprimir segredos.
+
 1. Crie um projeto **Firebase Spark**, um aplicativo Web e um banco **Cloud Firestore em modo nativo**. Escolha a localização antes de gravar dados. Ative Google em Authentication e adicione os domínios do aplicativo à lista de domínios autorizados.
 2. Copie `.env.example` para `.env.local` e preencha os quatro campos públicos do aplicativo Web Firebase. Nunca coloque uma chave de serviço em variáveis `VITE_`.
 3. Publique `firestore.rules` e `firestore.indexes.json` usando o console ou a CLI Firebase:

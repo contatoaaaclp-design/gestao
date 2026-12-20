@@ -1,0 +1,75 @@
+# Gestão Marine 2027 — entrega e conferência
+
+Sistema da AAA XXVI DE NOVEMBRO (AAACLP), associação atlética acadêmica da UNESP Litoral Paulista, pessoa jurídica própria, em São Vicente/SP. Não é órgão da UNESP. Mandato: 01/01/2027 a 31/12/2027.
+
+Endereço: https://gestao.aaaclp-gestao.workers.dev/app
+
+## Implementado
+
+- Tema Retrô surf: creme `#F5EEDD`, azul profundo `#071C30`, aqua `#28D7D1` e azul-esverdeado `#2F9BB0`; ícones PWA atualizados. Interface pt-BR, BRL e datas no fuso America/Sao_Paulo.
+- Doze quadros: seis compartilhados, FINANCEIRO exclusivo da mesa e cinco quadros de diretoria. O seed cria estrutura, equipes e convites, sem itens de exemplo.
+- Mesa na conta `contato.aaaclp@gmail.com`, com os quatro cargos e nomes informados. As pessoas podem ser indicadas como responsáveis em demandas sem criar contas de login adicionais.
+- Cinco contas institucionais de diretoria, com equipe e diretoria correspondentes. Financeiro é bloqueado pelo servidor e pelo Firestore, inclusive quando há associação indevida de membro/equipe. O cliente obtém a lista autorizada pela API; listagem direta de quadros no Firestore é reservada a administradores.
+- Diretorias editam seu próprio quadro e demandas atribuídas a elas nos compartilhados. Estrutura, documentos e automações dos compartilhados ficam sob controle da mesa. Reatribuições entre diretorias e alterações de permissões exigem a mesa.
+- Convites com validade de sete dias, resgatados no primeiro login Google. Suspensão preserva os registros e impede novas consultas, escritas e execução de propostas de origem. Uma conta institucional de diretoria não pode ser promovida a administradora.
+- Status: Não iniciado, Em andamento, Parado, Bloqueado, Feito. Prioridades: Baixa, Média, Alta, Urgente. Diretoria, notas, link, pessoa responsável e prazo opcional nos itens.
+- Resumo diário com reuniões datadas e pendências abertas; Minhas demandas por conta/pessoa e diretoria; painel Precisa de atenção para a mesa. Parado há sete dias é o critério inicial do alerta, explicitado na interface; não gera prazo nem compromisso.
+- Encaminhamento de ata gera subtarefa na reunião e demanda no quadro escolhido, com vínculo estável e proteção contra repetição. Exige link da ata no Google Drive e conferência humana da Agenda. Sem prazo na ata, ambos os itens ficam sem prazo.
+- Modelos reutilizáveis a partir de itens reais. Cada aplicação cria demanda sem copiar responsável ou datas. Não há agendamento recorrente automático presumido.
+- Apenas a Copa UNESP tem período confirmado de 2027: 04–07/09/2027 em São Vicente. Aparece como referência no quadro e em seu calendário, sem criar itens artificiais ou eventos Google. Outros eventos não recebem data automática.
+- Conector Muse preservado: chave individual com hash no servidor, validade, revogação, escopos e quadros selecionados. Diretoria nunca ganha acesso ao financeiro pela credencial. Escritas continuam propostas pendentes, com nome da credencial, horário, antes/depois e conferência de versão.
+- Consulta Muse por status, diretoria (`department`), conta responsável (`owner`), intervalo de prazo (`dueBefore`, `dueAfter`) e vencidos (`overdue=true`), com paginação. Detalhes incluem comentários e subtarefas. O conector não aprova, exclui, altera permissões ou envia e-mail.
+- CSV completo do quadro, JSON por quadro e backup geral paginados. Modelos são incluídos. O backup da mesa também preserva originais privados da importação; backups de diretoria não os recebem. Restauração só em destino sem quadros, validada em testes e em um espaço isolado no emulador Firestore.
+- Cotas: painel da mesa registra leituras dos consoles com período e data; alerta a partir de 80% do limite informado. Não inventa percentuais, não conecta cobrança e não ativa planos pagos.
+
+## Importação do arquivo fornecido
+
+Origem local: `gestao-import-monday-73-itens.json`. Conteúdo real e relatórios detalhados não entram no Git.
+
+| Quadro | Itens na origem |
+| --- | ---: |
+| PRIMEIRO SEMESTRE 2027 | 23 |
+| SEGUNDO SEMESTRE 2027 | 20 |
+| COPA UNESP 2027 — SÃO VICENTE | 11 |
+| INTER 2027 | 8 |
+| ATAS E REUNIÕES 2027 | 4 |
+| MARKETING E INSTAGRAM 2027 | 7 |
+| Total | 73 |
+
+Grupos, títulos, notas e links são preservados. IDs permanentes derivam do `external_id` fornecido. Reexecutar não cria duplicatas nem sobrescreve alterações já feitas no Gestão.
+
+Importação executada em produção em 20/12/2026: **73/73 verificados, todos os seis quadros conferidos**. Segunda execução: **zero itens criados e 73 existentes verificados**, sem duplicação. A estrutura contém 12 quadros e seis equipes; os seis quadros adicionais permaneceram sem itens fictícios.
+
+Conforme confirmação do usuário, os três prazos 01/03/2027 ficam vazios. Datas originais, status `confirmed`, responsável sem correspondência e diretoria `Geral` permanecem nos originais para a mesa conferir. Estados sem correspondência usam Não iniciado e recebem observação de confirmação. Responsáveis não identificados não são atribuídos a pessoas presumidas.
+
+`extra_monday` contém orçamento: é preservado em `migrationSources`, exclusivo da mesa pela API, e não é copiado para células compartilhadas. Relatórios ficam em `.migration/marine-dry-run.json`, `.migration/marine-report.json` e no painel Configurações da mesa. O resultado de produção deve registrar `totalVerified: 73` e `match: true`.
+
+```powershell
+$env:GOOGLE_APPLICATION_CREDENTIALS = "$env:USERPROFILE\.config\gestao\firebase-backend.json"
+npm run seed:marine                  # simulação, sem itens
+npm run import:marine -- 'C:\caminho\gestao-import-monday-73-itens.json'
+npm run import:marine -- 'C:\caminho\gestao-import-monday-73-itens.json' --apply --date-policy=confirm
+```
+
+## Como testar os seis critérios
+
+| Critério | Procedimento e resultado esperado |
+| --- | --- |
+| 1. Mesa e diretorias | Entrar com a conta da mesa: 12 quadros, incluindo FINANCEIRO. Sair e entrar com cada diretoria: seis compartilhados e o quadro próprio. Editar demanda atribuída à diretoria funciona; item alheio e financeiro são negados. Testes de servidor e regras exercitam os bloqueios; o login nas seis contas reais requer seus titulares. |
+| 2. Os 73 itens | Na mesa, Configurações → Conferência da importação monday. Conferir as seis contagens acima e baixar o relatório. Reexecutar o importador: zero novos itens e 73 verificados. |
+| 3. Encaminhamento | Em ATAS E REUNIÕES, abrir reunião, salvar link real de ata no Drive. Preencher encaminhamento, diretoria e quadro de destino, conferir Agenda e deixar prazo vazio. Confirmar subtarefa e demanda de destino sem prazo. |
+| 4. Muse com confirmação | Gerar chave com leitura/propostas e selecionar quadros. Usar OpenAPI HTTPS `/api/v1/openapi.json`; listar vencidos com `overdue=true`. Propor atualização: o item permanece igual. Na caixa de entrada, conferir antes/depois e confirmar como pessoa. |
+| 5. Revogação | Criar proposta pendente, revogar a credencial em Configurações e repetir consulta: 401. Aprovação da pendente é negada; o item permanece igual. Suspensão do usuário também bloqueia a origem. |
+| 6. Tema e celular | Abrir site no celular, navegar pelos quadros e detalhes. Android: Instalar aplicativo. iPhone: Safari → Compartilhar → Adicionar à Tela de Início. Confirmar ícone, cores e abertura em janela própria. |
+
+## Pendências e limites reais
+
+- A etapa Agenda no encaminhamento é uma conferência manual. Criar eventos pela integração Google existente exige credenciais OAuth e confirmação de título/horários; ela ainda não foi validada com a conta da mesa. Não há evento automático para prazo desconhecido.
+- Muse precisa ser cadastrado e testado na conta real. Instagram `@aaa_clp` deve ser conectado externamente somente ao Muse da mesa; o Gestão não implementa publicação no Instagram nem disponibiliza essa integração para diretorias.
+- Supabase gratuito ainda precisa de projeto, bucket privado e segredos para anexos. Links já existentes na origem são preservados, inclusive os do monday. Migrá-los para pastas reais do Drive depende dos arquivos e URLs corretos; não são fabricados links.
+- Monitoramento automático das cotas totais dos provedores não está conectado. As medições do painel são manuais e podem ficar desatualizadas; o alerta depende da última leitura registrada.
+- Consultas do resumo diário limitam-se a 1.000 itens por quadro e mostram aviso ao atingir o limite. Detalhes do conector retornam até 100 comentários e 100 subtarefas por item. Listagens de itens devem seguir `nextPageToken`, mesmo quando uma página filtrada vier vazia.
+- A instalação física do PWA e o login nas contas reais precisam de confirmação por seus titulares. Testes de navegador usam Chromium em desktop e celular, não instalação nativa em um aparelho.
+- Backup não inclui senhas, tokens OAuth ou arquivos binários. Firebase Authentication e anexos precisam ser restabelecidos separadamente. Atas em Drive continuam no Drive.
+
+Nada nesta entrega contrata planos pagos. Produção usa Firebase Spark e Cloudflare; Supabase é a opção gratuita prevista para anexos. Os limites reais dos provedores continuam se aplicando.

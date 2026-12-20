@@ -32,7 +32,7 @@ export function slaBreached(
   return (
     !item.deleted &&
     !item.archived &&
-    item.status !== "Concluído" &&
+    item.status !== "Feito" &&
     !!item.slaHours &&
     businessMinutes(item.createdAt, at, board.businessHours) >=
       item.slaHours * 60

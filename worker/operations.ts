@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { z } from "zod";
-import { type Actor, boardAccess, interactive } from "./auth";
+import { type Actor, boardAccess, boardWrite, itemWrite, interactive } from "./auth";
 import { DB, HttpError, id, now } from "./db";
 import {
   type Item,
@@ -16,6 +16,12 @@ import {
   canAccess,
 } from "../shared/model";
 const boardInput = z.object({
+  accessPolicy: z.enum(["shared", "department", "mesa"]).optional(),
+  department: z.string().max(50).optional(),
+  driveUrl: z.union([z.literal(""), z.url().startsWith("https://drive.google.com/")]).optional(),
+  eventStart: z.union([z.literal(""), z.iso.date()]).optional(),
+  eventEnd: z.union([z.literal(""), z.iso.date()]).optional(),
+  dateNote: z.string().max(300).optional(),
   name: z.string().trim().min(1).max(120),
   description: z.string().max(3000),
   module: z.enum(["work", "crm", "dev", "service"]),
@@ -96,9 +102,10 @@ export async function saveBoard(
   const previous = await db.get<Board>(`boards/${boardId}`);
   if (previous) {
     await boardAccess(db, actor, boardId);
+    boardWrite(actor, previous);
     if (
       actor.member.role !== "admin" &&
-      (input.visibility !== previous.visibility ||
+      (input.accessPolicy !== previous.accessPolicy || input.department !== previous.department || input.visibility !== previous.visibility ||
         JSON.stringify(input.memberIds) !==
           JSON.stringify(previous.memberIds) ||
         JSON.stringify(input.teamIds ?? []) !==
@@ -106,6 +113,9 @@ export async function saveBoard(
     )
       throw new HttpError(403, "Apenas administradores alteram permissões.");
   }
+  if (!previous && actor.member.role !== "admin") throw new HttpError(403, "A mesa cria novos quadros.");
+  if (!previous && !input.accessPolicy) input.accessPolicy=input.visibility==="private"?"mesa":"shared";
+  if (input.accessPolicy === "mesa") { input.visibility = "private"; input.memberIds = []; input.teamIds = []; }
   if (input.visibility === "private" && !input.memberIds.includes(actor.uid))
     input.memberIds.push(actor.uid);
   const board: Board = {
@@ -131,6 +141,13 @@ export async function saveItem(
   const path = `boards/${board.id}/items/${itemId}`;
   const version = await db.versioned<Item>(path);
   const previous = version?.data;
+  itemWrite(actor, board, previous ?? { owner: input.owner ?? "", department: input.department ?? board.department ?? "" });
+  if (actor.member.role !== "admin" && board.accessPolicy) {
+    if (input.department !== undefined && input.department !== previous?.department && input.department !== actor.member.department)
+      throw new HttpError(403, "Uma diretoria não pode reatribuir demandas para outra diretoria.");
+    if (board.accessPolicy === "shared" && input.owner && input.owner !== previous?.owner && input.owner !== actor.uid)
+      throw new HttpError(403, "A mesa atribui responsáveis de outras diretorias.");
+  }
   if (expectedUpdatedAt && previous?.updatedAt !== expectedUpdatedAt)
     throw new HttpError(
       409,
@@ -142,6 +159,7 @@ export async function saveItem(
     ...newItem(board.id, input.name, board.groups[0]),
     ...previous,
     ...input,
+    department: input.department ?? previous?.department ?? board.department ?? "",
     id: itemId,
     boardId: board.id,
     createdAt: previous?.createdAt ?? now(),
@@ -198,9 +216,9 @@ export async function saveItem(
     )
       throw new HttpError(400, "Dependências inválidas ou circulares.");
   }
-  if (item.status === "Concluído" && previous?.status !== "Concluído")
+  if (item.status === "Feito" && previous?.status !== "Feito")
     item.completedAt = now();
-  if (item.status !== "Concluído") delete item.completedAt;
+  if (item.status !== "Feito") delete item.completedAt;
   const activity = {
     id: id(),
     boardId: board.id,
@@ -262,7 +280,7 @@ export async function saveItem(
         userId: actor.uid,
         boardId: board.id,
         itemId,
-        state: item.status === "Concluído" ? "closed" : "open",
+        state: item.status === "Feito" ? "closed" : "open",
         createdAt: now(),
         attempts: 0,
       },
@@ -284,6 +302,7 @@ export async function comment(
     throw new HttpError(400, "Escreva um comentário de até 10.000 caracteres.");
   const item = await db.get<Item>(`boards/${boardId}/items/${itemId}`);
   if (!item) throw new HttpError(404, "Item não encontrado.");
+  itemWrite(actor, await boardAccess(db, actor, boardId), item);
   const c = {
     id: commentId,
     boardId,
@@ -386,7 +405,7 @@ export async function automate(
         status: rule.value as Item["status"],
         updatedAt: now(),
       };
-      if (updated.status === "Concluído") updated.completedAt = now();
+      if (updated.status === "Feito") updated.completedAt = now();
       else delete updated.completedAt;
       await db.commit([
         {
@@ -472,6 +491,7 @@ export async function saveChild(
       z.string().parse(body.text),
       childId,
     );
+  boardWrite(actor, board);
   if (kind === "automations") {
     const rules = await db.list<Automation>(
       `boards/${board.id}/automations`,
@@ -557,18 +577,27 @@ export async function approveProposal(
 ) {
   interactive(actor);
   const p = await db.versioned<Proposal>(`proposals/${proposalId}`);
-  if (!p || p.data.userId !== actor.uid)
+  if (!p || (p.data.userId !== actor.uid && actor.member.role !== "admin"))
     throw new HttpError(404, "Proposta não encontrada.");
   if (p.data.state !== "pending") return { state: p.data.state };
   const tokenId = String((p.data as any).tokenId ?? "");
   const token = tokenId
     ? await db.get<any>(`connectorTokens/${tokenId}`)
     : null;
-  if (approve && (!token || token.revoked || token.expiresAt < now()))
+  if (approve && (!token || token.revoked || token.expiresAt < now() || !token.scopes?.includes("propose")))
     throw new HttpError(
       403,
       "A credencial que criou esta proposta foi revogada ou expirou.",
     );
+  if (approve) {
+    const proposer = await db.get<Member>(`members/${p.data.userId}`);
+    if (!proposer?.active) throw new HttpError(403, "Acesso de origem revogado.");
+    const originActor: Actor = { uid: proposer.id, member: proposer, connector: true, scopes: token.scopes ?? [], boardIds: token.boardIds ?? [], tokenId };
+    const sourceBoard = await boardAccess(db, originActor, p.data.boardId);
+    const sourceItem = p.data.action === "create" ? { owner: String(p.data.payload.owner ?? ""), department: String(p.data.payload.department ?? sourceBoard.department ?? "") } : await db.get<Item>(`boards/${sourceBoard.id}/items/${p.data.itemId}`);
+    if (!sourceItem) throw new HttpError(404, "Item de origem não encontrado.");
+    itemWrite(originActor, sourceBoard, sourceItem);
+  }
   if (!approve) {
     await db.commit([
       {
@@ -614,6 +643,7 @@ export async function approveProposal(
         {
           ...previous,
           ...proposal.payload,
+          ...(proposal.payload.values ? {values:{...(previous?.values ?? {}),...(proposal.payload.values as Item["values"])}} : {}),
         },
         true,
         proposal.sourceUpdatedAt,
@@ -623,6 +653,8 @@ export async function approveProposal(
       ...proposal,
       state: "approved",
       executedAt: now(),
+      reviewedBy: actor.uid,
+      reviewedAt: now(),
     });
     return { state: "approved" };
   } catch (e) {

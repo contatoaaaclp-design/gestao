@@ -140,7 +140,7 @@ export function Empty({
   );
 }
 export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
-  const colors = ["#7464ed", "#dc7358", "#239e91", "#427ccb"];
+  const colors = ["#2F9BB0", "#dc7358", "#239e91", "#427ccb"];
   const n = Array.from(name).reduce((a, c) => a + c.charCodeAt(0), 0);
   return (
     <span

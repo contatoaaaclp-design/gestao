@@ -245,7 +245,7 @@ async function apply() {
       name: source.name,
       description: source.description ?? "",
       module: mapping.boards?.[source.id]?.module ?? "work",
-      color: "#7464ed",
+      color: "#2F9BB0",
       workspace: "Importado do monday",
       groups: source.groups.map((g: any) => g.title),
       columns: source.columns

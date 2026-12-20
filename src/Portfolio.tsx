@@ -26,7 +26,7 @@ export function Portfolio() {
         return {
           boardId: b.id,
           count: items.length,
-          completed: items.filter((i) => i.status === "Concluído").length,
+          completed: items.filter((i) => i.status === "Feito").length,
           moving: items.filter((i) => i.status === "Em andamento").length,
           blocked: items.filter((i) => i.status === "Bloqueado").length,
           minutes: items.reduce((a, i) => a + i.minutes, 0),

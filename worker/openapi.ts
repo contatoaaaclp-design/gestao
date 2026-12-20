@@ -52,9 +52,9 @@
             enum: [
               "Não iniciado",
               "Em andamento",
-              "Em revisão",
-              "Concluído",
+              "Parado",
               "Bloqueado",
+              "Feito",
             ],
           },
           priority: {
@@ -62,6 +62,9 @@
             enum: ["Baixa", "Média", "Alta", "Urgente"],
           },
           owner: { type: "string" },
+          responsiblePerson: { type:"string",description:"Nome da pessoa; não cria outra conta de login" },
+          values: { type:"object",additionalProperties:false,properties:{notes:{type:"string"},link:{type:"string",description:"URL HTTP/HTTPS ou vazio"}} },
+          department: { type:"string",enum:["", "Mesa","Esportes","Eventos","Marketing","Sociocultural","Produtos"] },
           due: { type: "string", description: "AAAA-MM-DD" },
           text: { type: "string", description: "Texto do comentário" },
         },
@@ -88,7 +91,7 @@
         get: get(
           "listItems",
           "Consultar itens; seguir nextPageToken até encerrar",
-          [parameter("boardId"), parameter("pageToken", "query", false)],
+          [parameter("boardId"), ...["pageToken","status","department","owner","dueBefore","dueAfter","overdue"].map(name=>parameter(name,"query",false))],
         ),
       },
       "/connector/boards/{boardId}/items/{itemId}": {

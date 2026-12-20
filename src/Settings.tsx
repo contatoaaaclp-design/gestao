@@ -1,3 +1,5 @@
+import { departments } from "../shared/marine";
+import { MarineGovernance } from "./Marine";
 import { exportBackup } from "./backup";
 import { useEffect, useState } from "react";
 import {
@@ -23,6 +25,7 @@ export function SettingsView() {
     [email, setEmail] = useState(""),
     [name, setName] = useState(""),
     [role, setRole] = useState("member"),
+    [invitedDepartment,setInvitedDepartment] = useState(""),
     [tokens, setTokens] = useState<any[]>([]),
     [secret, setSecret] = useState(""),
     [boardIds, setBoardIds] = useState<string[]>([]),
@@ -59,6 +62,7 @@ export function SettingsView() {
         <h1>Configurações</h1>
         <p>Pessoas, conexões e os cuidados com seus dados.</p>
       </div>
+      {!demo && <MarineGovernance/>}
       <div className="settings-tabs">
         {[
           ["team", "Equipe", Users],
@@ -148,7 +152,7 @@ export function SettingsView() {
                   <span className="tag">
                     {m.role === "admin" ? "Administrador" : "Membro"}
                   </span>
-                  <span>{m.capacity} h/semana</span>
+                  <span>{m.capacity ? `${m.capacity} h/semana` : "Capacidade a confirmar"}</span>
                 </>
               )}
               {admin && m.id !== member!.id && (
@@ -179,7 +183,7 @@ export function SettingsView() {
                 act(async () => {
                   await api("/invitations", {
                     method: "POST",
-                    body: JSON.stringify({ email, name, role }),
+                    body: JSON.stringify({ email, name, role, department: invitedDepartment }),
                   });
                   setEmail("");
                   setName("");
@@ -216,6 +220,7 @@ export function SettingsView() {
                   </select>
                 </label>
               </div>
+              <label>Diretoria<select value={invitedDepartment} onChange={e=>setInvitedDepartment(e.target.value)}><option value="">a confirmar</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
               <button className="primary">
                 <Plus size={17} /> Criar convite
               </button>

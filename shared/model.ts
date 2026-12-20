@@ -4,9 +4,9 @@ export type Module = (typeof modules)[number];
 export const statuses = [
   "Não iniciado",
   "Em andamento",
-  "Em revisão",
-  "Concluído",
+  "Parado",
   "Bloqueado",
+  "Feito",
 ] as const;
 export const priorities = ["Baixa", "Média", "Alta", "Urgente"] as const;
 export type Status = (typeof statuses)[number];
@@ -39,6 +39,12 @@ export type Column = {
   mirrorColumnId?: string;
 };
 export type Board = {
+  accessPolicy?: "shared" | "department" | "mesa";
+  department?: string;
+  driveUrl?: string;
+  eventStart?: string;
+  eventEnd?: string;
+  dateNote?: string;
   id: string;
   name: string;
   description: string;
@@ -61,6 +67,13 @@ export type Board = {
   updatedAt: string;
 };
 export type Item = {
+  responsiblePerson?: string;
+  department?: string;
+  meetingDate?: string;
+  sourceMeetingId?: string;
+  sourceBoardId?: string;
+  sourceActionId?: string;
+  calendarEventId?: string;
   expectedUpdatedAt?: string;
   id: string;
   boardId: string;
@@ -139,6 +152,7 @@ export type Document = {
   updatedAt: string;
 };
 export type Member = {
+  department?: string;
   teamIds?: string[];
   id: string;
   email: string;
@@ -149,6 +163,12 @@ export type Member = {
 };
 export type Team = { id: string; name: string; memberIds: string[] };
 export type Proposal = {
+  credentialName?: string;
+  tokenId?: string;
+  before?: Record<string, unknown>;
+  after?: Record<string, unknown>;
+  reviewedBy?: string;
+  reviewedAt?: string;
   boardName?: string;
   itemName?: string;
   sourceUpdatedAt?: string;
@@ -163,6 +183,9 @@ export type Proposal = {
   idempotencyKey: string;
 };
 export const itemInput = z.object({
+  responsiblePerson: z.string().max(120).optional(),
+  department: z.enum(["", "Mesa", "Esportes", "Eventos", "Marketing", "Sociocultural", "Produtos"]).optional(),
+  meetingDate: z.union([z.literal(""), z.iso.date()]).optional(),
   name: z.string().trim().min(1).max(240),
   group: z.string().max(120).optional(),
   status: z.enum(statuses).optional(),
@@ -196,7 +219,10 @@ export const museItemInput = itemInput
     priority: true,
     owner: true,
     due: true,
+    department: true,
+    responsiblePerson: true,
   })
+  .extend({values:z.object({notes:z.string().max(10000).optional(),link:z.union([z.literal(""),z.url().refine(value=>["https:","http:"].includes(new URL(value).protocol))]).optional()}).strict().optional()})
   .strict();
 export function newItem(boardId: string, name: string, group = "Novos"): Item {
   const now = new Date().toISOString();
@@ -208,7 +234,8 @@ export function newItem(boardId: string, name: string, group = "Novos"): Item {
     status: "Não iniciado",
     priority: "Média",
     owner: "",
-    start: localDate(),
+    start: "",
+    department: "",
     due: "",
     description: "",
     values: {},
@@ -227,7 +254,7 @@ export const visibleItems = (items: Item[]) =>
 export const percent = (items: Item[]) =>
   items.length
     ? Math.round(
-        (items.filter((i) => i.status === "Concluído").length / items.length) *
+        (items.filter((i) => i.status === "Feito").length / items.length) *
           100,
       )
     : 0;
@@ -235,7 +262,7 @@ export function overdue(item: Item, today = localDate()) {
   return (
     !!item.due &&
     item.due < today &&
-    item.status !== "Concluído" &&
+    item.status !== "Feito" &&
     !item.archived &&
     !item.deleted
   );
@@ -246,12 +273,30 @@ export function canAccess(
   role: string,
   teamIds: string[] = [],
 ) {
+  if (board.accessPolicy === "mesa") return role === "admin";
+  if (board.accessPolicy === "department")
+    return role === "admin" || (board.teamIds ?? []).some((id) => teamIds.includes(id));
   return (
     role === "admin" ||
     board.visibility === "team" ||
     board.memberIds.includes(uid) ||
     (board.teamIds ?? []).some((id) => teamIds.includes(id))
   );
+}
+export function memberDepartment(member: Member) {
+  return member.department ?? "";
+}
+export function canEditBoard(board: Board, member: Member) {
+  if (!member.active || !canAccess(board, member.id, member.role, member.teamIds)) return false;
+  if (member.role === "admin") return true;
+  if (board.accessPolicy === "shared" || board.accessPolicy === "mesa") return false;
+  return board.accessPolicy !== "department" || board.department === memberDepartment(member);
+}
+export function canEditItem(board: Board, item: Pick<Item, "owner" | "department">, member: Member) {
+  if (!member.active || !canAccess(board, member.id, member.role, member.teamIds)) return false;
+  if (member.role === "admin") return true;
+  if (board.accessPolicy === "shared") return !!memberDepartment(member) && (item.department === memberDepartment(member) || item.owner === member.id);
+  return canEditBoard(board, member);
 }
 export function dependsOnCycle(
   items: Item[],

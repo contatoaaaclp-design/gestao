@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { DB, HttpError, digest, type Env } from "./db";
-import { canAccess, type Board, type Member } from "../shared/model";
+import { canAccess, canEditBoard, canEditItem, type Item, type Board, type Member } from "../shared/model";
 const keys = createRemoteJWKSet(
   new URL(
     "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
@@ -74,6 +74,12 @@ export async function boardAccess(db: DB, actor: Actor, boardId: string) {
   )
     throw new HttpError(403, "Sem acesso a este quadro.");
   return board;
+}
+export function boardWrite(actor: Actor, board: Board) {
+  if (!canEditBoard(board, actor.member)) throw new HttpError(403, "Somente a mesa ou a diretoria deste quadro pode alterar sua estrutura.");
+}
+export function itemWrite(actor: Actor, board: Board, item: Pick<Item, "owner" | "department">) {
+  if (!canEditItem(board, item, actor.member)) throw new HttpError(403, "Você só pode editar demandas atribuídas à sua diretoria.");
 }
 export function interactive(actor: Actor) {
   if (actor.connector)

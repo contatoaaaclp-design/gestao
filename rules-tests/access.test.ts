@@ -3,6 +3,7 @@ import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import { generateKeyPair, exportPKCS8 } from "jose";
 import { DB, type Env } from "../worker/db";
 import { saveItem } from "../worker/operations";
+import { restoreBackup } from "../scripts/restore";
 import { type Board, type Member } from "../shared/model";
 import {
   initializeTestEnvironment,
@@ -79,6 +80,9 @@ beforeAll(async () => {
         memberIds: [],
         teamIds: ["design"],
       },
+      "boards/finance": { id:"finance",name:"Financeiro",accessPolicy:"mesa",visibility:"private",memberIds:["ana"],teamIds:["design"] },
+      "boards/finance/items/saldo": { id:"saldo",value:50 },
+      "migrationSources/original": { budget:50 },
       "boards/private/items/task": {
         id: "task",
         boardId: "private",
@@ -93,7 +97,7 @@ beforeAll(async () => {
       "connectorTokens/hash": { userId: "ana", revoked: false },
       "invitations/hash": { email: "pessoa@example.test" },
       "notifications/ana": { userId: "ana", text: "Notificação" },
-      "proposals/ana": { userId: "ana", state: "pending" },
+      "proposals/ana": { userId: "ana", boardId:"private",state: "pending" },
     };
     for (const [path, data] of Object.entries(records))
       await setDoc(doc(db, path), data);
@@ -180,7 +184,7 @@ it("executa gravação, precondições e agregação usando o transporte REST re
     await saveItem(db, actor, board, "rest-item", {
       name: "Atualizado",
       owner: member.id,
-      status: "Concluído",
+      status: "Feito",
     });
     await expect(
       db.commit([
@@ -207,6 +211,16 @@ it("executa gravação, precondições e agregação usando o transporte REST re
     expect(summary.count).toBe(1);
     expect(summary.estimate).toBe(4);
     await db.remove("boards/wire");
+    // A new, isolated target collection is empty before restoration.
+    const prefix=`restoreTests/${crypto.randomUUID()}/`;
+    const target={list:(p:string,n:number)=>db.list(prefix+p,n),set:(p:string,v:object)=>db.set(prefix+p,v)} as DB;
+    const backup={version:1,boards:[board],members:[member],teams:[],collections:{wire:{items:[item],comments:[{id:"c",itemId:item.id,text:"Texto preservado"}],templates:[{id:"t",name:"Modelo"}]}}};
+    expect(await target.list("boards",1)).toHaveLength(0);
+    await restoreBackup(target,backup);
+    expect((await db.get<any>(prefix+"boards/wire/items/rest-item"))?.values).toEqual(item.values);
+    expect((await db.get<any>(prefix+"boards/wire/comments/c"))?.text).toBe("Texto preservado");
+    expect((await db.get<any>(prefix+"boards/wire/templates/t"))?.name).toBe("Modelo");
+    await expect(restoreBackup(target,backup)).rejects.toThrow("contém quadros");
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -256,9 +270,9 @@ describe("isolamento de dados Firestore", () => {
       ),
     );
   });
-  it("a consulta da navegação retorna apenas quadros autorizados", async () => {
+  it("recusa consulta ampla com financeiro; a navegação usa a API e leituras individuais", async () => {
     const db = env.authenticatedContext("ana").firestore();
-    const snapshot = await assertSucceeds(
+    await assertFails(
       getDocs(
         query(
           collection(db, "boards"),
@@ -271,7 +285,13 @@ describe("isolamento de dados Firestore", () => {
         ),
       ),
     );
-    expect(snapshot.size).toBe(3);
+    await assertSucceeds(getDoc(doc(db,"boards/company")));
+  });
+  it("financeiro nega diretoria mesmo listada no quadro; mesa lê e originais ficam no servidor",async()=>{
+    await assertFails(getDoc(doc(env.authenticatedContext("ana").firestore(),"boards/finance/items/saldo")));
+    await assertSucceeds(getDoc(doc(env.authenticatedContext("admin").firestore(),"boards/finance/items/saldo")));
+    await assertFails(getDoc(doc(env.authenticatedContext("ana").firestore(),"migrationSources/original")));
+    await assertFails(getDoc(doc(env.authenticatedContext("admin").firestore(),"migrationSources/original")));
   });
   it("não permite listar todos os quadros como membro comum", async () => {
     await assertFails(

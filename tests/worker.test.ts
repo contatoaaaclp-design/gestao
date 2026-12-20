@@ -202,6 +202,9 @@ describe("fila de automações", () => {
 describe("confirmação de propostas Muse", () => {
   function pending() {
     records.set("connectorTokens/token", {
+      userId: "ana",
+      boardIds: ["board"],
+      scopes: ["read", "propose"],
       revoked: false,
       expiresAt: "2099-01-01",
     });
@@ -233,6 +236,13 @@ describe("confirmação de propostas Muse", () => {
     await expect(
       approveProposal(db, { ...actor, uid: "bruno" }, "p", true),
     ).rejects.toMatchObject({ status: 404 });
+  });
+  it("uma proposta de notas preserva os demais valores do item",async()=>{
+    pending();
+    records.set("boards/board/items/muse-task",{...newItem("board","Existente","Novos"),id:"muse-task",values:{notes:"Antes",link:"https://drive.google.com/file/d/test/view",numero:5}});
+    records.set("proposals/p",{...records.get("proposals/p"),action:"update",payload:{values:{notes:"Depois"}}});
+    await approveProposal(db,actor,"p",true);
+    expect(records.get("boards/board/items/muse-task").values).toEqual({notes:"Depois",link:"https://drive.google.com/file/d/test/view",numero:5});
   });
   it("não executa proposta de credencial revogada", async () => {
     pending();

@@ -1,5 +1,16 @@
 # Verificação da versão inicial
 
+## Adaptação Marine 2027 — 20/12/2026
+
+- 45 testes de domínio/backend, 11 de Firestore/emulador (incluindo restauração em destino isolado vazio), 22 de navegador e 12 PWA aprovados; três combinações PWA não aplicáveis ignoradas.
+- Testes de Marine cobrem financeiro inacessível para diretoria, edição por atribuição, credencial somente leitura, propostas pendentes com antes/depois, revogação e encaminhamento sem data presumida.
+- HTTPS de produção conferido em desktop e celular: manifesto/service worker ativos, paleta correta, sem erros de execução. A instalação física e login das seis contas ainda precisam dos titulares.
+- Importação real: 23 + 20 + 11 + 8 + 4 + 7 = 73 itens verificados. Segunda execução criou zero itens, verificou os 73 existentes e manteve `match: true` nos seis quadros.
+- Três prazos 01/03/2027 removidos das demandas por confirmação do usuário e preservados nos originais da mesa. Campos financeiros da origem não foram copiados para células compartilhadas.
+- Regras e código Marine publicados em Cloudflare/Firebase. Muse real, Google OAuth, Supabase e cotas automáticas têm pendências explícitas em [MARINE-2027.md](MARINE-2027.md).
+
+## Histórico da base
+
 Executada em 20/12/2026, sem credenciais ou dados reais da empresa.
 
 - **29 testes de domínio e backend aprovados:** fórmulas, CSV, dependências, permissões, propostas do Muse, fila de automações, documentos colaborativos, horários de SLA e assinatura de webhooks.

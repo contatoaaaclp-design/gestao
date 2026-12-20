@@ -1,3 +1,6 @@
+import { TemplatesPanel } from "./Marine";
+import { exportBackup } from "./backup";
+import { departments } from "../shared/marine";
 import { useEffect, useRef, useState } from "react";
 import {
   Star,
@@ -46,6 +49,8 @@ import {
   parseCsv,
   formula,
   criticalPath,
+  canEditItem,
+  canEditBoard,
 } from "../shared/model";
 import { useData } from "./data";
 import {
@@ -70,7 +75,8 @@ type View =
   | "gantt"
   | "dashboard"
   | "workload"
-  | "docs";
+  | "docs"
+  | "templates";
 const tabs: { id: View; name: string; icon: typeof Table2 }[] = [
   { id: "table", name: "Quadro principal", icon: Table2 },
   { id: "kanban", name: "Kanban", icon: Columns3 },
@@ -78,6 +84,7 @@ const tabs: { id: View; name: string; icon: typeof Table2 }[] = [
   { id: "gantt", name: "Gantt", icon: GanttChart },
   { id: "dashboard", name: "Painel", icon: ChartNoAxesCombined },
   { id: "workload", name: "Carga de trabalho", icon: Users },
+  { id: "templates", name: "Modelos", icon: Copy },
   { id: "docs", name: "Documentos", icon: FileText },
 ];
 export const statusClass = (s: string) => "status-" + s.replaceAll(" ", "-");
@@ -174,6 +181,7 @@ export function BoardView({
   }
   const currentItem = all.find((i) => i.id === detail);
   async function update(item: Item, patch: Partial<Item>) {
+    if (!canEditItem(board,item,member!)) throw Error("Esta demanda está em modo de leitura para sua diretoria.");
     await put("items", {
       ...item,
       ...patch,
@@ -182,11 +190,14 @@ export function BoardView({
   }
   const addItem = async (name: string, group = board.groups[0]) => {
     const i = newItem(board.id, name, group);
+    i.department = board.department ?? member?.department ?? "";
     if (board.module === "service") i.slaHours = 24;
     await put("items", i);
     return i;
   };
-  const exportCsv = () =>
+  const exportCsv = async () => {
+    let exportItems=items;
+    if(!demo){exportItems=[];let pageToken="";do{const page=await api<{items:Item[];nextPageToken?:string}>(`/export?boardId=${board.id}&kind=items`+(pageToken?"&pageToken="+encodeURIComponent(pageToken):""));exportItems.push(...page.items);pageToken=page.nextPageToken ?? "";}while(pageToken);}
     download(
       `${board.name}.csv`,
       csv([
@@ -201,9 +212,11 @@ export function BoardView({
           "Descrição",
           "Estimativa",
           "Minutos",
+          "Diretoria",
+          "Pessoa responsável",
           ...board.columns.map((c) => c.name),
         ],
-        ...items.map((i) => [
+        ...exportItems.map((i) => [
           i.name,
           i.group,
           i.status,
@@ -214,11 +227,14 @@ export function BoardView({
           i.description,
           String(i.estimate),
           String(i.minutes),
+          i.department ?? "",
+          i.responsiblePerson ?? "",
           ...board.columns.map((c) => String(i.values[c.id] ?? "")),
         ]),
       ]),
       "text/csv;charset=utf-8",
     );
+  };
   async function importCsv(f: File) {
     const rows = parseCsv(await f.text());
     if (rows[0]?.[0] !== "Nome")
@@ -243,13 +259,17 @@ export function BoardView({
       i.description = row[7] ?? "";
       i.estimate = Math.max(0, Number(row[8]) || 0);
       i.minutes = Math.max(0, Number(row[9]) || 0);
+      const deptIndex=rows[0].indexOf("Diretoria"), personIndex=rows[0].indexOf("Pessoa responsável");
+      i.department=deptIndex>=0 ? row[deptIndex] : board.department ?? "";
+      i.responsiblePerson=personIndex>=0 ? row[personIndex] : "";
       board.columns.forEach((c, n) => {
+        const cell=row[rows[0].indexOf(c.name)>=0 ? rows[0].indexOf(c.name) : 10+n];
         i.values[c.id] =
           c.type === "number"
-            ? Number(row[10 + n]) || 0
+            ? Number(cell) || 0
             : c.type === "checkbox"
-              ? row[10 + n] === "true"
-              : (row[10 + n] ?? "");
+              ? cell === "true"
+              : (cell ?? "");
       });
       await put("items", i);
       count++;
@@ -258,6 +278,7 @@ export function BoardView({
   }
   return (
     <>
+      {board.dateNote && <div className="marine-board-note">{board.eventStart ? `${dateLabel(board.eventStart)} a ${dateLabel(board.eventEnd ?? "")} · ${board.dateNote}` : "Eventos sem data definida permanecem a confirmar."}{!canEditBoard(board,member!) && <span> Estrutura em modo de leitura; edite somente demandas atribuídas à sua diretoria.</span>}</div>}
       <section className="board-heading">
         <div>
           <div className="eyebrow">
@@ -314,7 +335,7 @@ export function BoardView({
         </span>
         <span>
           <i className="summary-dot green" />
-          {active.filter((i) => i.status === "Concluído").length} concluídos
+          {active.filter((i) => i.status === "Feito").length} concluídos
         </span>
         <span>
           <i className="summary-dot amber" />
@@ -380,9 +401,11 @@ export function BoardView({
           >
             <Zap size={17} /> Automatizar
           </button>
+        <button className="secondary small" onClick={()=>act(async()=>download(`${board.name}.json`,JSON.stringify(await exportBackup(api,board.id),null,2),"application/json"))}>Backup JSON do quadro</button>
+
           <button
             className="icon"
-            onClick={exportCsv}
+            onClick={() => act(exportCsv)}
             title="Exportar CSV"
             aria-label="Exportar CSV"
           >
@@ -541,7 +564,7 @@ export function BoardView({
             const groupItems = items.filter(
               (i) => groupOf(i) === group && !i.parentId,
             );
-            const color = ["#7464ed", "#239e91", "#db9c3e", "#4485cf"][n % 4];
+            const color = ["#2F9BB0", "#239e91", "#db9c3e", "#4485cf"][n % 4];
             return (
               <section
                 className="item-group"
@@ -629,6 +652,7 @@ export function BoardView({
                             <th>Status</th>
                             <th>Prazo</th>
                             <th>Prioridade</th>
+                            {board.accessPolicy && <th>Diretoria</th>}
                             {board.columns.map((c) => (
                               <th key={c.id}>{c.name}</th>
                             ))}
@@ -659,7 +683,7 @@ export function BoardView({
                                 }
                               >
                                 <td className="check-cell">
-                                  <input
+                                  <input disabled={!canEditItem(board,i,member!)}
                                     type="checkbox"
                                     checked={selected.includes(i.id)}
                                     onChange={(e) =>
@@ -679,12 +703,12 @@ export function BoardView({
                                     <span
                                       className={
                                         "item-check " +
-                                        (i.status === "Concluído" ? "done" : "")
+                                        (i.status === "Feito" ? "done" : "")
                                       }
                                     >
                                       {i.parentId ? (
                                         "↳"
-                                      ) : i.status === "Concluído" ? (
+                                      ) : i.status === "Feito" ? (
                                         <Check size={12} />
                                       ) : null}
                                     </span>
@@ -696,7 +720,7 @@ export function BoardView({
                                   </button>
                                 </td>
                                 <td>
-                                  <select
+                                  <select disabled={!canEditItem(board,i,member!)}
                                     className="cell-select owner-select"
                                     value={i.owner}
                                     onChange={(e) =>
@@ -715,13 +739,14 @@ export function BoardView({
                                         </option>
                                       ))}
                                   </select>
+                                  {i.responsiblePerson && <small>{i.responsiblePerson}</small>}
                                 </td>
                                 <td
                                   className={
                                     "status-cell " + statusClass(i.status)
                                   }
                                 >
-                                  <select
+                                  <select disabled={!canEditItem(board,i,member!)}
                                     aria-label={"Status de " + i.name}
                                     value={i.status}
                                     onChange={(e) =>
@@ -746,7 +771,7 @@ export function BoardView({
                                   >
                                     <span>{dateLabel(i.due)}</span>
                                     <CalendarDays size={12} />
-                                    <input
+                                    <input disabled={!canEditItem(board,i,member!)}
                                       className={
                                         "cell-date " +
                                         (overdue(i) ? "late" : "")
@@ -763,7 +788,7 @@ export function BoardView({
                                   </label>
                                 </td>
                                 <td>
-                                  <select
+                                  <select disabled={!canEditItem(board,i,member!)}
                                     className={
                                       "cell-select priority priority-" +
                                       i.priority
@@ -783,6 +808,7 @@ export function BoardView({
                                     ))}
                                   </select>
                                 </td>
+                                {board.accessPolicy && <td><select aria-label={"Diretoria de " + i.name} value={i.department ?? ""} disabled={!canEditItem(board,i,member!)} onChange={e=>act(()=>update(i,{department:e.target.value}))}><option value="">a confirmar</option>{departments.map(d=><option key={d}>{d}</option>)}</select></td>}
                                 {board.columns.map((c) => (
                                   <td key={c.id}>
                                     {c.type === "relation" ||
@@ -811,7 +837,7 @@ export function BoardView({
                                         }) ?? "—"}
                                       </span>
                                     ) : c.type === "checkbox" ? (
-                                      <input
+                                      <input disabled={!canEditItem(board,i,member!)}
                                         aria-label={c.name + " de " + i.name}
                                         type="checkbox"
                                         checked={!!i.values[c.id]}
@@ -827,7 +853,7 @@ export function BoardView({
                                         }
                                       />
                                     ) : (
-                                      <input
+                                      <input disabled={!canEditItem(board,i,member!)}
                                         className="cell-input"
                                         aria-label={c.name + " de " + i.name}
                                         type={
@@ -1000,8 +1026,10 @@ export function BoardView({
             </section>
           ))}
         </div>
+      ) : view === "templates" ? (
+        <TemplatesPanel board={board}/>
       ) : view === "calendar" ? (
-        <Calendar items={items} open={setDetail} />
+        <Calendar items={items} open={setDetail} event={board} />
       ) : view === "gantt" ? (
         <Gantt items={items} open={setDetail} />
       ) : view === "dashboard" ? (
@@ -1367,12 +1395,14 @@ function NewColumn({ board, close }: { board: Board; close: () => void }) {
 function Calendar({
   items,
   open,
+  event,
 }: {
   items: Item[];
   open: (id: string) => void;
+  event?: Board;
 }) {
   const [month, setMonth] = useState(
-    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+    () => event?.eventStart ? new Date(event.eventStart + "T12:00:00-03:00") : new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
   const y = month.getFullYear(),
     m = month.getMonth(),
@@ -1412,6 +1442,7 @@ function Calendar({
               {day > 0 && day <= days && (
                 <>
                   <span>{day}</span>
+                  {event?.eventStart && event?.eventEnd && date >= event.eventStart && date <= event.eventEnd && <span className="confirmed-event">{event.name} · data confirmada</span>}
                   {items
                     .filter((i) => i.due === date)
                     .map((i) => (
@@ -1550,7 +1581,7 @@ function Dashboard({ items, board }: { items: Item[]; board: Board }) {
               {money(
                 items
                   .filter(
-                    (i) => i.status === "Concluído" || i.group === "Ganhos",
+                    (i) => i.status === "Feito" || i.group === "Ganhos",
                   )
                   .reduce((sum, i) => sum + (Number(i.values.valor) || 0), 0),
               )}{" "}
@@ -1595,7 +1626,7 @@ function Dashboard({ items, board }: { items: Item[]; board: Board }) {
                 <div>
                   <i
                     style={{
-                      background: "#7464ed",
+                      background: "#2F9BB0",
                       width:
                         (items.length
                           ? (items.filter((i) => i.owner === m.id).length /
@@ -1618,7 +1649,7 @@ function Dashboard({ items, board }: { items: Item[]; board: Board }) {
                   <span>{s}</span>
                   <strong>
                     {items
-                      .filter((i) => i.sprint === s && i.status === "Concluído")
+                      .filter((i) => i.sprint === s && i.status === "Feito")
                       .reduce((a, i) => a + i.estimate, 0)}{" "}
                     /{" "}
                     {items
@@ -1651,7 +1682,7 @@ function Workload({ items }: { items: Item[] }) {
         .filter((m) => m.active)
         .map((m) => {
           const assigned = items.filter(
-              (i) => i.owner === m.id && i.status !== "Concluído",
+              (i) => i.owner === m.id && i.status !== "Feito",
             ),
             hours = assigned.reduce(
               (a, i) => a + Math.max(0, i.estimate - i.minutes / 60),
@@ -1667,7 +1698,7 @@ function Workload({ items }: { items: Item[] }) {
                 <i
                   style={{
                     width: Math.min(100, pct) + "%",
-                    background: pct > 100 ? "#dd695d" : "#7464ed",
+                    background: pct > 100 ? "#dd695d" : "#2F9BB0",
                   }}
                 />
               </div>
@@ -1693,7 +1724,7 @@ function Automations({ board, close }: { board: Board; close: () => void }) {
     [trigger, setTrigger] = useState<"status" | "overdue" | "created">(
       "status",
     ),
-    [condition, setCondition] = useState("Concluído"),
+    [condition, setCondition] = useState("Feito"),
     [action, setAction] = useState<"notify" | "status">("notify"),
     [value, setValue] = useState("Uma tarefa foi concluída.");
   return (
@@ -1844,7 +1875,7 @@ function Automations({ board, close }: { board: Board; close: () => void }) {
                       : "Ignorada"}
                 </strong>
                 <small>
-                  {new Date(run.createdAt).toLocaleString("pt-BR")} ·{" "}
+                  {new Date(run.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})} ·{" "}
                   {run.reason ?? run.error ?? "Ação concluída"}
                 </small>
               </div>

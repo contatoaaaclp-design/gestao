@@ -38,6 +38,7 @@ import {
 import { BoardView } from "./BoardView";
 import { SettingsView } from "./Settings";
 import { Portfolio } from "./Portfolio";
+import { MarineLanding, MarineHub } from "./Marine";
 import { PwaInstallButton } from "./PwaControls";
 import { Avatar, Modal, Toast, act, Empty, dateLabel } from "./ui";
 const products = [
@@ -46,7 +47,7 @@ const products = [
     label: "Gestão do trabalho",
     short: "Projetos",
     icon: LayoutGrid,
-    color: "#7464ed",
+    color: "#2F9BB0",
   },
   {
     id: "crm" as Module,
@@ -115,170 +116,12 @@ export default function App() {
     </>
   );
 }
-function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
-  const data = useData();
-  return (
-    <div className="landing">
-      <nav>
-        <a href="/" className="brand">
-          <span className="logo-symbol">g</span>gestão
-          <span className="brand-dot">.</span>
-        </a>
-        <div className="landing-links">
-          <PwaInstallButton />
-          <a href="#recursos">Recursos</a>
-          <a href="#plataforma">A plataforma</a>
-          <button
-            className="secondary"
-            onClick={() => {
-              enter();
-              act(data.login);
-            }}
-          >
-            Entrar
-          </button>
-        </div>
-      </nav>
-      <section className="hero">
-        <div className="eyebrow">
-          <span /> SEU TRABALHO, CONECTADO
-        </div>
-        <h1>
-          Grandes ideias.
-          <br />
-          Um lugar para
-          <br />
-          <em>fazer acontecer.</em>
-        </h1>
-        <p>
-          Projetos, clientes e pessoas em sintonia.
-          <br />
-          Sua equipe com clareza para chegar mais longe.
-        </p>
-        <div className="hero-buttons">
-          <button className="primary" onClick={() => act(data.login)}>
-            <Globe size={18} /> Entrar com Google
-          </button>
-          <button className="secondary" onClick={data.enterDemo}>
-            Explorar demonstração <ArrowUpRight size={17} />
-          </button>
-        </div>
-        <small>
-          {configured
-            ? "Acesso exclusivo para membros convidados."
-            : "Demonstração local disponível. Configure o Firebase para conectar sua empresa."}
-        </small>
-        <div className="hero-art" aria-label="Prévia de um quadro de projetos">
-          <div className="mini-sidebar">
-            <span className="logo-symbol">g</span>
-            <div />
-            <div />
-            <div />
-          </div>
-          <div className="mini-main">
-            <span className="eyebrow">ESPAÇO DE TRABALHO</span>
-            <h3>Um plano. Muitas possibilidades.</h3>
-            <div className="mini-tabs">
-              Visão geral <span>Quadro principal</span> Calendário
-            </div>
-            {[
-              "Planejar o próximo grande passo",
-              "Conectar pessoas e ideias",
-              "Transformar planos em entregas",
-              "Celebrar cada conquista",
-            ].map((x, n) => (
-              <div className="mini-row" key={x}>
-                <Check size={15} />
-                <span>{x}</span>
-                <i className={"mini-status s" + n}>
-                  {
-                    ["Concluído", "Em andamento", "Em revisão", "Não iniciado"][
-                      n
-                    ]
-                  }
-                </i>
-                <Avatar
-                  name={
-                    [
-                      "Ana Martins",
-                      "Bruno Costa",
-                      "Carla Silva",
-                      "Ana Martins",
-                    ][n]
-                  }
-                />
-              </div>
-            ))}
-          </div>
-          <div className="floating-card">
-            <span className="success-circle">
-              <CheckCheck size={22} />
-            </span>
-            <div>
-              <strong>Trabalho em sintonia</strong>
-              <small>Mais clareza. Mais possibilidades.</small>
-            </div>
-          </div>
-        </div>
-      </section>
-      {landing && (
-        <>
-          <section id="recursos" className="product-section">
-            <div className="eyebrow">MENOS DISTÂNCIA ENTRE IDEIA E ENTREGA</div>
-            <h2>
-              Uma plataforma.
-              <br />
-              Toda a sua operação.
-            </h2>
-            <div className="product-cards">
-              {products.map((p) => (
-                <article key={p.id}>
-                  <p.icon size={28} color={p.color} />
-                  <h3>{p.label}</h3>
-                  <p>
-                    {
-                      {
-                        work: "Organize projetos, prioridades e o trabalho de todos os dias.",
-                        crm: "Cuide dos relacionamentos e acompanhe suas oportunidades.",
-                        dev: "Conecte o planejamento do produto à próxima entrega.",
-                        service:
-                          "Centralize solicitações e acompanhe cada resolução.",
-                      }[p.id]
-                    }
-                  </p>
-                </article>
-              ))}
-            </div>
-          </section>
-          <section id="plataforma" className="platform-section">
-            <Layers size={36} />
-            <h2>
-              Feito para o jeito
-              <br />
-              que sua equipe trabalha.
-            </h2>
-            <p>
-              Quadros flexíveis, visões conectadas e informações no lugar certo.
-            </p>
-            <button className="primary" onClick={data.enterDemo}>
-              Conhecer a plataforma
-            </button>
-          </section>
-          <footer>
-            <span className="brand">gestão.</span>
-            <p>Seu trabalho, conectado.</p>
-            <span>Uma plataforma interna para sua empresa.</span>
-          </footer>
-        </>
-      )}
-    </div>
-  );
-}
+function Landing(_props: { enter: () => void; landing: boolean }) { return <MarineLanding />; }
 function Workspace() {
   const data = useData();
   const { state, member, activeBoard, setActiveBoard, demo } = data;
   const [module, setModule] = useState<Module>("work"),
-    [page, setPage] = useState("board"),
+    [page, setPage] = useState(demo ? "board" : "overview"),
     [search, setSearch] = useState(""),
     [showSearch, setShowSearch] = useState(false),
     [showBell, setShowBell] = useState(false),
@@ -322,7 +165,7 @@ function Workspace() {
           {!collapsed && (
             <>
               <span>
-                <strong>Minha empresa</strong>
+                <strong>AAACLP</strong>
                 <small>Espaço de trabalho</small>
               </span>
               <ChevronDown size={16} />
@@ -341,12 +184,12 @@ function Workspace() {
             <span>Visão geral</span>
           </button>
           <button
-            aria-label="Meu trabalho"
+            aria-label={demo ? "Meu trabalho" : "Minhas demandas"}
             className={page === "mine" ? "selected" : ""}
             onClick={() => setPage("mine")}
           >
             <CheckCheck size={19} />
-            <span>Meu trabalho</span>
+            <span>{demo ? "Meu trabalho" : "Minhas demandas"}</span>
           </button>
           <button
             aria-label="Caixa de entrada"
@@ -362,7 +205,7 @@ function Workspace() {
         </div>
         <div className="nav-label">PLATAFORMA</div>
         <div className="product-nav">
-          {products.map((p) => (
+          {(demo ? products : products.filter(p => p.id === "work")).map((p) => (
             <button
               key={p.id}
               aria-label={p.label}
@@ -460,7 +303,7 @@ function Workspace() {
         <header className="topbar">
           <div className="breadcrumb">
             <BriefcaseBusiness size={17} />
-            <span>Minha empresa</span>
+            <span>AAACLP</span>
             <ChevronRight size={14} />
             <span>{product.short}</span>
           </div>
@@ -549,12 +392,12 @@ function Workspace() {
             <InboxView />
           ) : page === "mine" ? (
             <>
-              <PageTitle
+              {demo && <PageTitle
                 eyebrow="UM PASSO DE CADA VEZ"
                 title="Meu trabalho"
                 description="Suas prioridades, em um só lugar."
-              />
-              <MyWork />
+              />}
+              {demo ? <MyWork /> : <MarineHub mine open={b => {setModule(b.module);setActiveBoard(b.id);setPage("board");}}/>}
             </>
           ) : (
             <>
@@ -704,6 +547,7 @@ function PageTitle({
 }
 function Overview({ open }: { open: (b: Board) => void }) {
   const { state, demo } = useData();
+  if (!demo) return <MarineHub open={open} />;
   const items = visibleItems(state.items);
   return (
     <>
@@ -712,7 +556,7 @@ function Overview({ open }: { open: (b: Board) => void }) {
           {
             label: "Itens acompanhados",
             value: items.length,
-            color: "#7464ed",
+            color: "#2F9BB0",
             note: "No conjunto carregado",
           },
           {
@@ -722,8 +566,8 @@ function Overview({ open }: { open: (b: Board) => void }) {
             note: "Ideias em movimento",
           },
           {
-            label: "Concluídos",
-            value: items.filter((i) => i.status === "Concluído").length,
+            label: "Feitos",
+            value: items.filter((i) => i.status === "Feito").length,
             color: "#00a882",
             note: `${percent(items)}% do trabalho carregado`,
           },
@@ -848,6 +692,9 @@ function MyWork() {
 }
 function InboxView() {
   const { state, put, api, demo } = useData();
+  const fieldLabels:Record<string,string>={name:"Nome",description:"Descrição",status:"Status",priority:"Prioridade",owner:"Responsável",due:"Prazo",text:"Comentário",department:"Diretoria",responsiblePerson:"Pessoa responsável",values:"Notas e link"};
+  const showValue=(key:string,value:unknown):string=>key==="owner" ? (state.members.find(m=>m.id===value)?.name ?? "a confirmar") : key==="due"&&value ? dateLabel(String(value)) : value&&typeof value==="object" ? Object.entries(value).map(([k,v])=>`${k==="notes"?"Notas":k==="link"?"Link":k}: ${String(v ?? "a confirmar")}`).join("; ") : String(value ?? "a confirmar");
+
   return (
     <>
       <PageTitle
@@ -872,33 +719,9 @@ function InboxView() {
               state.items.find((i) => i.id === p.itemId)?.name ??
               "Novo item"}
           </p>
-          <dl className="proposal-fields">
-            {Object.entries(p.payload).map(([key, value]) => (
-              <div key={key}>
-                <dt>
-                  {(
-                    {
-                      name: "Nome",
-                      description: "Descrição",
-                      status: "Status",
-                      priority: "Prioridade",
-                      owner: "Responsável",
-                      due: "Prazo",
-                      text: "Comentário",
-                    } as Record<string, string>
-                  )[key] ?? "Campo"}
-                </dt>
-                <dd>
-                  {key === "owner"
-                    ? (state.members.find((m) => m.id === value)?.name ??
-                      "Não atribuído")
-                    : key === "due" && value
-                      ? dateLabel(String(value))
-                      : String(value || "Não definido")}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <p className="hint">{p.credentialName ?? "Muse"} · {new Date(p.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</p>
+          {p.before && <table className="proposal-diff"><thead><tr><th>Campo</th><th>Antes</th><th>Depois</th></tr></thead><tbody>{Object.keys(p.payload).map(key => <tr key={key}><td>{fieldLabels[key]??"Campo"}</td><td>{showValue(key,p.before?.[key])}</td><td>{showValue(key,p.after?.[key]??p.payload[key])}</td></tr>)}</tbody></table>}
+          <dl className="proposal-fields">{Object.entries(p.payload).map(([key,value])=><div key={key}><dt>{fieldLabels[key]??"Campo"}</dt><dd>{showValue(key,value)}</dd></div>)}</dl>
           <div>
             <button
               className="primary"
@@ -934,7 +757,7 @@ function InboxView() {
           <Bell size={18} />
           <span>
             {n.text}
-            <small>{new Date(n.createdAt).toLocaleString("pt-BR")}</small>
+            <small>{new Date(n.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</small>
           </span>
           {!n.read && <span className="online-dot" />}
         </button>
@@ -1000,7 +823,7 @@ function CreateBoard({
                     ? ["Backlog", "Sprint atual", "Releases"]
                     : module === "service"
                       ? ["Novos tickets", "Em atendimento", "Resolvidos"]
-                      : ["Esta semana", "Próximos passos", "Concluídos"],
+                      : ["Esta semana", "Próximos passos", "Feitos"],
               columns:
                 module === "crm"
                   ? [

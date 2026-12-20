@@ -38,6 +38,8 @@ import {
   type Notification,
   type Attachment,
   canAccess,
+  canEditItem,
+  canEditBoard,
   dependsOnCycle,
 } from "../shared/model";
 import { seed, demoMembers } from "./seed";
@@ -123,6 +125,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ? demoMembers[0]
     : state.members.find((m) => m.id === user?.uid);
   useEffect(() => {
+    if (!demo && user) api("/session", {method:"POST"}).then(()=>setRevision(n=>n+1)).catch(()=>{/* invitation error is shown by the access screen */});
+  }, [user?.uid,demo]);
+  useEffect(() => {
     if (auth)
       return onAuthStateChanged(auth, (u) => {
         setUser(u);
@@ -171,42 +176,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setError(
         "Não foi possível atualizar os dados. Confira a conexão e as permissões do projeto.",
       );
-    const base = collection(db, "boards");
-    const bq =
-      member.role === "admin"
-        ? query(base, orderBy("name"))
-        : query(
-            base,
-            or(
-              where("visibility", "==", "team"),
-              where("memberIds", "array-contains", user.uid),
-              ...(member.teamIds?.length
-                ? [where("teamIds", "array-contains-any", member.teamIds)]
-                : []),
-            ),
-            orderBy("name"),
-          );
     const offs = [
-      onSnapshot(
-        bq,
-        (s) => {
-          const boards = s.docs.map(
-            (d) => ({ ...d.data(), id: d.id }) as Board,
-          );
-          const allowed = new Set(boards.map((b) => b.id));
-          setState((old) => ({
-            ...old,
-            boards,
-            items: old.items.filter((i) => allowed.has(i.boardId)),
-            comments: old.comments.filter((i) => allowed.has(i.boardId)),
-            automations: old.automations.filter((i) => allowed.has(i.boardId)),
-            documents: old.documents.filter((i) => allowed.has(i.boardId)),
-            activities: old.activities.filter((i) => allowed.has(i.boardId)),
-            attachments: old.attachments.filter((i) => allowed.has(i.boardId)),
-          }));
-        },
-        fail,
-      ),
       onSnapshot(
         collection(db, "teams"),
         (snapshot) =>
@@ -227,44 +197,27 @@ export function DataProvider({ children }: { children: ReactNode }) {
           })),
         fail,
       ),
-      onSnapshot(
-        query(
-          collection(db, "notifications"),
-          where("userId", "==", user.uid),
-          orderBy("createdAt", "desc"),
-          limit(50),
-        ),
-        (s) =>
-          setState((old) => ({
-            ...old,
-            notifications: s.docs.map(
-              (d) => ({ ...d.data(), id: d.id }) as Notification,
-            ),
-          })),
-        fail,
-      ),
-      onSnapshot(
-        query(
-          collection(db, "proposals"),
-          where("userId", "==", user.uid),
-          where("state", "==", "pending"),
-          limit(50),
-        ),
-        (s) =>
-          setState((old) => ({
-            ...old,
-            proposals: s.docs.map(
-              (d) => ({ ...d.data(), id: d.id }) as Proposal,
-            ),
-          })),
-        fail,
-      ),
     ];
-    return () => offs.forEach((off) => off());
+    let disposed = false;
+    const boardOffs: (() => void)[] = [];
+    const loadProposals = async () => { try { const [proposals,notifications] = await Promise.all([api<Proposal[]>("/proposals"),api<Notification[]>("/notifications")]); if (!disposed) setState(old => ({...old,proposals,notifications})); } catch { /* access errors already surfaced by board subscriptions */ } };
+    api<Board[]>("/boards").then(boards => {
+      if (disposed) return;
+      const allowed = new Set(boards.map(b=>b.id));
+      setState(old=>({...old,boards,items:old.items.filter(i=>allowed.has(i.boardId)),comments:old.comments.filter(i=>allowed.has(i.boardId)),documents:old.documents.filter(i=>allowed.has(i.boardId)),activities:old.activities.filter(i=>allowed.has(i.boardId)),attachments:old.attachments.filter(i=>allowed.has(i.boardId)),automations:old.automations.filter(i=>allowed.has(i.boardId))}));
+      for (const board of boards) boardOffs.push(onSnapshot(doc(db!,"boards",board.id), snapshot=>{
+        if(snapshot.exists()) setState(old=>({...old,boards:old.boards.map(b=>b.id===board.id?({...snapshot.data(),id:snapshot.id} as Board):b)}));
+      },()=>setState(old=>({...old,boards:old.boards.filter(b=>b.id!==board.id),items:old.items.filter(i=>i.boardId!==board.id)}))));
+    }).catch(fail);
+    void loadProposals();
+    const timer = setInterval(loadProposals,60000);
+    return () => { disposed=true;clearInterval(timer);offs.forEach(off=>off());boardOffs.forEach(off=>off()); };
+
   }, [
     demo,
     member?.active,
     member?.role,
+    revision,
     user?.uid,
     JSON.stringify(member?.teamIds ?? []),
   ]);
@@ -370,6 +323,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
     const body = (await res.json()) as { error?: string };
     if (!res.ok) throw Error(body.error ?? "Falha na operação.");
+    if (options.method && options.method !== "GET" && (path.startsWith("/proposals/") || /^\/boards\/[^/]+$/.test(path))) setRevision(n=>n+1);
     return body as T;
   }
   async function put<K extends keyof Collections>(
@@ -385,6 +339,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           : state.boards.find((b) => b.id === v.boardId);
       if (board && !canAccess(board, member.id, member.role, member.teamIds))
         throw Error("Sem acesso a este quadro.");
+      if (kind === "items" && board && !canEditItem(board,value as Item,member)) throw Error("Demanda em modo de leitura.");
+      if (kind === "boards" && !canEditBoard(board!,member)) throw Error("Quadro em modo de leitura.");
       if (kind === "items") {
         const item = value as Item;
         if (dependsOnCycle(state.items, item.id, item.dependencies))

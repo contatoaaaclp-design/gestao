@@ -14,6 +14,8 @@ import {
 } from "../shared/model";
 describe("fórmulas sem execução de código", () => {
   it("o Muse não pode propor exclusões ou alterações fora do escopo", () => {
+    expect(museItemInput.partial().safeParse({ values:{notes:"Nota",link:"https://drive.google.com/"} }).success).toBe(true);
+    expect(museItemInput.partial().safeParse({ values:{saldo:100} }).success).toBe(false);
     expect(museItemInput.partial().safeParse({ deleted: true }).success).toBe(
       false,
     );
@@ -21,7 +23,7 @@ describe("fórmulas sem execução de código", () => {
       false,
     );
     expect(
-      museItemInput.partial().safeParse({ status: "Concluído" }).success,
+      museItemInput.partial().safeParse({ status: "Feito" }).success,
     ).toBe(true);
   });
   it("calcula decimais sem zero à esquerda", () => {
@@ -86,7 +88,7 @@ describe("dependências e Gantt", () => {
   it("não considera atrasadas tarefas concluídas ou arquivadas", () => {
     expect(overdue({ ...a, due: "2026-01-01" }, "2026-12-01")).toBe(true);
     expect(
-      overdue({ ...a, due: "2026-01-01", status: "Concluído" }, "2026-12-01"),
+      overdue({ ...a, due: "2026-01-01", status: "Feito" }, "2026-12-01"),
     ).toBe(false);
     expect(
       overdue({ ...a, due: "2026-01-01", archived: true }, "2026-12-01"),

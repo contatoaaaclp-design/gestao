@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "seed:marine": "tsx scripts/seed-marine.ts",
+    "import:marine": "tsx scripts/import-marine.ts",
     "config:init": "node scripts/config-env.mjs init",
     "config:check": "node scripts/config-env.mjs check",
     "config:cloudflare": "node scripts/config-env.mjs cloudflare",

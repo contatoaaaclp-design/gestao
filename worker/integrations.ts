@@ -375,8 +375,8 @@ async function syncRepo(
       githubNumber: issue.number,
       status:
         issue.state === "closed"
-          ? "Concluído"
-          : prior?.status === "Concluído"
+          ? "Feito"
+          : prior?.status === "Feito"
             ? "Não iniciado"
             : (prior?.status ?? "Não iniciado"),
       updatedAt: now(),
@@ -705,8 +705,8 @@ export async function flushGithubEvent(db: DB) {
       kind: event.kind,
       status:
         event.state === "closed"
-          ? "Concluído"
-          : prior?.status === "Concluído"
+          ? "Feito"
+          : prior?.status === "Feito"
             ? "Não iniciado"
             : (prior?.status ?? "Não iniciado"),
       updatedAt: now(),

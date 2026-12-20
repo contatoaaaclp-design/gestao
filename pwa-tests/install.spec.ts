@@ -87,7 +87,7 @@ test("abre tela de reconexão sem entregar HTML a chamadas de API", async ({
   await context.setOffline(false);
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(
-    page.getByRole("heading", { name: /Grandes ideias/ }),
+    page.getByRole("heading", { name: /Uma gestão/ }),
   ).toBeVisible();
 });
 test("não armazena páginas de conta, respostas de API nem formulários no cache", async ({

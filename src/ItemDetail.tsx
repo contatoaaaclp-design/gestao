@@ -1,3 +1,5 @@
+import { MarineItemTools } from "./Marine";
+import { departments, marine } from "../shared/marine";
 import { useEffect, useState } from "react";
 import {
   Send,
@@ -22,6 +24,7 @@ import {
   newItem,
   dependsOnCycle,
   overdue,
+  canEditItem,
 } from "../shared/model";
 import { useData } from "./data";
 import { RelationCell } from "./RelationCell";
@@ -102,6 +105,8 @@ export function ItemDetail({
             item para revisar a versão atual antes de salvar.
           </p>
         )}
+        {!canEditItem(board,item,member!) && <p className="info-banner">Leitura: demanda de outra diretoria.</p>}
+        <fieldset className="marine-edit-fields" disabled={!canEditItem(board,item,member!)}>
         <div className="detail-top">
           <span className="tag">{board.name}</span>
           <div>
@@ -164,6 +169,9 @@ export function ItemDetail({
           onChange={(e) => patch({ name: e.target.value })}
           maxLength={240}
         />
+        {board.accessPolicy && <label>Pessoa responsável (sem criar conta)<input list="marine-people" value={draft.responsiblePerson ?? ""} placeholder="a confirmar" onChange={e=>patch({responsiblePerson:e.target.value})}/><datalist id="marine-people">{marine.officers.map(([role,name])=><option key={name} value={name}>{role}</option>)}</datalist></label>}
+        {board.accessPolicy && <label>Diretoria<select aria-label="Diretoria" value={draft.department ?? ""} onChange={e=>patch({department:e.target.value})}><option value="">a confirmar</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label>}
+        {board.id === "marine-2027-atas" && <label>Data da reunião (opcional)<input type="date" value={draft.meetingDate ?? ""} onChange={e=>patch({meetingDate:e.target.value})}/></label>}
         <div className="form-grid">
           <label>
             Status
@@ -370,6 +378,7 @@ export function ItemDetail({
               </label>
             ))}
         </div>
+        {board.accessPolicy && <MarineItemTools board={board} item={item}/>}
         <label>
           Descrição
           <textarea
@@ -430,6 +439,7 @@ export function ItemDetail({
             </button>
           )}
         </div>
+        </fieldset>
         <nav className="detail-tabs">
           {[
             ["updates", "Atualizações"],
@@ -516,7 +526,7 @@ export function ItemDetail({
                 <Avatar name={c.author} />
                 <div>
                   <strong>{c.author}</strong>
-                  <small>{new Date(c.createdAt).toLocaleString("pt-BR")}</small>
+                  <small>{new Date(c.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</small>
                   <p>{c.text}</p>
                 </div>
               </article>
@@ -538,6 +548,7 @@ export function ItemDetail({
                   await put("items", {
                     ...newItem(board.id, subtask, item.group),
                     parentId: item.id,
+                    department: item.department ?? board.department ?? member?.department ?? "",
                   });
                   setSubtask("");
                 });
@@ -557,7 +568,7 @@ export function ItemDetail({
               .map((i) => (
                 <div className="restore-row" key={i.id}>
                   <span>{i.name}</span>
-                  <select
+                  <select disabled={!canEditItem(board,i,member!)}
                     value={i.status}
                     onChange={(e) =>
                       act(() =>
@@ -653,7 +664,7 @@ export function ItemDetail({
                 <div>
                   <strong>{a.author}</strong>
                   <p>{a.text}</p>
-                  <small>{new Date(a.createdAt).toLocaleString("pt-BR")}</small>
+                  <small>{new Date(a.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</small>
                 </div>
               </article>
             ))}

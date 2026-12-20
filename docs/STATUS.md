@@ -1,5 +1,7 @@
 # Inventário e critérios de entrega
 
+A configuração de produção atual da AAACLP está em [Gestão Marine 2027](MARINE-2027.md), com permissões de diretoria/mesa, os 73 itens importados e os critérios de conferência. O inventário genérico abaixo descreve a base preservada, incluindo módulos disponíveis na demonstração.
+
 Código implementado não significa integração de produção validada. O projeto inicial é uma implementação própria; nenhuma parte do código privado ou da identidade do monday foi obtida.
 
 | Área             | Implementado                                                                                                                                                        | Limite / validação necessária                                                                                             |

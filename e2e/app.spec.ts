@@ -115,7 +115,7 @@ test("página pública e demonstração em português", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Grandes ideias/ }),
+    page.getByRole("heading", { name: /Uma gestão/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Explorar demonstração/ }).click();
   await expect(
@@ -142,7 +142,7 @@ test("cria e edita uma tarefa, mantém os dados ao recarregar", async ({
   ).toBeVisible();
   await page
     .getByRole("combobox", { name: "Status", exact: true })
-    .selectOption("Concluído");
+    .selectOption("Feito");
   await page
     .getByLabel("Descrição", { exact: true })
     .fill("Entrega validada no teste de ponta a ponta.");
@@ -158,7 +158,7 @@ test("cria e edita uma tarefa, mantém os dados ao recarregar", async ({
   ).toBeVisible();
   await expect(
     page.getByLabel("Status de Validar entrega da equipe"),
-  ).toHaveValue("Concluído");
+  ).toHaveValue("Feito");
 });
 test("navega nos quatro produtos e nas visualizações", async ({ page }) => {
   await page.goto("/demo");

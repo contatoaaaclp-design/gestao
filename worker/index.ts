@@ -6,6 +6,8 @@ import {
   boardAccess,
   interactive,
   admin,
+  boardWrite,
+  itemWrite,
   type Actor,
 } from "./auth";
 import {
@@ -14,6 +16,8 @@ import {
   type Item,
   type Proposal,
   canAccess,
+  canEditItem,
+  localDate,
   itemInput,
   museItemInput,
   overdue,
@@ -45,6 +49,8 @@ import {
 import { startUpload, completeUpload, downloadFile } from "./files";
 import { openapi } from "./openapi";
 import { slaBreached } from "../shared/service";
+import { marineRoute } from "./marine";
+import { departmentAccounts } from "../shared/marine";
 const json = (value: unknown, status = 200) =>
   Response.json(value, {
     status,
@@ -127,7 +133,14 @@ export async function route(request: Request, env: Env): Promise<Response> {
     const members = await db.list<Member>("members", 21);
     if (members.filter((m) => m.active).length >= 20)
       throw new HttpError(409, "Limite inicial de 20 membros atingido.");
+    const teamWrites = [];
+    for (const teamId of invite.data.teamIds ?? []) {
+      if (!/^[\w-]{1,180}$/.test(teamId)) throw new HttpError(400,"Equipe do convite inválida.");
+      const team = await db.versioned<any>(`teams/${teamId}`);
+      if (team) teamWrites.push({path:`teams/${teamId}`,data:{...team.data,memberIds:[...new Set([...(team.data.memberIds ?? []),identity.uid])]},updateTime:team.updateTime});
+    }
     await db.commit([
+      ...teamWrites,
       {
         path: `members/${identity.uid}`,
         data: {
@@ -136,7 +149,9 @@ export async function route(request: Request, env: Env): Promise<Response> {
           name: invite.data.name || identity.name,
           role: invite.data.role,
           active: true,
-          capacity: 40,
+          capacity: invite.data.capacity ?? 0,
+          department: invite.data.department ?? "",
+          teamIds: invite.data.teamIds ?? [],
         },
         create: true,
       },
@@ -155,6 +170,21 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return connector(request, db, actor, path, url);
   }
   interactive(actor);
+  const marineResponse = await marineRoute(request, db, actor, path);
+  if (marineResponse) return marineResponse;
+  if (path === "/boards" && method === "GET") return json((await db.list<Board>("boards", 1000)).filter(b => canAccess(b, actor.uid, actor.member.role, actor.member.teamIds)));
+  if (path === "/proposals" && method === "GET") {
+    const pending = await db.query<Proposal>("proposals", [{ field:"state",value:"pending" }, ...(actor.member.role === "admin" ? [] : [{field:"userId",value:actor.uid}])], 100);
+    const result = [];
+    for (const p of pending) { try { await boardAccess(db, actor, p.boardId); result.push(p); } catch {} }
+    return json(result);
+  }
+  if (path === "/notifications" && method === "GET") {
+    const records=await db.query<any>("notifications",[{field:"userId",value:actor.uid}],100);
+    const result=[];
+    for(const n of records){try{await boardAccess(db,actor,n.boardId);result.push(n);}catch{}}
+    return json(result.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,50));
+  }
   if (path === "/health")
     return json({
       firebase: !!env.FIREBASE_CLIENT_EMAIL,
@@ -171,15 +201,20 @@ export async function route(request: Request, env: Env): Promise<Response> {
         email: z.email(),
         name: z.string().trim().min(1).max(120),
         role: z.enum(["admin", "member"]),
+        department: z.enum(["", "Mesa", "Esportes", "Eventos", "Marketing", "Sociocultural", "Produtos"]).optional(),
       })
       .parse(await body(request));
     const email = input.email.toLowerCase();
+    const fixedAccount = departmentAccounts.find(a=>a.email===email);
+    if (fixedAccount && fixedAccount.role !== input.role) throw new HttpError(400,"As contas da mesa e das diretorias devem manter seus papéis definidos.");
+    if (fixedAccount) input.department = fixedAccount.department;
     await db.set(`invitations/${await digest(email)}`, {
       ...input,
       email,
       expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
       used: false,
       createdAt: now(),
+      teamIds: input.department && input.department !== "Mesa" ? ["dir-" + input.department.toLowerCase()] : [],
     });
     return json({ ok: true }, 201);
   }
@@ -194,6 +229,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
       })
       .parse(await body(request));
     const members = await db.list<Member>("members", 100);
+    const fixedTeam = departmentAccounts.find(a=>a.teamId===teamRoute[1]);
+    if (fixedTeam && (input.name !== fixedTeam.department || input.memberIds.some(uid=>members.find(m=>m.id===uid)?.email !== fixedTeam.email))) throw new HttpError(400,"Esta equipe está vinculada à conta institucional definida para a gestão.");
     if (
       input.memberIds.some(
         (uid) => !members.some((m) => m.id === uid && m.active),
@@ -231,6 +268,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
               : (version.data.teamIds ?? []).filter(
                   (id) => id !== teamRoute[1],
                 ),
+            ...(teamRoute[1].startsWith("dir-") && contains ? { department: input.name } : {}),
           },
           updateTime: version.updateTime,
         });
@@ -255,6 +293,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
       .parse(await body(request));
     const previous = await db.get<Member>(`members/${memberRoute[1]}`);
     if (!previous) throw new HttpError(404, "Membro não encontrado.");
+    const fixedProfile=departmentAccounts.find(a=>a.email===previous.email);
+    if(fixedProfile?.role === "member" && input.role === "admin") throw new HttpError(400,"Contas de diretoria não podem receber administração da mesa.");
     await db.set(`members/${memberRoute[1]}`, { ...previous, ...input });
     return json({ ok: true });
   }
@@ -379,7 +419,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
     const totals = await db.aggregate(path, base, ["minutes", "estimate"]);
     const complete = await db.aggregate(path, [
       ...base,
-      { field: "status", value: "Concluído" },
+      { field: "status", value: "Feito" },
     ]);
     const moving = await db.aggregate(path, [
       ...base,
@@ -435,7 +475,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
     /^\/boards\/([\w-]+)\/items\/([\w-]+)\/files(?:\/([\w-]+))?(\/complete)?$/,
   );
   if (files) {
-    await boardAccess(db, actor, files[1]);
+    const fileBoard = await boardAccess(db, actor, files[1]);
+    if (method === "POST") {
+      const fileItem = await db.get<Item>(`boards/${files[1]}/items/${files[2]}`);
+      if (!fileItem) throw new HttpError(404, "Item não encontrado.");
+      itemWrite(actor, fileBoard, fileItem);
+    }
     if (method === "POST" && !files[3])
       return json(
         await startUpload(db, files[1], files[2], await body(request)),
@@ -448,6 +493,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
   const formRoute = path.match(/^\/boards\/([\w-]+)\/form$/);
   if (formRoute) {
     const board = await boardAccess(db, actor, formRoute[1]);
+    boardWrite(actor, board);
+    if (board.accessPolicy === "mesa") throw new HttpError(403, "O financeiro não permite formulários públicos.");
     if (method === "POST") {
       const formKey = board.formKey ?? id();
       await db.set(`boards/${board.id}`, {
@@ -472,14 +519,26 @@ export async function route(request: Request, env: Env): Promise<Response> {
   }
   if (path === "/export") {
     const boardId = url.searchParams.get("boardId");
-    if (!boardId)
+    if (!boardId) {
+      const metadataBoardId=url.searchParams.get("metadataBoardId");
+      const protectedCollections:Record<string,unknown[]>={};
+      if(actor.member.role === "admin") {
+        protectedCollections.migrationSources=(await allRows(db,"migrationSources")).filter((r:any)=>!metadataBoardId||r.boardId===metadataBoardId);
+        if(!metadataBoardId) {
+          protectedCollections.migrationReports=await allRows(db,"migrationReports");
+          const organization=await db.get<any>("organization/marine-2027");
+          if(organization)protectedCollections.organization=[{...organization,id:"marine-2027"}];
+        }
+      }
       return json({
+        protectedCollections,
         members: await db.list<Member>("members", 100),
         teams: await db.list("teams", 100),
         boards: (await db.list<Board>("boards", 1000)).filter((b) =>
-          canAccess(b, actor.uid, actor.member.role, actor.member.teamIds),
+          canAccess(b, actor.uid, actor.member.role, actor.member.teamIds) && (!metadataBoardId || b.id===metadataBoardId),
         ),
       });
+    }
     const board = await boardAccess(db, actor, safeId(boardId));
     const kind = url.searchParams.get("kind") ?? "items";
     if (
@@ -490,6 +549,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
         "documents",
         "activities",
         "attachments",
+        "templates",
       ].includes(kind)
     )
       throw new HttpError(400, "Coleção inválida.");
@@ -502,6 +562,11 @@ export async function route(request: Request, env: Env): Promise<Response> {
     );
   }
   throw new HttpError(404, "Rota não encontrada.");
+}
+async function allRows(db:DB,path:string) {
+  const result:unknown[]=[];let token="";
+  do {const page=await db.page(path,100,token);result.push(...page.items);token=page.nextPageToken ?? "";}while(token);
+  return result;
 }
 async function listPage(db: DB, path: string, pageToken: string) {
   const d = await db.request(
@@ -566,14 +631,21 @@ async function connector(
       );
       if (!item || item.deleted)
         throw new HttpError(404, "Item não encontrado.");
-      return json(item);
+      return json({ ...item, comments: await db.query(`boards/${itemRoute[1]}/comments`, [{field:"itemId",value:item.id}], 100), subtasks: await db.query(`boards/${itemRoute[1]}/items`, [{field:"parentId",value:item.id}], 100) });
     }
-    const page = await listPage(
-      db,
+    const page = await db.page<Item>(
       `boards/${itemRoute[1]}/items`,
+      100,
       url.searchParams.get("pageToken") ?? "",
     );
-    return json({ ...page, items: page.items.filter((i: Item) => !i.deleted) });
+    return json({ ...page, items: page.items.filter((i: Item) => !i.deleted && !i.archived &&
+      (!url.searchParams.get("status") || i.status === url.searchParams.get("status")) &&
+      (!url.searchParams.get("department") || i.department === url.searchParams.get("department")) &&
+      (!url.searchParams.get("owner") || i.owner === url.searchParams.get("owner")) &&
+      (!url.searchParams.get("dueBefore") || (!!i.due && i.due <= url.searchParams.get("dueBefore")!)) &&
+      (!url.searchParams.get("dueAfter") || (!!i.due && i.due >= url.searchParams.get("dueAfter")!)) &&
+      (url.searchParams.get("overdue") !== "true" || overdue(i))
+    ) });
   }
   if (path === "/connector/proposals" && request.method === "POST") {
     if (!actor.scopes.includes("propose"))
@@ -616,6 +688,11 @@ async function connector(
               .partial()
               .refine((v) => Object.keys(v).length > 0)
               .parse(input.payload);
+    itemWrite(actor, targetBoard, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? targetBoard.department ?? "") });
+    if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department)
+      throw new HttpError(403, "A proposta deve permanecer na sua diretoria.");
+    if (actor.member.role !== "admin" && payload.owner && payload.owner !== actor.uid && payload.owner !== original?.owner)
+      throw new HttpError(403, "A mesa atribui responsáveis de outras diretorias.");
     const proposalId = await digest(actor.tokenId! + input.idempotencyKey);
     const prior = await db.get<Proposal>(`proposals/${proposalId}`);
     if (prior) return json(prior);
@@ -632,6 +709,9 @@ async function connector(
       userId: actor.uid,
       itemId: input.itemId ?? "muse-" + proposalId.slice(0, 32),
       tokenId: actor.tokenId,
+      credentialName: (await db.get<any>(`connectorTokens/${actor.tokenId}`))?.name ?? "a confirmar",
+      before: Object.fromEntries(Object.keys(payload).map(key => [key, (original as any)?.[key] ?? null])),
+      after: { ...payload, ...(payload.values ? {values:{...(original?.values ?? {}),...(payload.values as Item["values"])}} : {}) },
       state: "pending",
       createdAt: now(),
     };
@@ -802,7 +882,7 @@ export async function runScheduled(env: Env) {
         !item.archived &&
         item.owner &&
         item.slaHours &&
-        item.status !== "Concluído" &&
+        item.status !== "Feito" &&
         slaBreached(item, board)
       ) {
         const runId = `sla-${item.id}-${item.slaHours}`;

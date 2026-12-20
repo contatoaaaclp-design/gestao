@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function active() { return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid)) && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.active == true; }
+    function administrator() { return active() && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == 'admin'; }
+    function canReadBoard(board) { return active() && (administrator() || board.visibility == 'team' || request.auth.uid in board.memberIds || board.get('teamIds',[]).hasAny(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('teamIds',[]))); }
+    match /teams/{id} { allow read: if active(); allow write: if false; }
+    match /members/{uid} { allow get: if active() || (signedIn() && request.auth.uid == uid); allow list: if active(); allow write: if false; }
+    match /boards/{boardId} {
+      allow read: if canReadBoard(resource.data);
+      allow write: if false;
+      match /{collection}/{id} {
+        allow read: if collection in ['items','comments','automations','documents','activities','attachments'] && canReadBoard(get(/databases/$(database)/documents/boards/$(boardId)).data);
+        allow write: if false;
+      }
+    }
+    match /notifications/{id} { allow read: if active() && resource.data.userId == request.auth.uid; allow write: if false; }
+    match /proposals/{id} { allow read: if active() && resource.data.userId == request.auth.uid; allow write: if false; }
+    // Credentials, OAuth tokens, invitations and operational collections are server-only.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

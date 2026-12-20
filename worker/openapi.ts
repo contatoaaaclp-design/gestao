@@ -1,0 +1,125 @@
+﻿export function openapi(origin: string) {
+  const response = {
+    description: "Resultado da operação",
+    content: { "application/json": { schema: { type: "object" } } },
+  };
+  const error = {
+    description: "Falha de autenticação, permissão, validação ou limite",
+  };
+  const security = [{ connectorToken: [] }];
+  const parameter = (name: string, location = "path", required = true) => ({
+    name,
+    in: location,
+    required,
+    schema: { type: "string" },
+  });
+  const get = (
+    operationId: string,
+    summary: string,
+    parameters: any[] = [],
+  ) => ({
+    operationId,
+    summary,
+    security,
+    parameters,
+    responses: { "200": response, "401": error, "403": error, "429": error },
+  });
+  const schema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["boardId", "action", "payload", "idempotencyKey"],
+    properties: {
+      boardId: { type: "string" },
+      itemId: {
+        type: "string",
+        description: "Obrigatório para update e comment",
+      },
+      action: { type: "string", enum: ["create", "update", "comment"] },
+      idempotencyKey: {
+        type: "string",
+        minLength: 8,
+        maxLength: 100,
+        description:
+          "Identificador estável reutilizado nas tentativas da mesma ação",
+      },
+      payload: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          description: { type: "string" },
+          status: {
+            type: "string",
+            enum: [
+              "Não iniciado",
+              "Em andamento",
+              "Em revisão",
+              "Concluído",
+              "Bloqueado",
+            ],
+          },
+          priority: {
+            type: "string",
+            enum: ["Baixa", "Média", "Alta", "Urgente"],
+          },
+          owner: { type: "string" },
+          due: { type: "string", description: "AAAA-MM-DD" },
+          text: { type: "string", description: "Texto do comentário" },
+        },
+      },
+    },
+  };
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Gestão — conector personalizado Muse",
+      version: "1.0.0",
+      description:
+        "Use a credencial individual criada no Gestão. Somente quadros autorizados ficam acessíveis. Escritas geram propostas que o usuário confirma na caixa de entrada. Nunca envie credenciais em parâmetros de URL.",
+    },
+    servers: [{ url: origin + "/api/v1" }],
+    components: {
+      securitySchemes: { connectorToken: { type: "http", scheme: "bearer" } },
+    },
+    paths: {
+      "/connector/boards": {
+        get: get("listBoards", "Listar quadros autorizados"),
+      },
+      "/connector/boards/{boardId}/items": {
+        get: get(
+          "listItems",
+          "Consultar itens; seguir nextPageToken até encerrar",
+          [parameter("boardId"), parameter("pageToken", "query", false)],
+        ),
+      },
+      "/connector/boards/{boardId}/items/{itemId}": {
+        get: get("getItem", "Ler detalhes de um item", [
+          parameter("boardId"),
+          parameter("itemId"),
+        ]),
+      },
+      "/connector/proposals": {
+        post: {
+          operationId: "proposeChange",
+          summary: "Propor alteração para confirmação posterior no Gestão",
+          security,
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema } },
+          },
+          responses: {
+            "200": response,
+            "201": response,
+            "400": error,
+            "401": error,
+            "403": error,
+          },
+        },
+      },
+      "/connector/proposals/{proposalId}": {
+        get: get("getProposal", "Consultar estado de uma proposta", [
+          parameter("proposalId"),
+        ]),
+      },
+    },
+  };
+}

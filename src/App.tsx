@@ -1,0 +1,1135 @@
+import { Fragment, useEffect, useState } from "react";
+import {
+  LayoutDashboard,
+  LayoutGrid,
+  Users,
+  Code2,
+  Headphones,
+  Search,
+  Bell,
+  Plus,
+  ChevronDown,
+  ChevronRight,
+  Star,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LogOut,
+  CheckCheck,
+  ArrowUpRight,
+  Layers,
+  Shield,
+  Globe,
+  Check,
+  Command,
+  BriefcaseBusiness,
+  CalendarDays,
+  Inbox,
+} from "lucide-react";
+import { useData, configured } from "./data";
+import {
+  type Module,
+  type Board,
+  type Item,
+  percent,
+  visibleItems,
+  overdue,
+} from "../shared/model";
+import { BoardView } from "./BoardView";
+import { SettingsView } from "./Settings";
+import { Portfolio } from "./Portfolio";
+import { Avatar, Modal, Toast, act, Empty, dateLabel } from "./ui";
+const products = [
+  {
+    id: "work" as Module,
+    label: "Gestão do trabalho",
+    short: "Projetos",
+    icon: LayoutGrid,
+    color: "#7464ed",
+  },
+  {
+    id: "crm" as Module,
+    label: "CRM e vendas",
+    short: "Comercial",
+    icon: Users,
+    color: "#00a882",
+  },
+  {
+    id: "dev" as Module,
+    label: "Desenvolvimento",
+    short: "Produto",
+    icon: Code2,
+    color: "#4585ed",
+  },
+  {
+    id: "service" as Module,
+    label: "Atendimento",
+    short: "Suporte",
+    icon: Headphones,
+    color: "#df8b53",
+  },
+];
+export default function App() {
+  const data = useData();
+  const { member, demo, user, loading } = data;
+  const [landing, setLanding] = useState(location.pathname === "/");
+  useEffect(() => {
+    if (location.pathname === "/demo") data.enterDemo();
+  }, []);
+  if (loading)
+    return (
+      <div className="loading">
+        <span className="logo-symbol">g</span>
+        <p>Preparando seu espaço…</p>
+      </div>
+    );
+  if (!member)
+    return (
+      <>
+        <Landing enter={() => setLanding(false)} landing={landing} />
+        <Toast />
+        {user && (
+          <div className="access-error">
+            <p>{data.error}</p>
+            <button
+              className="primary"
+              onClick={() =>
+                act(async () => {
+                  await data.api("/session", { method: "POST" });
+                  data.refresh();
+                }, "Convite verificado.")
+              }
+            >
+              Verificar convite
+            </button>
+            <button onClick={() => act(data.logout)}>Sair</button>
+          </div>
+        )}
+      </>
+    );
+  return (
+    <>
+      <Workspace />
+      <Toast />
+    </>
+  );
+}
+function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
+  const data = useData();
+  return (
+    <div className="landing">
+      <nav>
+        <a href="/" className="brand">
+          <span className="logo-symbol">g</span>gestão
+          <span className="brand-dot">.</span>
+        </a>
+        <div className="landing-links">
+          <a href="#recursos">Recursos</a>
+          <a href="#plataforma">A plataforma</a>
+          <button
+            className="secondary"
+            onClick={() => {
+              enter();
+              act(data.login);
+            }}
+          >
+            Entrar
+          </button>
+        </div>
+      </nav>
+      <section className="hero">
+        <div className="eyebrow">
+          <span /> SEU TRABALHO, CONECTADO
+        </div>
+        <h1>
+          Grandes ideias.
+          <br />
+          Um lugar para
+          <br />
+          <em>fazer acontecer.</em>
+        </h1>
+        <p>
+          Projetos, clientes e pessoas em sintonia.
+          <br />
+          Sua equipe com clareza para chegar mais longe.
+        </p>
+        <div className="hero-buttons">
+          <button className="primary" onClick={() => act(data.login)}>
+            <Globe size={18} /> Entrar com Google
+          </button>
+          <button className="secondary" onClick={data.enterDemo}>
+            Explorar demonstração <ArrowUpRight size={17} />
+          </button>
+        </div>
+        <small>
+          {configured
+            ? "Acesso exclusivo para membros convidados."
+            : "Demonstração local disponível. Configure o Firebase para conectar sua empresa."}
+        </small>
+        <div className="hero-art" aria-label="Prévia de um quadro de projetos">
+          <div className="mini-sidebar">
+            <span className="logo-symbol">g</span>
+            <div />
+            <div />
+            <div />
+          </div>
+          <div className="mini-main">
+            <span className="eyebrow">ESPAÇO DE TRABALHO</span>
+            <h3>Um plano. Muitas possibilidades.</h3>
+            <div className="mini-tabs">
+              Visão geral <span>Quadro principal</span> Calendário
+            </div>
+            {[
+              "Planejar o próximo grande passo",
+              "Conectar pessoas e ideias",
+              "Transformar planos em entregas",
+              "Celebrar cada conquista",
+            ].map((x, n) => (
+              <div className="mini-row" key={x}>
+                <Check size={15} />
+                <span>{x}</span>
+                <i className={"mini-status s" + n}>
+                  {
+                    ["Concluído", "Em andamento", "Em revisão", "Não iniciado"][
+                      n
+                    ]
+                  }
+                </i>
+                <Avatar
+                  name={
+                    [
+                      "Ana Martins",
+                      "Bruno Costa",
+                      "Carla Silva",
+                      "Ana Martins",
+                    ][n]
+                  }
+                />
+              </div>
+            ))}
+          </div>
+          <div className="floating-card">
+            <span className="success-circle">
+              <CheckCheck size={22} />
+            </span>
+            <div>
+              <strong>Trabalho em sintonia</strong>
+              <small>Mais clareza. Mais possibilidades.</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      {landing && (
+        <>
+          <section id="recursos" className="product-section">
+            <div className="eyebrow">MENOS DISTÂNCIA ENTRE IDEIA E ENTREGA</div>
+            <h2>
+              Uma plataforma.
+              <br />
+              Toda a sua operação.
+            </h2>
+            <div className="product-cards">
+              {products.map((p) => (
+                <article key={p.id}>
+                  <p.icon size={28} color={p.color} />
+                  <h3>{p.label}</h3>
+                  <p>
+                    {
+                      {
+                        work: "Organize projetos, prioridades e o trabalho de todos os dias.",
+                        crm: "Cuide dos relacionamentos e acompanhe suas oportunidades.",
+                        dev: "Conecte o planejamento do produto à próxima entrega.",
+                        service:
+                          "Centralize solicitações e acompanhe cada resolução.",
+                      }[p.id]
+                    }
+                  </p>
+                </article>
+              ))}
+            </div>
+          </section>
+          <section id="plataforma" className="platform-section">
+            <Layers size={36} />
+            <h2>
+              Feito para o jeito
+              <br />
+              que sua equipe trabalha.
+            </h2>
+            <p>
+              Quadros flexíveis, visões conectadas e informações no lugar certo.
+            </p>
+            <button className="primary" onClick={data.enterDemo}>
+              Conhecer a plataforma
+            </button>
+          </section>
+          <footer>
+            <span className="brand">gestão.</span>
+            <p>Seu trabalho, conectado.</p>
+            <span>Uma plataforma interna para sua empresa.</span>
+          </footer>
+        </>
+      )}
+    </div>
+  );
+}
+function Workspace() {
+  const data = useData();
+  const { state, member, activeBoard, setActiveBoard, demo } = data;
+  const [module, setModule] = useState<Module>("work"),
+    [page, setPage] = useState("board"),
+    [search, setSearch] = useState(""),
+    [showSearch, setShowSearch] = useState(false),
+    [showBell, setShowBell] = useState(false),
+    [create, setCreate] = useState(false),
+    [collapsed, setCollapsed] = useState(false),
+    [favorites, setFavorites] = useState<string[]>(() =>
+      JSON.parse(localStorage.getItem("gestao-favorites") ?? "[]"),
+    );
+  const boards = state.boards.filter((b) => !b.archived && b.module === module);
+  const board = state.boards.find((b) => b.id === activeBoard);
+  useEffect(() => {
+    if (!boards.some((b) => b.id === activeBoard))
+      setActiveBoard(boards[0]?.id ?? "");
+  }, [module, boards.map((b) => b.id).join("|")]);
+  const product = products.find((p) => p.id === module)!;
+  const toggleFavorite = (id: string) => {
+    const v = favorites.includes(id)
+      ? favorites.filter((x) => x !== id)
+      : [...favorites, id];
+    setFavorites(v);
+    localStorage.setItem("gestao-favorites", JSON.stringify(v));
+  };
+  const unread =
+    state.notifications.filter((n) => !n.read).length + state.proposals.length;
+  return (
+    <div className={"workspace " + (collapsed ? "collapsed" : "")}>
+      <aside className="sidebar">
+        <a href="/" className="brand">
+          <span className="logo-symbol">g</span>
+          {!collapsed && (
+            <>
+              gestão<span className="brand-dot">.</span>
+            </>
+          )}
+        </a>
+        <button
+          className="organization"
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <span className="org-icon">G</span>
+          {!collapsed && (
+            <>
+              <span>
+                <strong>Minha empresa</strong>
+                <small>Espaço de trabalho</small>
+              </span>
+              <ChevronDown size={16} />
+            </>
+          )}
+        </button>
+        <div className="nav-main">
+          <button
+            aria-label="Visão geral"
+            onClick={() => {
+              setPage("overview");
+            }}
+            className={page === "overview" ? "selected" : ""}
+          >
+            <LayoutDashboard size={19} />
+            <span>Visão geral</span>
+          </button>
+          <button
+            aria-label="Meu trabalho"
+            className={page === "mine" ? "selected" : ""}
+            onClick={() => setPage("mine")}
+          >
+            <CheckCheck size={19} />
+            <span>Meu trabalho</span>
+          </button>
+          <button
+            aria-label="Caixa de entrada"
+            onClick={() => {
+              setPage("inbox");
+            }}
+            className={page === "inbox" ? "selected" : ""}
+          >
+            <Inbox size={19} />
+            <span>Caixa de entrada</span>
+            {unread > 0 && <i>{unread}</i>}
+          </button>
+        </div>
+        <div className="nav-label">PLATAFORMA</div>
+        <div className="product-nav">
+          {products.map((p) => (
+            <button
+              key={p.id}
+              aria-label={p.label}
+              className={module === p.id ? "active" : ""}
+              onClick={() => {
+                setModule(p.id);
+                setPage("board");
+              }}
+            >
+              <p.icon size={19} style={{ color: p.color }} />
+              <span>{p.label}</span>
+              {module === p.id && <ChevronDown size={14} />}
+            </button>
+          ))}
+        </div>
+        <div className="nav-label workspace-label">
+          SEUS QUADROS{" "}
+          <button aria-label="Criar quadro" onClick={() => setCreate(true)}>
+            <Plus size={16} />
+          </button>
+        </div>
+        <div className="board-nav">
+          {[...boards]
+            .sort((a, b) =>
+              (a.workspace + (a.folder ?? "")).localeCompare(
+                b.workspace + (b.folder ?? ""),
+              ),
+            )
+            .map((b, n, list) => (
+              <Fragment key={b.id}>
+                {(n === 0 ||
+                  list[n - 1].workspace !== b.workspace ||
+                  list[n - 1].folder !== b.folder) && (
+                  <div className="folder-nav">
+                    {b.workspace}
+                    {b.folder ? " / " + b.folder : ""}
+                  </div>
+                )}
+                <button
+                  key={b.id}
+                  className={
+                    activeBoard === b.id && page === "board" ? "selected" : ""
+                  }
+                  onClick={() => {
+                    setActiveBoard(b.id);
+                    setPage("board");
+                  }}
+                >
+                  <span className="board-dot" style={{ background: b.color }} />
+                  <span>{b.name}</span>
+                  {favorites.includes(b.id) && (
+                    <Star size={13} fill="#e8ba59" color="#e8ba59" />
+                  )}
+                </button>
+              </Fragment>
+            ))}
+          <button className="new-board" onClick={() => setCreate(true)}>
+            <Plus size={16} />
+            <span>Adicionar quadro</span>
+          </button>
+        </div>
+        <div className="sidebar-bottom">
+          <div className="team-note">
+            <span>UM ESPAÇO PARA CRESCER</span>
+            <p>
+              O próximo grande passo
+              <br />
+              começa com sua equipe.
+            </p>
+            <Layers size={34} />
+          </div>
+          <button
+            aria-label="Configurações"
+            onClick={() => setPage("settings")}
+            className={page === "settings" ? "selected" : ""}
+          >
+            <Settings size={19} />
+            <span>Configurações</span>
+          </button>
+          <button onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? (
+              <PanelLeftOpen size={19} />
+            ) : (
+              <PanelLeftClose size={19} />
+            )}
+            <span>Recolher menu</span>
+          </button>
+          <button aria-label="Sair" onClick={() => act(data.logout)}>
+            <LogOut size={19} />
+            <span>Sair</span>
+          </button>
+        </div>
+      </aside>
+      <main className="main">
+        <header className="topbar">
+          <div className="breadcrumb">
+            <BriefcaseBusiness size={17} />
+            <span>Minha empresa</span>
+            <ChevronRight size={14} />
+            <span>{product.short}</span>
+          </div>
+          <div className="top-actions">
+            <button
+              className="icon topbar-create"
+              aria-label="Criar quadro"
+              onClick={() => setCreate(true)}
+            >
+              <Plus size={19} />
+            </button>
+            <button
+              className="search-trigger"
+              onClick={() => setShowSearch(true)}
+            >
+              <Search size={17} />
+              <span>Buscar na plataforma</span>
+              <kbd>⌕</kbd>
+            </button>
+            <button
+              className="icon notification-trigger"
+              onClick={() => setShowBell(!showBell)}
+              aria-label="Notificações"
+            >
+              <Bell size={20} />
+              {unread > 0 && <span />}
+            </button>
+            <span className="separator" />
+            <Avatar name={member!.name} size={33} />
+          </div>
+        </header>
+        {demo && (
+          <div className="demo-bar">
+            <span>
+              <Shield size={14} /> Demonstração local · dados de exemplo salvos
+              neste navegador
+            </span>
+            <button onClick={() => setPage("settings")}>
+              Conectar minha empresa <ChevronRight size={13} />
+            </button>
+          </div>
+        )}
+        {data.error && (
+          <div className="error-banner" role="alert">
+            {data.error}
+          </div>
+        )}
+        <div className="mobile-board-picker">
+          <label>
+            Quadro
+            <select
+              aria-label="Selecionar quadro"
+              value={activeBoard}
+              onChange={(e) => {
+                setActiveBoard(e.target.value);
+                setPage("board");
+              }}
+            >
+              {boards.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="page-content">
+          {page === "board" ? (
+            board ? (
+              <BoardView
+                board={board}
+                favorite={favorites.includes(board.id)}
+                toggleFavorite={() => toggleFavorite(board.id)}
+              />
+            ) : (
+              <Empty title="Seu espaço começa aqui">
+                <button className="primary" onClick={() => setCreate(true)}>
+                  Criar primeiro quadro
+                </button>
+              </Empty>
+            )
+          ) : page === "settings" ? (
+            <SettingsView />
+          ) : page === "inbox" ? (
+            <InboxView />
+          ) : page === "mine" ? (
+            <>
+              <PageTitle
+                eyebrow="UM PASSO DE CADA VEZ"
+                title="Meu trabalho"
+                description="Suas prioridades, em um só lugar."
+              />
+              <MyWork />
+            </>
+          ) : (
+            <>
+              <PageTitle
+                eyebrow="SEU DIA COM MAIS CLAREZA"
+                title={`Olá, ${member!.name.split(" ")[0]} ☀`}
+                description="Vamos transformar seus planos em progresso."
+              />
+              <Overview
+                open={(b) => {
+                  setModule(b.module);
+                  setActiveBoard(b.id);
+                  setPage("board");
+                }}
+              />
+            </>
+          )}
+        </div>
+        <footer className="app-footer">
+          <span>
+            gestão<span className="brand-dot">.</span>
+          </span>
+          <span>Espaço para boas ideias. Clareza para grandes entregas.</span>
+          <span>
+            <span className="online-dot" />
+            {demo ? "Ambiente de demonstração" : "Conectado ao Firebase"}
+          </span>
+        </footer>
+      </main>
+      {create && (
+        <CreateBoard
+          module={module}
+          close={() => setCreate(false)}
+          created={(b) => {
+            setActiveBoard(b.id);
+            setPage("board");
+          }}
+        />
+      )}
+      {showSearch && (
+        <Modal title="Buscar na plataforma" close={() => setShowSearch(false)}>
+          <div className="modal-body">
+            <div className="search-box">
+              <Search size={18} />
+              <input
+                autoFocus
+                placeholder="Nome de um quadro ou tarefa carregada…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            {state.boards
+              .filter((b) =>
+                b.name.toLowerCase().includes(search.toLowerCase()),
+              )
+              .map((b) => (
+                <button
+                  className="search-result"
+                  key={b.id}
+                  onClick={() => {
+                    setModule(b.module);
+                    setActiveBoard(b.id);
+                    setPage("board");
+                    setShowSearch(false);
+                  }}
+                >
+                  <LayoutGrid size={18} />
+                  {b.name}
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            {state.items
+              .filter(
+                (i) =>
+                  !i.deleted &&
+                  i.name.toLowerCase().includes(search.toLowerCase()),
+              )
+              .slice(0, 20)
+              .map((i) => (
+                <button
+                  className="search-result"
+                  key={i.id}
+                  onClick={() => {
+                    const b = state.boards.find((b) => b.id === i.boardId);
+                    if (b) {
+                      setModule(b.module);
+                      setActiveBoard(b.id);
+                      setPage("board");
+                      setShowSearch(false);
+                    }
+                  }}
+                >
+                  <CheckCheck size={18} />
+                  {i.name}
+                </button>
+              ))}
+            <small>
+              A busca de tarefas cobre os itens carregados do quadro atual.
+            </small>
+          </div>
+        </Modal>
+      )}
+      {showBell && (
+        <div className="notification-popover">
+          <header>
+            <strong>Caixa de entrada</strong>
+            <button
+              onClick={() => {
+                setPage("inbox");
+                setShowBell(false);
+              }}
+            >
+              Ver todas
+            </button>
+          </header>
+          {state.notifications.slice(0, 5).map((n) => (
+            <p key={n.id}>{n.text}</p>
+          ))}
+          {state.proposals.length > 0 && (
+            <p>
+              {state.proposals.length} ação(ões) do Muse aguardando sua
+              confirmação.
+            </p>
+          )}
+          {!unread && <p>Tudo em dia. Novidades aparecem por aqui.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+function PageTitle({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="page-title">
+      <div className="eyebrow">{eyebrow}</div>
+      <h1>{title}</h1>
+      <p>{description}</p>
+    </div>
+  );
+}
+function Overview({ open }: { open: (b: Board) => void }) {
+  const { state, demo } = useData();
+  const items = visibleItems(state.items);
+  return (
+    <>
+      <div className="stat-grid">
+        {[
+          {
+            label: "Itens acompanhados",
+            value: items.length,
+            color: "#7464ed",
+            note: "No conjunto carregado",
+          },
+          {
+            label: "Em andamento",
+            value: items.filter((i) => i.status === "Em andamento").length,
+            color: "#4585ed",
+            note: "Ideias em movimento",
+          },
+          {
+            label: "Concluídos",
+            value: items.filter((i) => i.status === "Concluído").length,
+            color: "#00a882",
+            note: `${percent(items)}% do trabalho carregado`,
+          },
+          {
+            label: "Precisam de atenção",
+            value: items.filter((i) => overdue(i) || i.status === "Bloqueado")
+              .length,
+            color: "#df8b53",
+            note: "Prazos ou impedimentos",
+          },
+        ].map((s) => (
+          <article className="stat-card" key={s.label}>
+            <div>
+              <span className="stat-dot" style={{ background: s.color }} />
+              {s.label}
+            </div>
+            <strong>{s.value}</strong>
+            <small>{s.note}</small>
+          </article>
+        ))}
+      </div>
+      {!demo && (
+        <p className="hint">
+          Os indicadores locais consideram o quadro carregado. O painel do
+          quadro calcula os dados dessa seleção.
+        </p>
+      )}
+      <div className="section-heading">
+        <h2>Seus espaços de trabalho</h2>
+        <span>{state.boards.length} quadros conectados</span>
+      </div>
+      <div className="overview-boards">
+        {state.boards
+          .filter((b) => !b.archived)
+          .map((b) => (
+            <button key={b.id} onClick={() => open(b)}>
+              <span
+                className="board-card-icon"
+                style={{ background: b.color + "18", color: b.color }}
+              >
+                <LayoutGrid size={25} />
+              </span>
+              <h3>{b.name}</h3>
+              <p>{b.description}</p>
+              <div>
+                <span>{products.find((p) => p.id === b.module)?.label}</span>
+                <ChevronRight size={17} />
+              </div>
+            </button>
+          ))}
+      </div>
+      <Portfolio />
+    </>
+  );
+}
+function MyWork() {
+  const { state, member, api, demo } = useData();
+  const [remote, setRemote] = useState<Item[]>([]),
+    [loading, setLoading] = useState(false);
+  async function load() {
+    if (demo) return;
+    setLoading(true);
+    try {
+      const result: Item[] = [];
+      for (const board of state.boards.filter((b) => !b.archived)) {
+        const page = await api<{ items: Item[] }>(
+          `/boards/${board.id}/assigned`,
+        );
+        result.push(...page.items);
+      }
+      setRemote(result);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    act(load);
+  }, [demo, member?.id, state.boards.length]);
+  const items = visibleItems(demo ? state.items : remote)
+    .filter((i) => i.owner === member?.id)
+    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  return (
+    <>
+      <button
+        className="secondary small"
+        disabled={loading}
+        onClick={() => act(load)}
+      >
+        {loading ? "Atualizando…" : "Atualizar minhas tarefas"}
+      </button>
+      {items.length ? (
+        <div className="my-work">
+          {items.map((i) => (
+            <article key={i.id}>
+              <span
+                className={"status-dot status-" + i.status.replaceAll(" ", "-")}
+              />
+              <div>
+                <strong>{i.name}</strong>
+                <small>
+                  {state.boards.find((b) => b.id === i.boardId)?.name}
+                </small>
+              </div>
+              <span className="status-text">{i.status}</span>
+              <span>{dateLabel(i.due)}</span>
+            </article>
+          ))}
+          <p className="hint">
+            Exibindo suas tarefas dos quadros acessíveis. Limite de 1.000
+            tarefas por quadro nesta consulta.
+          </p>
+        </div>
+      ) : (
+        <Empty
+          title={
+            loading ? "Consultando suas tarefas…" : "Nenhuma tarefa atribuída"
+          }
+        />
+      )}
+    </>
+  );
+}
+function InboxView() {
+  const { state, put, api, demo } = useData();
+  return (
+    <>
+      <PageTitle
+        eyebrow="FIQUE POR DENTRO"
+        title="Caixa de entrada"
+        description="Atualizações da equipe e ações do Muse para revisar."
+      />
+      {state.proposals.map((p) => (
+        <article className="proposal" key={p.id}>
+          <span className="tag">MUSE · AGUARDA CONFIRMAÇÃO</span>
+          <h3>
+            {p.action === "create"
+              ? "Criar tarefa"
+              : p.action === "comment"
+                ? "Adicionar comentário"
+                : "Atualizar tarefa"}
+          </h3>
+          <p className="hint">
+            {p.boardName ?? state.boards.find((b) => b.id === p.boardId)?.name}{" "}
+            ·{" "}
+            {p.itemName ??
+              state.items.find((i) => i.id === p.itemId)?.name ??
+              "Novo item"}
+          </p>
+          <dl className="proposal-fields">
+            {Object.entries(p.payload).map(([key, value]) => (
+              <div key={key}>
+                <dt>
+                  {(
+                    {
+                      name: "Nome",
+                      description: "Descrição",
+                      status: "Status",
+                      priority: "Prioridade",
+                      owner: "Responsável",
+                      due: "Prazo",
+                      text: "Comentário",
+                    } as Record<string, string>
+                  )[key] ?? "Campo"}
+                </dt>
+                <dd>
+                  {key === "owner"
+                    ? (state.members.find((m) => m.id === value)?.name ??
+                      "Não atribuído")
+                    : key === "due" && value
+                      ? dateLabel(String(value))
+                      : String(value || "Não definido")}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            <button
+              className="primary"
+              onClick={() =>
+                act(
+                  () => api(`/proposals/${p.id}/approve`, { method: "POST" }),
+                  "Ação aprovada e executada.",
+                )
+              }
+            >
+              Confirmar alteração
+            </button>
+            <button
+              className="secondary"
+              onClick={() =>
+                act(
+                  () => api(`/proposals/${p.id}/reject`, { method: "POST" }),
+                  "Proposta rejeitada.",
+                )
+              }
+            >
+              Rejeitar
+            </button>
+          </div>
+        </article>
+      ))}
+      {state.notifications.map((n) => (
+        <button
+          className={"notification-row " + (!n.read ? "unread" : "")}
+          key={n.id}
+          onClick={() => act(() => put("notifications", { ...n, read: true }))}
+        >
+          <Bell size={18} />
+          <span>
+            {n.text}
+            <small>{new Date(n.createdAt).toLocaleString("pt-BR")}</small>
+          </span>
+          {!n.read && <span className="online-dot" />}
+        </button>
+      ))}
+      {!state.notifications.length && !state.proposals.length && (
+        <Empty title="Tudo em dia">
+          As notificações e solicitações de confirmação aparecerão aqui.
+        </Empty>
+      )}
+      {demo && (
+        <p className="hint">
+          Conecte o Firebase e o Muse para receber propostas reais.
+        </p>
+      )}
+    </>
+  );
+}
+function CreateBoard({
+  module,
+  close,
+  created,
+}: {
+  module: Module;
+  close: () => void;
+  created: (b: Board) => void;
+}) {
+  const { put, member, state } = useData();
+  const [name, setName] = useState(""),
+    [description, setDescription] = useState(""),
+    [visibility, setVisibility] = useState<"team" | "private">("team"),
+    [busy, setBusy] = useState(false),
+    [template, setTemplate] = useState("module"),
+    [sourceId, setSourceId] = useState(""),
+    [workspace, setWorkspace] = useState("Operações"),
+    [folder, setFolder] = useState("");
+  return (
+    <Modal title="Criar um quadro" close={close}>
+      <form
+        className="modal-body"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setBusy(true);
+          act(async () => {
+            const now = new Date().toISOString();
+            const b: Board = {
+              id: crypto.randomUUID(),
+              name: name.trim(),
+              description,
+              module,
+              color: products.find((p) => p.id === module)!.color,
+              workspace,
+              folder,
+              groups:
+                module === "crm"
+                  ? [
+                      "Novos leads",
+                      "Qualificação",
+                      "Proposta",
+                      "Negociação",
+                      "Ganhos",
+                    ]
+                  : module === "dev"
+                    ? ["Backlog", "Sprint atual", "Releases"]
+                    : module === "service"
+                      ? ["Novos tickets", "Em atendimento", "Resolvidos"]
+                      : ["Esta semana", "Próximos passos", "Concluídos"],
+              columns:
+                module === "crm"
+                  ? [
+                      { id: "empresa", name: "Empresa", type: "text" },
+                      { id: "valor", name: "Valor (R$)", type: "number" },
+                      {
+                        id: "chance",
+                        name: "Probabilidade (%)",
+                        type: "number",
+                      },
+                    ]
+                  : [],
+              visibility,
+              memberIds: [member!.id],
+              createdAt: now,
+              updatedAt: now,
+            };
+            if (template === "blank") {
+              b.groups = ["Novos"];
+              b.columns = [];
+            }
+            if (template === "copy") {
+              const source = state.boards.find((s) => s.id === sourceId);
+              if (!source) throw Error("Escolha o quadro de origem.");
+              b.groups = [...source.groups];
+              b.columns = structuredClone(source.columns);
+              b.color = source.color;
+            }
+            await put("boards", b);
+            created(b);
+            close();
+          }).finally(() => setBusy(false));
+        }}
+      >
+        <label>
+          Nome do quadro
+          <input
+            required
+            maxLength={120}
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ex.: Planejamento da equipe"
+          />
+        </label>
+        <label>
+          Descrição
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="O que sua equipe vai organizar aqui?"
+          />
+        </label>
+        <div className="form-grid">
+          <label>
+            Espaço de trabalho
+            <input
+              required
+              value={workspace}
+              onChange={(e) => setWorkspace(e.target.value)}
+              maxLength={120}
+            />
+          </label>
+          <label>
+            Pasta
+            <input
+              value={folder}
+              onChange={(e) => setFolder(e.target.value)}
+              maxLength={120}
+              placeholder="Opcional"
+            />
+          </label>
+        </div>
+        <label>
+          Modelo
+          <select
+            value={template}
+            onChange={(e) => setTemplate(e.target.value)}
+          >
+            <option value="module">
+              Modelo de {products.find((p) => p.id === module)?.short}
+            </option>
+            <option value="blank">Quadro em branco</option>
+            <option value="copy">Copiar estrutura de outro quadro</option>
+          </select>
+        </label>
+        {template === "copy" && (
+          <label>
+            Quadro de origem
+            <select
+              required
+              value={sourceId}
+              onChange={(e) => setSourceId(e.target.value)}
+            >
+              <option value="">Selecione</option>
+              {state.boards
+                .filter((b) => !b.archived)
+                .map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+            </select>
+            <small>
+              Somente a estrutura será copiada. Os itens permanecem no quadro
+              original.
+            </small>
+          </label>
+        )}
+        <label>
+          Visibilidade
+          <select
+            value={visibility}
+            onChange={(e) =>
+              setVisibility(e.target.value as "team" | "private")
+            }
+          >
+            <option value="team">Toda a equipe</option>
+            <option value="private">
+              Privado — somente membros selecionados
+            </option>
+          </select>
+        </label>
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={close}>
+            Cancelar
+          </button>
+          <button className="primary" disabled={busy || !name.trim()}>
+            {busy ? "Criando…" : "Criar quadro"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

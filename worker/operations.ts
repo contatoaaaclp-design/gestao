@@ -1,0 +1,632 @@
+import * as Y from "yjs";
+import { z } from "zod";
+import { type Actor, boardAccess, interactive } from "./auth";
+import { DB, HttpError, id, now } from "./db";
+import {
+  type Item,
+  type Board,
+  type Automation,
+  type Member,
+  type Document as WorkDocument,
+  type Proposal,
+  itemInput,
+  newItem,
+  statuses,
+  dependsOnCycle,
+  canAccess,
+} from "../shared/model";
+const boardInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(3000),
+  module: z.enum(["work", "crm", "dev", "service"]),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  workspace: z.string().max(120),
+  folder: z.string().max(120).optional(),
+  goal: z.number().min(0).max(1000000000).optional(),
+  businessHours: z
+    .object({
+      start: z.number().int().min(0).max(23),
+      end: z.number().int().min(1).max(24),
+      days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+    })
+    .refine((h) => h.end > h.start)
+    .optional(),
+  cannedResponses: z.array(z.string().min(1).max(3000)).max(30).optional(),
+  groups: z.array(z.string().min(1).max(120)).min(1).max(100),
+  columns: z
+    .array(
+      z.object({
+        id: z.string().max(100),
+        name: z.string().min(1).max(80),
+        type: z.enum([
+          "text",
+          "number",
+          "date",
+          "checkbox",
+          "formula",
+          "link",
+          "relation",
+          "mirror",
+        ]),
+        formula: z.string().max(500).optional(),
+        targetBoardId: z
+          .string()
+          .regex(/^[\w-]+$/)
+          .optional(),
+        relationColumnId: z
+          .string()
+          .regex(/^[\w-]+$/)
+          .optional(),
+        mirrorColumnId: z.string().max(120).optional(),
+      }),
+    )
+    .max(40),
+  visibility: z.enum(["team", "private"]),
+  memberIds: z.array(z.string()).max(50),
+  teamIds: z
+    .array(z.string().regex(/^[\w-]+$/))
+    .max(20)
+    .optional(),
+  archived: z.boolean().optional(),
+});
+export async function saveBoard(
+  db: DB,
+  actor: Actor,
+  boardId: string,
+  body: unknown,
+) {
+  interactive(actor);
+  const input = boardInput.parse(body);
+  if (input.columns.filter((c) => c.type === "relation").length > 5)
+    throw new HttpError(400, "Use até cinco relações por quadro nesta versão.");
+  for (const c of input.columns) {
+    if (
+      c.type === "relation" &&
+      (!c.targetBoardId || c.targetBoardId === boardId)
+    )
+      throw new HttpError(400, "Selecione outro quadro para a relação.");
+    if (
+      c.type === "mirror" &&
+      !input.columns.some(
+        (r) => r.id === c.relationColumnId && r.type === "relation",
+      )
+    )
+      throw new HttpError(400, "O espelho precisa de uma coluna de relação.");
+  }
+  const previous = await db.get<Board>(`boards/${boardId}`);
+  if (previous) {
+    await boardAccess(db, actor, boardId);
+    if (
+      actor.member.role !== "admin" &&
+      (input.visibility !== previous.visibility ||
+        JSON.stringify(input.memberIds) !==
+          JSON.stringify(previous.memberIds) ||
+        JSON.stringify(input.teamIds ?? []) !==
+          JSON.stringify(previous.teamIds ?? []))
+    )
+      throw new HttpError(403, "Apenas administradores alteram permissões.");
+  }
+  if (input.visibility === "private" && !input.memberIds.includes(actor.uid))
+    input.memberIds.push(actor.uid);
+  const board: Board = {
+    ...previous,
+    ...input,
+    id: boardId,
+    createdAt: previous?.createdAt ?? now(),
+    updatedAt: now(),
+  };
+  await db.set(`boards/${boardId}`, board);
+  return board;
+}
+export async function saveItem(
+  db: DB,
+  actor: Actor,
+  board: Board,
+  itemId: string,
+  body: unknown,
+  runAutomations = true,
+  expectedUpdatedAt?: string,
+) {
+  const input = itemInput.parse(body);
+  const path = `boards/${board.id}/items/${itemId}`;
+  const version = await db.versioned<Item>(path);
+  const previous = version?.data;
+  if (expectedUpdatedAt && previous?.updatedAt !== expectedUpdatedAt)
+    throw new HttpError(
+      409,
+      "Este item foi alterado por outra pessoa. Reabra os detalhes antes de salvar.",
+    );
+  const graphPath = `boardRevisions/${board.id}`;
+  const graph = await db.versioned<{ revision: number }>(graphPath);
+  const item: Item = {
+    ...newItem(board.id, input.name, board.groups[0]),
+    ...previous,
+    ...input,
+    id: itemId,
+    boardId: board.id,
+    createdAt: previous?.createdAt ?? now(),
+    updatedAt: now(),
+  };
+  if (!board.groups.includes(item.group))
+    throw new HttpError(400, "Grupo inválido.");
+  if (item.start && item.due && item.start > item.due)
+    throw new HttpError(400, "O prazo deve ser igual ou posterior ao início.");
+  if (item.owner) {
+    if (!/^[\w-]{1,180}$/.test(item.owner))
+      throw new HttpError(400, "Responsável inválido.");
+    const member = await db.get<Member>(`members/${item.owner}`);
+    if (!member?.active) throw new HttpError(400, "Responsável inválido.");
+    if (
+      board.visibility === "private" &&
+      member.role !== "admin" &&
+      !board.memberIds.includes(member.id) &&
+      !(board.teamIds ?? []).some((id) => (member.teamIds ?? []).includes(id))
+    )
+      throw new HttpError(400, "Responsável sem acesso ao quadro.");
+  }
+  if (item.parentId) {
+    if (!/^[\w-]{1,180}$/.test(item.parentId))
+      throw new HttpError(400, "Subtarefa inválida.");
+    const parent = await db.get<Item>(
+      `boards/${board.id}/items/${item.parentId}`,
+    );
+    if (!parent || parent.id === itemId || parent.parentId)
+      throw new HttpError(400, "Subtarefa inválida: use apenas um nível.");
+  }
+  for (const c of board.columns.filter((c) => c.type === "relation")) {
+    const targetId = item.values[c.id];
+    if (targetId && targetId !== previous?.values[c.id]) {
+      if (typeof targetId !== "string" || !/^[\w-]{1,180}$/.test(targetId))
+        throw new HttpError(400, "Relação inválida.");
+      await boardAccess(db, actor, c.targetBoardId!);
+      if (!(await db.get(`boards/${c.targetBoardId}/items/${targetId}`)))
+        throw new HttpError(400, "Item relacionado não encontrado.");
+    }
+  }
+  if (item.dependencies.length) {
+    const items = await db.list<Item>(`boards/${board.id}/items`, 1000);
+    if (items.length >= 1000)
+      throw new HttpError(
+        400,
+        "Validação de dependências requer lote menor que 1.000 itens.",
+      );
+    if (
+      item.dependencies.some(
+        (d) => !items.some((i) => i.id === d && !i.deleted),
+      ) ||
+      dependsOnCycle(items, itemId, item.dependencies)
+    )
+      throw new HttpError(400, "Dependências inválidas ou circulares.");
+  }
+  if (item.status === "Concluído" && previous?.status !== "Concluído")
+    item.completedAt = now();
+  if (item.status !== "Concluído") delete item.completedAt;
+  const activity = {
+    id: id(),
+    boardId: board.id,
+    itemId,
+    text: previous
+      ? `Item atualizado${previous.status !== item.status ? `: ${previous.status} → ${item.status}` : ""}`
+      : "Item criado",
+    author: actor.member.name,
+    createdAt: now(),
+  };
+  const writes: {
+    path: string;
+    data: object;
+    create?: boolean;
+    updateTime?: string;
+  }[] = [
+    {
+      path,
+      data: item,
+      ...(version ? { updateTime: version.updateTime } : { create: true }),
+    },
+    {
+      path: graphPath,
+      data: { revision: (graph?.data.revision ?? 0) + 1 },
+      ...(graph ? { updateTime: graph.updateTime } : { create: true }),
+    },
+    {
+      path: `boards/${board.id}/activities/${activity.id}`,
+      data: activity,
+      create: true,
+    },
+  ];
+  if (runAutomations) {
+    const eventId = id();
+    writes.push({
+      path: `automationEvents/${eventId}`,
+      data: {
+        id: eventId,
+        boardId: board.id,
+        item,
+        previous: previous ? { status: previous.status } : null,
+        attempts: 0,
+        createdAt: now(),
+      },
+      create: true,
+    });
+  }
+  if (
+    item.githubNumber &&
+    previous &&
+    (previous.status !== item.status ||
+      previous.name !== item.name ||
+      previous.description !== item.description)
+  )
+    writes.push({
+      path: `outbox/github-${board.id}-${itemId}`,
+      data: {
+        id: `github-${board.id}-${itemId}`,
+        userId: actor.uid,
+        boardId: board.id,
+        itemId,
+        state: item.status === "Concluído" ? "closed" : "open",
+        createdAt: now(),
+        attempts: 0,
+      },
+    });
+  await db.commit(writes);
+  return item;
+}
+export async function comment(
+  db: DB,
+  actor: Actor,
+  boardId: string,
+  itemId: string,
+  text: string,
+  commentId = id(),
+) {
+  if (!/^[\w-]{1,180}$/.test(itemId))
+    throw new HttpError(400, "Item inválido.");
+  if (!text.trim() || text.length > 10000)
+    throw new HttpError(400, "Escreva um comentário de até 10.000 caracteres.");
+  const item = await db.get<Item>(`boards/${boardId}/items/${itemId}`);
+  if (!item) throw new HttpError(404, "Item não encontrado.");
+  const c = {
+    id: commentId,
+    boardId,
+    itemId,
+    text: text.trim(),
+    author: actor.member.name,
+    createdAt: now(),
+  };
+  await db.set(`boards/${boardId}/comments/${commentId}`, c);
+  const members = await db.list<Member>("members", 100);
+  for (const member of members.filter(
+    (m) => m.active && text.toLowerCase().includes("@" + m.name.toLowerCase()),
+  )) {
+    const a: Actor = {
+      uid: member.id,
+      member,
+      connector: false,
+      boardIds: [],
+      scopes: [],
+    };
+    try {
+      await boardAccess(db, a, boardId);
+      await notify(
+        db,
+        member.id,
+        boardId,
+        `${actor.member.name} mencionou você: ${text.slice(0, 180)}`,
+      );
+    } catch {
+      /* do not expose private comments */
+    }
+  }
+  return c;
+}
+export async function notify(
+  db: DB,
+  userId: string,
+  boardId: string,
+  text: string,
+  key = id(),
+) {
+  await db.set(`notifications/${key}`, {
+    id: key,
+    userId,
+    boardId,
+    text,
+    read: false,
+    createdAt: now(),
+  });
+}
+export async function automate(
+  db: DB,
+  board: Board,
+  item: Item,
+  previous?: Pick<Item, "status"> | null,
+  overdue = false,
+) {
+  const latest = await db.versioned<Item>(
+    `boards/${board.id}/items/${item.id}`,
+  );
+  if (!latest || latest.data.deleted || latest.data.archived) return;
+  const owner = latest.data.owner
+    ? await db.get<Member>(`members/${latest.data.owner}`)
+    : null;
+  let changed = false;
+  const rules = await db.list<Automation>(`boards/${board.id}/automations`, 10);
+  for (const rule of rules.filter(
+    (r) =>
+      r.enabled &&
+      (overdue
+        ? r.trigger === "overdue"
+        : (!previous && r.trigger === "created") ||
+          (r.trigger === "status" &&
+            previous?.status !== item.status &&
+            ruleStatus(r, item))),
+  )) {
+    const key = `${rule.id}-${item.id}-${overdue ? item.due : item.updatedAt}`;
+    if (await db.get(`automationRuns/${key}`)) continue;
+    const run = {
+      id: key,
+      boardId: board.id,
+      itemId: item.id,
+      ruleId: rule.id,
+      createdAt: now(),
+      state: "done",
+    };
+    if (rule.action === "status") {
+      if (!statuses.includes(rule.value as any)) continue;
+      if (changed || latest.data.updatedAt !== item.updatedAt) {
+        await db.set(`automationRuns/${key}`, {
+          ...run,
+          state: "skipped",
+          reason:
+            "Item atualizado depois do gatilho ou outra regra de status já executada.",
+        });
+        continue;
+      }
+      const updated: Item = {
+        ...latest.data,
+        status: rule.value as Item["status"],
+        updatedAt: now(),
+      };
+      if (updated.status === "Concluído") updated.completedAt = now();
+      else delete updated.completedAt;
+      await db.commit([
+        {
+          path: `boards/${board.id}/items/${item.id}`,
+          data: updated,
+          updateTime: latest.updateTime,
+        },
+        { path: `automationRuns/${key}`, data: run, create: true },
+      ]);
+      changed = true;
+    } else if (
+      owner?.active &&
+      canAccess(board, owner.id, owner.role, owner.teamIds)
+    ) {
+      const notification = {
+        id: key,
+        userId: owner.id,
+        boardId: board.id,
+        text: rule.value,
+        read: false,
+        createdAt: now(),
+      };
+      await db.commit([
+        { path: `notifications/${key}`, data: notification },
+        { path: `automationRuns/${key}`, data: run, create: true },
+      ]);
+    } else {
+      await db.set(`automationRuns/${key}`, {
+        ...run,
+        state: "skipped",
+        reason: "Sem responsável ativo com acesso ao quadro.",
+      });
+    }
+  }
+}
+export async function processAutomationEvent(db: DB) {
+  const events = await db.list<any>("automationEvents", 1);
+  for (const event of events) {
+    try {
+      const board = await db.get<Board>(`boards/${event.boardId}`);
+      if (board && !board.archived)
+        await automate(db, board, event.item, event.previous);
+      await db.remove(`automationEvents/${event.id}`);
+    } catch (e) {
+      if (event.attempts >= 3) {
+        await db.set(`automationRuns/failed-${event.id}`, {
+          id: "failed-" + event.id,
+          boardId: event.boardId,
+          itemId: event.item.id,
+          state: "failed",
+          createdAt: now(),
+          error: e instanceof Error ? e.message : "Falha na execução",
+        });
+        await db.remove(`automationEvents/${event.id}`);
+      } else
+        await db.set(`automationEvents/${event.id}`, {
+          ...event,
+          attempts: event.attempts + 1,
+        });
+    }
+  }
+}
+const ruleStatus = (r: Automation, i: Item) => r.condition === i.status;
+export async function saveChild(
+  db: DB,
+  actor: Actor,
+  board: Board,
+  kind: string,
+  childId: string,
+  body: any,
+  expectedUpdatedAt?: string,
+) {
+  interactive(actor);
+  const path = `boards/${board.id}/${kind}/${childId}`;
+  if (kind === "items")
+    return saveItem(db, actor, board, childId, body, true, expectedUpdatedAt);
+  if (kind === "comments")
+    return comment(
+      db,
+      actor,
+      board.id,
+      z.string().parse(body.itemId),
+      z.string().parse(body.text),
+      childId,
+    );
+  if (kind === "automations") {
+    const rules = await db.list<Automation>(
+      `boards/${board.id}/automations`,
+      11,
+    );
+    if (!rules.some((r) => r.id === childId) && rules.length >= 10)
+      throw new HttpError(
+        400,
+        "O limite desta versão é de 10 automações por quadro para respeitar a infraestrutura gratuita.",
+      );
+    const data = z
+      .object({
+        name: z.string().min(1).max(120),
+        trigger: z.enum(["status", "overdue", "created"]),
+        condition: z.string().max(240),
+        action: z.enum(["notify", "status"]),
+        value: z.string().min(1).max(500),
+        enabled: z.boolean(),
+      })
+      .parse(body);
+    const value = { ...data, id: childId, boardId: board.id };
+    await db.set(path, value);
+    return value;
+  }
+  if (kind === "documents") {
+    const input = z
+      .object({
+        title: z.string().trim().min(1).max(240),
+        content: z.string().max(600000),
+      })
+      .parse(body);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const prior = await db.versioned<WorkDocument>(path);
+      const doc = new Y.Doc();
+      try {
+        if (prior?.data.content)
+          Y.applyUpdate(
+            doc,
+            Uint8Array.from(atob(prior.data.content), (c) => c.charCodeAt(0)),
+          );
+        if (input.content)
+          Y.applyUpdate(
+            doc,
+            Uint8Array.from(atob(input.content), (c) => c.charCodeAt(0)),
+          );
+        const content = btoa(
+          Array.from(Y.encodeStateAsUpdate(doc), (b) =>
+            String.fromCharCode(b),
+          ).join(""),
+        );
+        const result = {
+          id: childId,
+          boardId: board.id,
+          title: input.title,
+          content,
+          updatedAt: now(),
+        };
+        try {
+          await db.commit([
+            {
+              path,
+              data: result,
+              ...(prior ? { updateTime: prior.updateTime } : { create: true }),
+            },
+          ]);
+          return result;
+        } catch (e) {
+          if (!(e instanceof HttpError) || e.status !== 409 || attempt === 2)
+            throw e;
+        }
+      } finally {
+        doc.destroy();
+      }
+    }
+  }
+  throw new HttpError(404, "Recurso não encontrado.");
+}
+export async function approveProposal(
+  db: DB,
+  actor: Actor,
+  proposalId: string,
+  approve: boolean,
+) {
+  interactive(actor);
+  const p = await db.versioned<Proposal>(`proposals/${proposalId}`);
+  if (!p || p.data.userId !== actor.uid)
+    throw new HttpError(404, "Proposta não encontrada.");
+  if (p.data.state !== "pending") return { state: p.data.state };
+  const tokenId = String((p.data as any).tokenId ?? "");
+  const token = tokenId
+    ? await db.get<any>(`connectorTokens/${tokenId}`)
+    : null;
+  if (approve && (!token || token.revoked || token.expiresAt < now()))
+    throw new HttpError(
+      403,
+      "A credencial que criou esta proposta foi revogada ou expirou.",
+    );
+  if (!approve) {
+    await db.commit([
+      {
+        path: `proposals/${proposalId}`,
+        data: { ...p.data, state: "rejected" },
+        updateTime: p.updateTime,
+      },
+    ]);
+    return { state: "rejected" };
+  }
+  const board = await boardAccess(db, actor, p.data.boardId);
+  // Claim once before execution; a failed action returns to pending for explicit retry.
+  await db.commit([
+    {
+      path: `proposals/${proposalId}`,
+      data: { ...p.data, state: "executing" },
+      updateTime: p.updateTime,
+    },
+  ]);
+  try {
+    const proposal = p.data;
+    if (proposal.action === "comment")
+      await comment(
+        db,
+        actor,
+        board.id,
+        proposal.itemId,
+        String(proposal.payload.text ?? ""),
+        proposal.id,
+      );
+    else {
+      const previous =
+        proposal.action === "update"
+          ? await db.get<Item>(`boards/${board.id}/items/${proposal.itemId}`)
+          : null;
+      if (proposal.action === "update" && !previous)
+        throw new HttpError(404, "Item não encontrado.");
+      await saveItem(
+        db,
+        actor,
+        board,
+        proposal.itemId,
+        {
+          ...previous,
+          ...proposal.payload,
+        },
+        true,
+        proposal.sourceUpdatedAt,
+      );
+    }
+    await db.set(`proposals/${proposalId}`, {
+      ...proposal,
+      state: "approved",
+      executedAt: now(),
+    });
+    return { state: "approved" };
+  } catch (e) {
+    await db.set(`proposals/${proposalId}`, { ...p.data, state: "pending" });
+    throw e;
+  }
+}

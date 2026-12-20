@@ -1,0 +1,89 @@
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { DB, HttpError, digest, type Env } from "./db";
+import { canAccess, type Board, type Member } from "../shared/model";
+const keys = createRemoteJWKSet(
+  new URL(
+    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+  ),
+);
+export type Actor = {
+  uid: string;
+  member: Member;
+  connector: boolean;
+  scopes: string[];
+  boardIds: string[];
+  tokenId?: string;
+};
+export async function firebaseIdentity(request: Request, env: Env) {
+  const token = request.headers.get("Authorization")?.replace(/^Bearer /i, "");
+  if (!token) throw new HttpError(401, "Autenticação necessária.");
+  try {
+    const { payload } = await jwtVerify(token, keys, {
+      issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
+      audience: env.FIREBASE_PROJECT_ID,
+      algorithms: ["RS256"],
+    });
+    if (!payload.sub || payload.email_verified !== true) throw Error();
+    return {
+      uid: payload.sub,
+      email: String(payload.email ?? "").toLowerCase(),
+      name: String(payload.name ?? payload.email ?? ""),
+    };
+  } catch {
+    throw new HttpError(401, "Sessão inválida ou expirada.");
+  }
+}
+export async function authenticate(
+  request: Request,
+  env: Env,
+  db: DB,
+): Promise<Actor> {
+  const token = request.headers.get("Authorization")?.replace(/^Bearer /i, "");
+  let uid = "",
+    scopes: string[] = [],
+    boardIds: string[] = [],
+    tokenId: string | undefined;
+  const connector = !!token?.startsWith("gst_");
+  if (connector) {
+    tokenId = await digest(token!);
+    const entry = await db.get<{
+      userId: string;
+      scopes: string[];
+      boardIds: string[];
+      expiresAt: string;
+      revoked: boolean;
+    }>(`connectorTokens/${tokenId}`);
+    if (!entry || entry.revoked || entry.expiresAt <= new Date().toISOString())
+      throw new HttpError(401, "Conector expirado ou revogado.");
+    uid = entry.userId;
+    scopes = entry.scopes;
+    boardIds = entry.boardIds;
+  } else {
+    uid = (await firebaseIdentity(request, env)).uid;
+  }
+  const member = await db.get<Member>(`members/${uid}`);
+  if (!member?.active) throw new HttpError(403, "Acesso não liberado.");
+  return { uid, member, connector, scopes, boardIds, tokenId };
+}
+export async function boardAccess(db: DB, actor: Actor, boardId: string) {
+  const board = await db.get<Board>(`boards/${boardId}`);
+  if (
+    !board ||
+    !canAccess(board, actor.uid, actor.member.role, actor.member.teamIds) ||
+    (actor.connector && !actor.boardIds.includes(boardId))
+  )
+    throw new HttpError(403, "Sem acesso a este quadro.");
+  return board;
+}
+export function interactive(actor: Actor) {
+  if (actor.connector)
+    throw new HttpError(403, "Esta operação exige uma sessão do Gestão.");
+}
+export function admin(actor: Actor) {
+  interactive(actor);
+  if (actor.member.role !== "admin")
+    throw new HttpError(
+      403,
+      "Apenas administradores podem executar esta ação.",
+    );
+}

@@ -9,7 +9,7 @@ A hospedagem escolhida é Cloudflare Workers, mantendo o plano gratuito. Vercel 
 - Conta de serviço `gestao-backend@gestao-189af.iam.gserviceaccount.com`, com `roles/datastore.user` para as operações de banco do backend.
 - Configuração Web e segredos preenchidos no `.env.local`, ignorado pelo Git. A credencial JSON de serviço fica em `%USERPROFILE%\.config\gestao\firebase-backend.json`, fora do repositório. Não envie esse arquivo ao chat ou GitHub.
 - Google habilitado e hostname `gestao.aaaclp-gestao.workers.dev` adicionado aos domínios autorizados, preservando os anteriores.
-- Deploy enviado para `https://gestao.aaaclp-gestao.workers.dev`, com cron a cada minuto e segredos no Worker. Acesso HTTPS e login precisam ser confirmados após a emissão do certificado do novo subdomínio.
+- Site publicado em https://gestao.aaaclp-gestao.workers.dev, com cron a cada minuto e segredos no Worker. HTTPS, `/app`, manifesto PWA, service worker e status da API verificados; rotas privadas sem credencial retornam 401.
 - Gravação e leitura reais com a conta de serviço foram verificadas no Firestore; o registro temporário de teste foi removido.
 
 ## Variáveis e publicação

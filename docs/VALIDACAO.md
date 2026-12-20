@@ -18,7 +18,7 @@ As últimas alterações visuais de apresentação das datas foram verificadas n
 - Os 29 testes de domínio/backend e os 18 fluxos do site também passaram após a alteração. O empacotamento Cloudflare foi validado com os novos arquivos públicos.
 - Instalação efetiva na tela inicial e comportamento no Safari precisam de confirmação em dispositivos reais após a publicação HTTPS.
 
-Ainda dependem das contas e credenciais da empresa: publicação, login real, envio/recebimento Google, sincronização GitHub, upload Supabase, conector no aplicativo Muse, migração do monday e restauração completa em ambiente de homologação. Testes locais e de emulador não comprovam esses fluxos de produção.
+Na entrega inicial, a publicação e as conexões reais ainda estavam pendentes. O progresso da configuração de produção está registrado abaixo. Testes locais e de emulador não comprovam fluxos com provedores reais.
 
 ## Configuração Firebase/Cloudflare — 20/12/2026
 
@@ -26,5 +26,5 @@ Ainda dependem das contas e credenciais da empresa: publicação, login real, en
 - TypeScript/Vite e os 12 testes PWA passaram com a configuração pública real do aplicativo Firebase; três combinações de dispositivo continuam não aplicáveis.
 - Regras e índices publicados em `gestao-189af`; Google habilitado e domínio Workers autorizado.
 - Autenticação, gravação, leitura e remoção de registro temporário verificadas com a conta de serviço de produção.
-- Cloudflare recebeu o deploy e o cron. HTTPS do novo subdomínio, primeiro administrador, login e operação completa pela interface ainda precisam de confirmação.
+- Cloudflare recebeu o deploy e o cron. HTTPS verificado: `/` e `/app` retornam HTML 200, manifesto e service worker retornam os tipos esperados, `/api/v1/status` retorna JSON 200, quadros sem credencial retornam 401 e formulário inexistente retorna JSON 404. O primeiro administrador, login e operação completa pela interface ainda precisam de confirmação.
 - Supabase, Gmail/Agenda, GitHub e Muse continuam sem validação real. Nenhuma compra ou ativação de plano pago foi realizada.

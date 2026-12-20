@@ -10,6 +10,7 @@ coverage/
 *.log
 playwright-report/
 test-results/
+pwa-test-results/
 *-debug.log
 .firebase/
 serviceAccountKey.json

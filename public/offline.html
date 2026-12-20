@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#191d36" />
+    <title>Sem conexão · Gestão</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #f8f9fc;
+        color: #292e46;
+        font:
+          16px/1.7 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 440px;
+        text-align: center;
+        background: white;
+        padding: 40px 30px;
+        border: 1px solid #e9ebf2;
+        border-radius: 18px;
+      }
+      svg {
+        width: 64px;
+        height: 64px;
+        margin-bottom: 20px;
+      }
+      h1 {
+        font-size: 26px;
+        letter-spacing: -0.7px;
+        line-height: 1.3;
+        margin: 0 0 18px;
+      }
+      p {
+        color: #747e94;
+        margin: 0 0 22px;
+      }
+      button {
+        font: 600 15px system-ui;
+        background: #7464ed;
+        color: white;
+        border: 0;
+        border-radius: 8px;
+        padding: 13px 22px;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 3px solid #b2a8fa;
+        outline-offset: 3px;
+      }
+      small {
+        display: block;
+        margin-top: 22px;
+        color: #929bad;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 512 512"
+        aria-hidden="true"
+      >
+        <rect width="512" height="512" rx="112" fill="#8b79f6" />
+        <g fill="none" stroke="#fff" stroke-width="46" stroke-linecap="round">
+          <circle cx="250" cy="216" r="78" />
+          <path d="M328 138v184c0 47-29 74-76 74-26 0-49-7-67-21" />
+        </g>
+      </svg>
+      <h1>Vamos retomar assim que a conexão voltar.</h1>
+      <p id="connection" role="status">
+        Você está sem conexão. Para acessar os quadros e enviar alterações,
+        conecte-se à internet novamente.
+      </p>
+      <button type="button" id="retry">Tentar novamente</button>
+      <small
+        >Os dados da empresa não ficam disponíveis nesta tela sem
+        conexão.</small
+      >
+    </main>
+    <script>
+      document.getElementById("retry").addEventListener("click", function () {
+        location.reload();
+      });
+      function updateConnection() {
+        document.getElementById("connection").textContent = navigator.onLine
+          ? "A conexão pode estar de volta. Toque em “Tentar novamente” para abrir o Gestão."
+          : "Você está sem conexão. Para acessar os quadros e enviar alterações, conecte-se à internet novamente.";
+      }
+      window.addEventListener("online", updateConnection);
+      window.addEventListener("offline", updateConnection);
+    </script>
+  </body>
+</html>

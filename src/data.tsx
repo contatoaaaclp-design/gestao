@@ -354,6 +354,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return () => offs.forEach((off) => off());
   }, [demo, member?.active, relationTargets]);
   async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+    if (!navigator.onLine)
+      throw Error(
+        "Sem conexão. Reconecte-se à internet para concluir esta operação.",
+      );
     if (!user) throw Error("Entre com sua conta para usar esta integração.");
     const token = await user.getIdToken();
     const res = await fetch("/api/v1" + path, {

@@ -20,6 +20,7 @@
     "tests",
     "rules-tests",
     "e2e",
+    "pwa-tests",
     "*.config.ts"
   ]
 }

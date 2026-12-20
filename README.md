@@ -21,8 +21,32 @@ npm run build               # TypeScript e build de produção
 npm run check:worker        # empacotamento Cloudflare sem publicar
 npx playwright install chromium
 npx playwright test         # fluxos reais em desktop e celular
+npm run test:pwa            # PWA sobre o build de produção (execute build antes)
 npx firebase-tools@14.22.0 emulators:exec --project demo-gestao --only firestore 'npm run test:rules'
 ```
+
+## Instalar no celular como PWA
+
+O Gestão continua sendo um site e pode ser instalado pelo navegador, com ícone próprio e abertura em janela de aplicativo. A versão de produção contém manifesto, ícones para Android/iPhone, service worker e página de reconexão em pt-BR.
+
+- **Android:** abra o site publicado em HTTPS e toque em **Instalar aplicativo**. Se o navegador não oferecer o instalador automaticamente, use **Instalar aplicativo** ou **Adicionar à tela inicial** no menu do navegador.
+- **iPhone/iPad:** abra no Safari, toque em **Compartilhar → Adicionar à Tela de Início → Adicionar**. O botão no site mostra essas instruções.
+- A pessoa entra normalmente com sua conta autorizada. Instalar o PWA não cria outra conta nem substitui o login.
+- Sem conexão, novas navegações mostram uma página de reconexão. Quadros, anexos, integrações e operações no servidor precisam de internet. Não há edição operacional offline nem fila de alterações de usuário sem conexão.
+- O service worker guarda **somente arquivos públicos de instalação**: ícones, manifesto e página de reconexão. Não guarda HTML da conta, respostas de API, formulários, dados Firebase ou anexos. O login segue o comportamento existente do Firebase Authentication.
+- Atualizações não recarregam uma sessão aberta automaticamente. Quando houver uma versão aguardando, o aplicativo pede para salvar o trabalho antes de **Atualizar aplicativo**.
+
+Para testar localmente a instalação e o comportamento offline:
+
+```powershell
+npm run build
+npm run preview
+# Abra http://127.0.0.1:4173; localhost é aceito como contexto seguro para testes.
+```
+
+O servidor `npm run dev` mantém o service worker desativado para não interferir no desenvolvimento. Para instalar pelo celular a partir de um endereço de rede comum, publique o site em **HTTPS**. A validação automatizada usa Chromium com perfis de desktop, Android e iPhone; a confirmação final no Safari e a instalação na tela inicial precisam de um dispositivo real.
+
+Os ícones são exportações da identidade vetorial em `public/icons/gestao.svg`. Para regenerá-los, use `node scripts/generate-icons.mjs` após instalar o Chromium do Playwright.
 
 ## Conectar Firebase e Supabase
 

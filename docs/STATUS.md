@@ -25,6 +25,12 @@ Código implementado não significa integração de produção validada. O proje
 | Migração         | Inventário, mapeamento, itens, um nível de subitens, comentários e anexos, checkpoint e relatório                                                                   | Workdocs, automações e permissões complexas exigem trabalho manual; token/origem ainda não disponíveis                    |
 | Backup           | Exportação paginada e restauração em destino vazio                                                                                                                  | Arquivos binários e Firebase Auth precisam de cópia própria                                                               |
 
+## PWA instalável
+
+Implementado: manifesto, ícones comuns/maskable e Apple, botão de instalação, instruções para iPhone, tela de reconexão sem dados privados e atualização por escolha do usuário. O site segue acessível pelo navegador.
+
+A instalação em produção requer HTTPS. Quadros e integrações precisam de internet; o cache do service worker contém somente arquivos públicos de instalação. Testes de produção em Chromium cobrem os perfis desktop, Android e iPhone; a instalação efetiva pelo Safari precisa ser confirmada em um aparelho real.
+
 ## Verificação antes de produção
 
 - Executar a suíte e2e e os testes de servidor após mudanças.

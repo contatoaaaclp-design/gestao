@@ -24,3 +24,4 @@ jobs:
       - run: npx --yes firebase-tools@14.22.0 emulators:exec --project demo-gestao --only firestore 'npm run test:rules'
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:pwa

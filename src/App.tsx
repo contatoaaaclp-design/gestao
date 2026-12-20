@@ -38,6 +38,7 @@ import {
 import { BoardView } from "./BoardView";
 import { SettingsView } from "./Settings";
 import { Portfolio } from "./Portfolio";
+import { PwaInstallButton } from "./PwaControls";
 import { Avatar, Modal, Toast, act, Empty, dateLabel } from "./ui";
 const products = [
   {
@@ -124,6 +125,7 @@ function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
           <span className="brand-dot">.</span>
         </a>
         <div className="landing-links">
+          <PwaInstallButton />
           <a href="#recursos">Recursos</a>
           <a href="#plataforma">A plataforma</a>
           <button
@@ -463,6 +465,7 @@ function Workspace() {
             <span>{product.short}</span>
           </div>
           <div className="top-actions">
+            <PwaInstallButton />
             <button
               className="icon topbar-create"
               aria-label="Criar quadro"

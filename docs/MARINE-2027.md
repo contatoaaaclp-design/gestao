@@ -1,5 +1,7 @@
 # Gestão Marine 2027 — entrega e conferência
 
+Atualização: a pedido do usuário, o visual original do Gestão foi restaurado. A identidade Retrô surf abaixo registra a versão anterior; dados, estrutura e permissões foram preservados.
+
 Sistema da AAA XXVI DE NOVEMBRO (AAACLP), associação atlética acadêmica da UNESP Litoral Paulista, pessoa jurídica própria, em São Vicente/SP. Não é órgão da UNESP. Mandato: 01/01/2027 a 31/12/2027.
 
 Endereço: https://gestao.aaaclp-gestao.workers.dev/app

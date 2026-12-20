@@ -115,7 +115,7 @@ test("página pública e demonstração em português", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /Uma gestão/ }),
+    page.getByRole("heading", { name: /Grandes ideias/ }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Explorar demonstração/ }).click();
   await expect(

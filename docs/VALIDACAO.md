@@ -1,5 +1,7 @@
 # Verificação da versão inicial
 
+Atualização visual: identidade original roxa, página inicial, navegação e ícones PWA restaurados por solicitação do usuário. Os 22 testes de navegador e 12 testes PWA passaram; três combinações não aplicáveis foram ignoradas. Dados importados e permissões permanecem preservados.
+
 ## Adaptação Marine 2027 — 20/12/2026
 
 - 45 testes de domínio/backend, 11 de Firestore/emulador (incluindo restauração em destino isolado vazio), 22 de navegador e 12 PWA aprovados; três combinações PWA não aplicáveis ignoradas.

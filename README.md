@@ -1,10 +1,10 @@
 # Gestão
 
-Configuração atual da Atlética: **[Gestão Marine 2027 — entrega, pendências e testes](docs/MARINE-2027.md)**. O seed de produção cria 12 quadros e 6 equipes sem exemplos; a importação usa o JSON real de 73 itens fornecido pelo usuário.
+O visual original foi restaurado, com identidade roxa e navegação anterior. A estrutura e os dados importados continuam preservados. [Registro da configuração funcional](docs/MARINE-2027.md).
 
 Sistema interno em português para projetos, CRM, desenvolvimento e atendimento. Interface própria inspirada nos fluxos do monday, com Firebase, arquivos privados no Supabase e API para um conector personalizado do aplicativo Muse.
 
-![Prévia da Gestão Marine 2027](docs/preview.png)
+![Prévia do Gestão](docs/preview.png)
 
 ## Executar localmente
 

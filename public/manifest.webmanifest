@@ -1,15 +1,15 @@
 {
   "id": "/app",
-  "name": "Gestão Marine 2027 — AAACLP",
-  "short_name": "Marine",
-  "description": "Mesa, diretorias e demandas da AAA XXVI DE NOVEMBRO (AAACLP).",
+  "name": "Gestão — seu trabalho conectado",
+  "short_name": "Gestão",
+  "description": "Projetos, clientes, desenvolvimento e atendimento da sua equipe, em um só lugar.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F5EEDD",
-  "theme_color": "#071C30",
+  "background_color": "#f8f9fc",
+  "theme_color": "#191d36",
   "categories": ["business", "productivity"],
   "icons": [
     {

@@ -54,21 +54,10 @@ test("estrutura Marine, diretoria e prazo opcional funcionam no celular", async 
     page.getByRole("dialog").getByLabel("Diretoria", { exact: true }),
   ).toHaveValue("Eventos");
 });
-test("página Marine usa os fatos da associação e tema retrô surf", async ({
-  page,
-}, testInfo) => {
+test("visual original restaurado em desktop e celular", async ({page}, testInfo) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Uma gestão/ })).toBeVisible();
-  await expect(
-    page.getByText("Não é órgão da UNESP.", { exact: false }),
-  ).toBeVisible();
-  expect(
-    await page
-      .locator(".marine-landing")
-      .evaluate((el) => getComputedStyle(el).backgroundColor),
-  ).toBe("rgb(245, 238, 221)");
-  await page.screenshot({
-    path: `artifacts/marine-home-${testInfo.project.name}.png`,
-    fullPage: true,
-  });
+  await expect(page.getByRole("heading",{name:/Grandes ideias/})).toBeVisible();
+  await expect(page.locator(".marine-landing")).toHaveCount(0);
+  expect(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--purple").trim())).toBe("#7464ed");
+  await page.screenshot({path:`artifacts/design-original-${testInfo.project.name}.png`,fullPage:true});
 });

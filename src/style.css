@@ -1,66 +1,15 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&family=Manrope:wght@400;500;600;650;700;750;800&display=swap");
 :root {
   font-family: "DM Sans", sans-serif;
-  color: #071C30;
-  background: #F5EEDD;
+  color: #292e46;
+  background: #f8f9fc;
   font-synthesis: none;
   font-size: 16px;
-  --purple: #2F9BB0;
-  --ink: #071C30;
+  --purple: #7464ed;
+  --ink: #252b43;
   --muted: #858ba0;
-  --border: #e2dac7;
-  --sidebar: #071C30;
-}
-.marine-edit-fields { border:0; margin:0; padding:0; min-width:0; display:grid; gap:20px; }
-.landing.marine-landing { background:#F5EEDD; color:#071C30; }
-.marine-hero { position:relative; overflow:hidden; padding:80px max(24px,8vw); border-top:1px solid #d9d1be; }
-.marine-hero h1 { font-family:Georgia,serif; font-size:clamp(3.7rem,8vw,7.2rem); line-height:1.02; letter-spacing:-.055em; margin:24px 0; position:relative; z-index:1; }
-.marine-hero h1 em { color:#2F9BB0; }
-.marine-hero p { max-width:540px; font-size:1.15rem; line-height:1.7; position:relative; z-index:1; }
-.marine-hero small { display:block; margin-top:24px; }
-.marine-wave { position:absolute; right:-4%; bottom:12%; width:42%; color:#28D7D1; transform:rotate(-10deg); opacity:.6; }
-.marine-wave svg { width:100%; height:auto; }
-.marine-intro { display:grid; grid-template-columns:1fr 1fr; gap:40px; padding:40px max(24px,8vw) 70px; border-top:1px solid #d9d1be; }
-.marine-intro h2,.marine-hub h1 { font-family:Georgia,serif; }
-.marine-landing footer { padding:32px max(24px,8vw); background:#071C30; color:#F5EEDD; }
-.marine-landing footer p { max-width:760px; line-height:1.6; }
-.marine-hub h1 { margin:8px 0; font-size:2.5rem; }
-.marine-hub h2 { margin-top:36px; }
-.marine-hub .section-heading { align-items:flex-start; }
-.marine-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin:24px 0; }
-.marine-summary article { background:#fffdf7; padding:24px; border:1px solid #e2dac7; border-radius:14px; }
-.marine-summary strong { display:block; font-size:2.4rem; margin-top:12px; }
-.marine-demand-list { border:1px solid #e2dac7; border-radius:12px; overflow:hidden; background:#fffdf7; }
-.marine-demand-list button { display:flex; align-items:center; width:100%; gap:20px; text-align:left; padding:16px; border-bottom:1px solid #e2dac7; }
-.marine-demand-list button>span:first-child { flex:1; }
-.marine-demand-list small { display:block; margin-top:6px; color:#586b72; }
-.marine-filters { display:flex; gap:20px; flex-wrap:wrap; margin:20px 0; }
-.marine-filters a { text-decoration:underline; }
-.marine-board-note { background:#e3f5ee; padding:12px 20px; border-left:4px solid #2F9BB0; margin-bottom:20px; border-radius:6px; font-size:.85rem; line-height:1.6; }
-.confirmed-event { display:block; background:#071C30; color:#F5EEDD; padding:5px; margin-top:4px; border-radius:5px; font-size:.7rem; }
-.marine-tools { display:grid; gap:18px; padding:20px; border:1px solid #e2dac7; border-radius:12px; background:#f9f4e9; }
-.marine-tools form { display:grid; gap:16px; }
-.marine-governance { margin-bottom:24px; }
-.marine-governance small { display:block; }
-.marine-governance progress { display:block; width:100%; max-width:480px; accent-color:#2F9BB0; }
-.proposal-diff { width:100%; text-align:left; border-collapse:collapse; margin:16px 0; table-layout:fixed; }
-.proposal-diff td,.proposal-diff th { border:1px solid #e2dac7; padding:10px; overflow-wrap:anywhere; }
-.status-Feito { background:#2F9BB0; color:#fff; }
-.status-Parado { background:#e6c983; color:#071C30; }
-.workspace .page-content { background:#F5EEDD; }
-.workspace .topbar { background:#fffdf7; }
-.marine-hub .overview-boards button { background:#fffdf7; }
-@media(max-width:700px) {
-  .marine-hero { padding:44px 24px; }
-  .marine-wave { opacity:.23; width:65%; right:-12%; }
-  .marine-intro { grid-template-columns:1fr; gap:24px; padding:28px 24px; }
-  .marine-summary { gap:8px; }
-  .marine-summary article { padding:14px 10px; font-size:.78rem; }
-  .marine-summary strong { font-size:1.9rem; }
-  .marine-demand-list button { flex-wrap:wrap; gap:10px; }
-  .marine-demand-list button>span:first-child { flex-basis:100%; }
-  .marine-hub h1 { font-size:2rem; }
-  .marine-tools { padding:12px; }
+  --border: #e9ebf2;
+  --sidebar: #191d36;
 }
 * {
   box-sizing: border-box;
@@ -104,12 +53,12 @@ a {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #28D7D1;
+  outline: 2px solid #8b79f6;
 }
 input:focus,
 textarea:focus,
 select:focus {
-  outline: 2px solid #28D7D1;
+  outline: 2px solid #b2a8fa;
   outline-offset: 0;
 }
 input,
@@ -198,9 +147,9 @@ button.secondary,
   transition: background 0.15s;
 }
 .primary {
-  background: #2F9BB0;
+  background: #7464ed;
   color: white;
-  box-shadow: 0 3px 6px #2F9BB015;
+  box-shadow: 0 3px 6px #7464ed15;
 }
 .primary:hover {
   background: #6352df;
@@ -232,7 +181,7 @@ button.secondary,
   color: #ce5a5a !important;
 }
 .active {
-  color: #2F9BB0;
+  color: #7464ed;
 }
 .brand {
   font-family: Manrope, sans-serif;
@@ -253,7 +202,7 @@ button.secondary,
   justify-content: center;
   width: 32px;
   height: 33px;
-  background: #28D7D1;
+  background: #8b79f6;
   color: white;
   border-radius: 11px 11px 11px 3px;
   font-size: 1.75rem;
@@ -299,7 +248,7 @@ button.secondary,
   border-radius: 4px;
 }
 .purple {
-  color: #2F9BB0;
+  color: #7464ed;
   background: #f1edff;
 }
 .online-dot,
@@ -308,7 +257,7 @@ button.secondary,
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #2F9BB0;
+  background: #7464ed;
   display: inline-block;
   flex-shrink: 0;
 }
@@ -365,7 +314,7 @@ button.secondary,
 /* Public website */
 .landing {
   background: #fff;
-  color: #071C30;
+  color: #252b43;
 }
 .landing nav {
   max-width: 1280px;
@@ -1017,7 +966,7 @@ button.secondary,
   align-items: center;
   gap: 24px;
   padding: 15px 18px;
-  background: #F5EEDD;
+  background: #f8f9fc;
   border: 1px solid #edf0f5;
   border-radius: 7px;
   font-size: 0.625rem;
@@ -1368,7 +1317,7 @@ button.secondary,
   background: #fff0ce !important;
   color: #bd9140 !important;
 }
-.status-Em-revisão {
+.status-Parado {
   background: #eee8ff !important;
   color: #9983cd !important;
 }
@@ -1493,7 +1442,7 @@ button.secondary,
   padding-bottom: 15px;
 }
 .kanban > section {
-  background: #F5EEDD;
+  background: #f8f9fc;
   border: 1px solid #edf0f5;
   border-radius: 8px;
   padding: 13px;
@@ -1979,7 +1928,7 @@ button.secondary,
   color: #a0a7bb;
 }
 .detail-tabs button.active {
-  color: #2F9BB0;
+  color: #7464ed;
 }
 .comment-form {
   display: flex;
@@ -3375,7 +3324,7 @@ legend {
   cursor: pointer;
 }
 .date-control:focus-within {
-  outline: 2px solid #28D7D1;
+  outline: 2px solid #b2a8fa;
   outline-offset: -2px;
 }
 /* Installation is available from both the website and the internal workspace. */
@@ -3410,7 +3359,7 @@ legend {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #071C30;
+  background: #292e46;
   color: white;
   border-radius: 10px;
   padding: 15px 18px;
@@ -3431,7 +3380,7 @@ legend {
   flex-wrap: wrap;
 }
 .pwa-help > svg {
-  color: #28D7D1;
+  color: #8b79f6;
 }
 .pwa-help ol {
   padding-left: 22px;
@@ -3513,7 +3462,39 @@ legend {
     margin-left: auto;
   }
 }
-.brand .brand-dot, .landing .brand .brand-dot { color:#28D7D1; }
-.pwa-install, .landing .pwa-install, .top-actions .pwa-install { color:#071C30; border-color:#2F9BB0; }
-.pwa-install:hover { background:#e2f4ec; }
-.pwa-notices { background:#071C30; color:#F5EEDD; }
+
+/* Existing workflow controls, using the original visual theme. */
+.marine-edit-fields { border:0; margin:0; padding:0; min-width:0; display:grid; gap:20px; }
+.marine-hub h1 { margin:8px 0; font-size:2.5rem; }
+.marine-hub h2 { margin-top:36px; }
+.marine-hub .section-heading { align-items:flex-start; }
+.marine-summary { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin:24px 0; }
+.marine-summary article { background:#ffffff; padding:24px; border:1px solid #e9ebf2; border-radius:14px; }
+.marine-summary strong { display:block; font-size:2.4rem; margin-top:12px; }
+.marine-demand-list { border:1px solid #e9ebf2; border-radius:12px; overflow:hidden; background:#ffffff; }
+.marine-demand-list button { display:flex; align-items:center; width:100%; gap:20px; text-align:left; padding:16px; border-bottom:1px solid #e9ebf2; }
+.marine-demand-list button>span:first-child { flex:1; }
+.marine-demand-list small { display:block; margin-top:6px; color:#586b72; }
+.marine-filters { display:flex; gap:20px; flex-wrap:wrap; margin:20px 0; }
+.marine-filters a { text-decoration:underline; }
+.marine-board-note { background:#f2efff; padding:12px 20px; border-left:4px solid #7464ed; margin-bottom:20px; border-radius:6px; font-size:.85rem; line-height:1.6; }
+.confirmed-event { display:block; background:#252b43; color:#f8f9fc; padding:5px; margin-top:4px; border-radius:5px; font-size:.7rem; }
+.marine-tools { display:grid; gap:18px; padding:20px; border:1px solid #e9ebf2; border-radius:12px; background:#f7f6fc; }
+.marine-tools form { display:grid; gap:16px; }
+.marine-governance { margin-bottom:24px; }
+.marine-governance small { display:block; }
+.marine-governance progress { display:block; width:100%; max-width:480px; accent-color:#7464ed; }
+.proposal-diff { width:100%; text-align:left; border-collapse:collapse; margin:16px 0; table-layout:fixed; }
+.proposal-diff td,.proposal-diff th { border:1px solid #e9ebf2; padding:10px; overflow-wrap:anywhere; }
+@media(max-width:700px) {
+  .marine-hero { padding:44px 24px; }
+  .marine-wave { opacity:.23; width:65%; right:-12%; }
+  .marine-intro { grid-template-columns:1fr; gap:24px; padding:28px 24px; }
+  .marine-summary { gap:8px; }
+  .marine-summary article { padding:14px 10px; font-size:.78rem; }
+  .marine-summary strong { font-size:1.9rem; }
+  .marine-demand-list button { flex-wrap:wrap; gap:10px; }
+  .marine-demand-list button>span:first-child { flex-basis:100%; }
+  .marine-hub h1 { font-size:2rem; }
+  .marine-tools { padding:12px; }
+}

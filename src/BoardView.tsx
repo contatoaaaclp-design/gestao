@@ -564,7 +564,7 @@ export function BoardView({
             const groupItems = items.filter(
               (i) => groupOf(i) === group && !i.parentId,
             );
-            const color = ["#2F9BB0", "#239e91", "#db9c3e", "#4485cf"][n % 4];
+            const color = ["#7464ed", "#239e91", "#db9c3e", "#4485cf"][n % 4];
             return (
               <section
                 className="item-group"
@@ -1626,7 +1626,7 @@ function Dashboard({ items, board }: { items: Item[]; board: Board }) {
                 <div>
                   <i
                     style={{
-                      background: "#2F9BB0",
+                      background: "#7464ed",
                       width:
                         (items.length
                           ? (items.filter((i) => i.owner === m.id).length /
@@ -1698,7 +1698,7 @@ function Workload({ items }: { items: Item[] }) {
                 <i
                   style={{
                     width: Math.min(100, pct) + "%",
-                    background: pct > 100 ? "#dd695d" : "#2F9BB0",
+                    background: pct > 100 ? "#dd695d" : "#7464ed",
                   }}
                 />
               </div>

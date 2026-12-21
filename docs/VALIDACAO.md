@@ -129,3 +129,15 @@ Cloudflare autenticada como contato.aaaclp@gmail.com; Firebase usa explicitament
 Chaves VAPID geradas por ferramenta estabelecida e cadastradas somente como segredos do Worker, sem valores em Git/logs. Cópia local em .wrangler/vapid-secrets.json (ignorada pelo Git) deve ir ao cofre institucional. Regras Firestore publicadas pela conta institucional após 11 testes aprovados no emulador. O registro de publicação foi corrigido/testado para identificadores Git SHA-1 e SHA-256: 83 testes unitários aprovados com Node 24.
 
 O repositório remoto não possui variáveis/segredos Actions de deploy cadastrados. Esta publicação segue o fallback manual documentado; configurar as credenciais institucionais e as proteções da CI permanece necessário. A validação funcional com login das contas reais da mesa e diretorias continua pendente.
+
+## Publicação realizada — 21/12/2026
+
+- Aplicativo: https://farol.aaaclp.com.
+- Commit publicado: `abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a`, sincronizado em main no GitHub antes do deploy.
+- Início da publicação: 2026-12-21T05:03:40.369Z (02h03 de São Paulo).
+- Versão Cloudflare: `6f97d021-43f3-42f4-8a05-4376a40a35ed`, conta contato.aaaclp@gmail.com; rotas Farol/domínio antigo e cron publicados.
+- Regras Firestore: publicadas no projeto gestao-189af com a conta institucional, após 11 testes em emulador. Unitários: 83 aprovados com Node 24.24.0. Antes do deploy, e2e: 22; PWA: 12 aprovados e três ignorados; axe: 24 aprovados; build aprovado.
+- Conferência HTTP em produção: /api/v1/version e /version.json correspondem ao commit; /status configurado; cinco endpoints Muse presentes no OpenAPI; backups, passagem, Financeiro e conector negam acesso anônimo com 401; manifesto e SW publicados; domínio antigo redireciona para Farol preservando caminho e consulta.
+- Conferência Chromium no domínio real, sem login: página pública, demonstração, calendário consolidado e tela Sobre com o commit correto. Evidências locais: artifacts/published-verification.json e artifacts/published-about.png.
+
+Essas verificações cobrem publicação, interfaces públicas/demonstração e proteção anônima. Não foram testados nesta sessão logins reais da mesa/diretorias, aprovação/expiração de propostas reais, entrega de Push a dispositivo real ou fluxo real de troca de gestão. Não há declaração de validação funcional completa de produção. O backup local e as chaves VAPID ignoradas pelo Git devem ser guardados no Drive/cofre institucional.

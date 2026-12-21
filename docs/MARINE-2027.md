@@ -99,3 +99,7 @@ Item 12: CRM, desenvolvimento e atendimento/tickets ficam fora da navegação da
 Item 13: CI verifica acessibilidade crítica nas telas principais, com demonstração local e dois perfis. Conferir também navegação por teclado/leitor de tela, zoom e formulários autenticados com contas reais. Relatórios não críticos ficam disponíveis para acompanhamento, conforme [ACESSIBILIDADE.md](ACESSIBILIDADE.md).
 
 Item 14: revisar semanalmente os PRs Dependabot de pacotes e Actions. Conferir changelog, testes e compatibilidade antes de mesclar; não há aprovação/merge automático. Manter administradores, alertas e recuperação do repositório sob a conta institucional.
+
+## Publicação de 21/12/2026
+
+Versão disponível em https://farol.aaaclp.com, commit `abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a`. Cloudflare/Firebase publicados com a conta institucional; backup de 12 quadros/73 itens preservado e Web Push configurado como opção voluntária. A conferência no domínio real cobriu página pública, demonstração, calendário, Sobre, OpenAPI e proteção anônima. Login/fluxos reais da mesa e diretorias continuam pendentes, conforme [VALIDACAO.md](VALIDACAO.md).

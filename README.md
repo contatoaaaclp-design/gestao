@@ -170,7 +170,7 @@ Veja [docs/STATUS.md](docs/STATUS.md) para o inventário de recursos, limites e 
 
 ## Continuidade e operação — itens 4 a 14
 
-Backup mensal pelo cron existente, com três cópias privadas e download pela mesa em Configurações → Dados e arquivos. Inclui propostas e permissões; sem senhas/tokens. Aviso após 35 dias. Veja [backup e restauração](docs/BACKUP-E-RESTAURACAO.md) para limites gratuitos, arquivos binários/Auth e recuperação em projeto vazio. Implementação local; validação com contas reais pendente.
+Backup mensal pelo cron existente, com três cópias privadas e download pela mesa em Configurações → Dados e arquivos. Inclui propostas e permissões; sem senhas/tokens. Aviso após 35 dias. Veja [backup e restauração](docs/BACKUP-E-RESTAURACAO.md) para limites gratuitos, arquivos binários/Auth e recuperação em projeto vazio. Implementação publicada; validação com contas reais pendente.
 
 Troca de gestão (item 5): checklist administrativo retomável em Configurações, com backup, revogação de tokens, suspensão preservando registros, convites, arquivo em leitura e clonagem anual opcional de itens em aberto. [Procedimento institucional](docs/TROCA-DE-GESTAO.md). Validação real pendente.
 

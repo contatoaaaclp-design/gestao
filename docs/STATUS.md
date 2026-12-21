@@ -50,19 +50,19 @@ Não estão implementados: construtor geral de workflows com múltiplos passos, 
 
 Essas diferenças impedem classificar esta versão como uma reprodução completa de todos os planos pagos do monday. O repositório está preparado para evoluir, e os limites não são escondidos como telas demonstrativas.
 
-## Entrega local — itens 4 a 14 (21/12/2026)
+## Entrega e publicação — itens 4 a 14 (21/12/2026)
 
-Implementação no repositório, sem publicação nesta sessão e sem validação com contas reais. Conferir [VALIDACAO.md](VALIDACAO.md), [DEPLOY.md](DEPLOY.md) e os procedimentos institucionais antes de publicar.
+Implementação no repositório, publicada conforme o registro abaixo, com validação das contas reais ainda pendente. Conferir [VALIDACAO.md](VALIDACAO.md), [DEPLOY.md](DEPLOY.md) e os procedimentos institucionais antes de publicar.
 
-Item 4: backup mensal retomável no cron, retenção das três últimas cópias, download administrativo com data/tamanho e lembrete global para a mesa após 35 dias ou ausência de cópia. JSON inclui propostas, usuários/equipes/permissões, comentários e atividades; remove credenciais. Restauração valida caminhos e recusa destino ocupado; tamanho acima de 10 MB pausa a fila para revisão manual. [Procedimento e limites](BACKUP-E-RESTAURACAO.md). Não publicado nem validado em produção.
+Item 4: backup mensal retomável no cron, retenção das três últimas cópias, download administrativo com data/tamanho e lembrete global para a mesa após 35 dias ou ausência de cópia. JSON inclui propostas, usuários/equipes/permissões, comentários e atividades; remove credenciais. Restauração valida caminhos e recusa destino ocupado; tamanho acima de 10 MB pausa a fila para revisão manual. [Procedimento e limites](BACKUP-E-RESTAURACAO.md). Publicação registrada abaixo; validação com contas reais pendente.
 
-Item 5 implementado localmente: plano persistente de passagem, etapas ordenadas em lotes, auditoria, proteção contra auto-suspensão, bloqueio de novos tokens durante a passagem, convite de reativação, arquivo em leitura e clonagem sem concluídos. [Procedimento completo](TROCA-DE-GESTAO.md). Nada publicado/validado em produção.
+Item 5 implementado localmente: plano persistente de passagem, etapas ordenadas em lotes, auditoria, proteção contra auto-suspensão, bloqueio de novos tokens durante a passagem, convite de reativação, arquivo em leitura e clonagem sem concluídos. [Procedimento completo](TROCA-DE-GESTAO.md). Publicação registrada abaixo; validação com contas reais pendente.
 
-Item 6 implementado localmente: avisos de proposta para revisores, resolução no contador, expiração/auditoria, lembretes Marine deduplicados por item/dia e Web Push voluntário com configuração institucional. [Operação](NOTIFICACOES.md). Não validado em produção.
+Item 6 implementado localmente: avisos de proposta para revisores, resolução no contador, expiração/auditoria, lembretes Marine deduplicados por item/dia e Web Push voluntário com configuração institucional. [Operação](NOTIFICACOES.md). As funções novas ainda não foram validadas com contas reais.
 
 Item 7: Financeiro agora abre registro de entradas/saídas para a mesa, saldo e totais mensais em BRL, filtros de período/categoria/evento e CSV filtrado. Consulta paginada completa antes do cálculo, sem saldo fictício durante carga/falha. A coleção `finance` é incluída nos backups.
 
-Item 8: pipeline preparado para publicar somente main após todos os testes, com ambiente protegido, artefato testado e segredos. A tela Sobre identifica build/commit; a conclusão gera STATUS e PR documental, sem loop de deploy. Configurar segredos, restrições/aprovadores e permissões Actions nas contas reais. [Procedimento](DEPLOY.md). Nenhum deploy realizado nesta implementação.
+Item 8: pipeline preparado para publicar somente main após todos os testes, com ambiente protegido, artefato testado e segredos. A tela Sobre identifica build/commit; a conclusão gera STATUS e PR documental, sem loop de deploy. Configurar segredos, restrições/aprovadores e permissões Actions nas contas reais. [Procedimento](DEPLOY.md). Publicação manual registrada abaixo; deploy automático aguarda credenciais institucionais na CI.
 
 Item 9 implementado: `/search` percorre quadros/itens por cursor, revalida acesso antes de ler subcoleções e pesquisa com normalização de acentos. Interface mostra resultados progressivos/cancelamento de consulta anterior. Varredura Firestore respeita lotes; não depende de serviço pago.
 
@@ -74,4 +74,10 @@ Item 12: módulos extras ocultos por padrão na produção, com configuração a
 
 Item 13: axe automatizado em 12 telas/24 combinações de perfil, gate crítico na CI e relatórios JSON. Corrigidos nomes acessíveis de busca e navegação no celular. [Escopo](ACESSIBILIDADE.md).
 
-Item 14: .github/dependabot.yml cobre npm e GitHub Actions semanalmente, com revisão/CI e limite de cinco PRs por ecossistema. Conferir ativação e permissões no repositório institucional. Itens 4–14 implementados localmente; nenhuma publicação/validação real foi feita nesta sessão.
+Item 14: .github/dependabot.yml cobre npm e GitHub Actions semanalmente, com revisão/CI e limite de cinco PRs por ecossistema. Conferir ativação e permissões no repositório institucional. Itens 4–14 implementados e publicados; validação funcional com contas reais continua pendente.
+
+## Publicação registrada
+
+Commit: `abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a` · publicação: 2026-12-21T05:03:40.369Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+Verificação pós-publicação: versão do Worker `6f97d021-43f3-42f4-8a05-4376a40a35ed`; build/API/Sobre correspondem ao commit publicado. OpenAPI, proteção anônima, PWA e domínio antigo conferidos. CI do commit publicada com check aprovado; deploy automático omitido por ausência de configuração institucional. Veja [VALIDACAO.md](VALIDACAO.md) para evidências e limites.

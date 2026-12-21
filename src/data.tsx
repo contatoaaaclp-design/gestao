@@ -323,7 +323,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     });
     const body = (await res.json()) as { error?: string };
     if (!res.ok) throw Error(body.error ?? "Falha na operação.");
-    if (options.method && options.method !== "GET" && (path.startsWith("/proposals/") || /^\/boards\/[^/]+$/.test(path))) setRevision(n=>n+1);
+    if (options.method && options.method !== "GET" && (path.startsWith("/proposals/") || path.startsWith("/notifications/") || /^\/boards\/[^/]+$/.test(path))) setRevision(n=>n+1);
     return body as T;
   }
   async function put<K extends keyof Collections>(

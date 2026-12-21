@@ -14,7 +14,9 @@ import {
   statuses,
   dependsOnCycle,
   canAccess,
+  canReviewProposal,
 } from "../shared/model";
+import { expireProposal, proposalExpired } from "./proposal-notifications";
 const boardInput = z.object({
   accessPolicy: z.enum(["shared", "department", "mesa"]).optional(),
   department: z.string().max(50).optional(),
@@ -345,6 +347,7 @@ export async function notify(
   key = id(),
 ) {
   await db.set(`notifications/${key}`, {
+    pushState: "pending",
     id: key,
     userId,
     boardId,
@@ -361,6 +364,7 @@ export async function automate(
   overdue = false,
   cachedRules?: Automation[],
 ) {
+  if (board.readOnly) return;
   const latest = await db.versioned<Item>(
     `boards/${board.id}/items/${item.id}`,
   );
@@ -580,8 +584,11 @@ export async function approveProposal(
 ) {
   interactive(actor);
   const p = await db.versioned<Proposal>(`proposals/${proposalId}`);
-  if (!p || (p.data.userId !== actor.uid && actor.member.role !== "admin"))
+  if (!p)
     throw new HttpError(404, "Proposta não encontrada.");
+  const reviewBoard = await boardAccess(db, actor, p.data.boardId).catch(() => { throw new HttpError(404, "Proposta não encontrada."); });
+  if (!canReviewProposal(reviewBoard, actor.member, p.data.userId)) throw new HttpError(403, "Sem permissão para confirmar esta proposta.");
+  if (proposalExpired(p.data)) { await expireProposal(db, p.data); return { state: "expired" }; }
   if (p.data.state !== "pending") return { state: p.data.state };
   const tokenId = String((p.data as any).tokenId ?? "");
   const token = tokenId
@@ -605,7 +612,7 @@ export async function approveProposal(
     await db.commit([
       {
         path: `proposals/${proposalId}`,
-        data: { ...p.data, state: "rejected" },
+        data: { ...p.data, state: "rejected", reviewedBy: actor.uid, reviewedAt: now() },
         updateTime: p.updateTime,
       },
     ]);

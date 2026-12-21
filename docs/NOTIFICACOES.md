@@ -1,0 +1,17 @@
+# Notificações e prazos
+
+Propostas Muse mantêm os endpoints e payloads anteriores. Ao criar uma proposta, a mesma gravação registra avisos internos para a mesa e, em quadros de diretoria, membros ativos da diretoria dona com acesso ao quadro. O contador e a caixa de entrada mantêm a proposta visível até resolução. Marcar o aviso como lido não resolve a proposta. Ao resolver, o aviso pendente deixa a lista; rejeição registra `reviewedBy` e `reviewedAt`, assim como aprovação.
+
+Após sete dias completos desde a criação, uma proposta pendente não pode ser executada. Uma varredura paginada do cron marca `expired`, grava atividade e avisa os revisores. A aprovação também verifica a expiração no servidor. O cron pode concluir a varredura depois do limite, mas não há janela adicional para executar. Propostas já encerradas não expiram. Permissões e validade do token de origem continuam sendo verificadas ao aprovar.
+
+Todos os quadros `marine-…` ativos têm lembretes padrão para o responsável ativo, com acesso ao quadro: três dias antes, no dia e um dia depois do prazo. Usa o dia de São Paulo, ignora itens concluídos/excluídos/arquivados e grava a notificação com ID estável por quadro/item/dia. Não é preciso criar três regras em cada quadro. Se não houver responsável ou prazo, não há destinatário nem data inventados. As regras personalizadas existentes continuam funcionando e podem gerar avisos próprios.
+
+## Web Push opcional
+
+Disponível em Configurações → Dados e arquivos → Notificações no dispositivo. A permissão só é solicitada ao clicar em ativar. A caixa de entrada funciona independentemente de Push. No iPhone, a disponibilidade depende de instalar o PWA e do suporte do sistema; confirmar em aparelho real. Um dispositivo por conta: ativar outro substitui o destino anterior. Desativar remove a assinatura no servidor e navegador.
+
+Usa [biblioteca Web Crypto compatível com Workers](https://github.com/block65/webcrypto-web-push/tree/master/packages/web-push) e provedores Push do navegador, sem plano pago ou serviço adicional. A fila envia uma notificação genérica por rodada e revalida conta/permissão antes do envio, respeitando os [limites gratuitos do Worker](https://developers.cloudflare.com/workers/platform/limits/). Não inclui nomes de quadros, itens, valores financeiros ou tokens na tela bloqueada. Falha após três tentativas fica registrada, sem apagar o aviso interno. Assinaturas vencidas (404/410) são removidas; pode ser necessário ativar novamente. Push é entrega de melhor esforço; o cron e o navegador podem atrasar o aviso. O contador interno atualiza a cada minuto e após ações.
+
+Configurar institucionalmente `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` (por exemplo `mailto:contato.aaaclp@gmail.com`) como segredos no Worker. Gerar um par VAPID com ferramenta estabelecida (`npx web-push generate-vapid-keys`) em terminal seguro e guardar no cofre institucional. Nunca versionar a chave privada nem colocá-la em variáveis VITE. Configurar cada segredo com `npx wrangler secret put NOME_DO_SEGREDO`. Sem as três configurações, a tela explica que Push está aguardando configuração; notificações internas permanecem visíveis. Assinaturas e chaves não entram no backup.
+
+Validação local não comprova entrega por Apple/Google/Mozilla. Testar com contas reais, permissão recusada, suspensão, perda de acesso ao quadro, assinatura vencida, dispositivo desconectado e desativação. Conferir CPU e cotas no console antes de habilitar para toda a gestão.

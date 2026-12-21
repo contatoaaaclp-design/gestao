@@ -19,3 +19,5 @@ firebase-admin*.json
 *service-account*.json
 *.pem
 artifacts/
+public/version.json
+accessibility-test-results/

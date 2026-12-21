@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RecurrenceControls } from "./RecurrenceControls";
 import {
   Waves,
   ArrowUpRight,
@@ -66,7 +67,7 @@ export function MarineLanding() {
           <ShieldCheck />
           <h2>Clareza para toda a gestão</h2>
           <p>
-            Reunião → ata → Agenda → Gestão. Cada encaminhamento encontra sua
+            Reunião → ata → Agenda → Farol. Cada encaminhamento encontra sua
             diretoria; informações sem definição ficam a confirmar.
           </p>
         </div>
@@ -361,7 +362,7 @@ export function MarineItemTools({ board, item }: { board: Board; item: Item }) {
               }, "Encaminhamento registrado na ata e no quadro de destino.");
             }}
           >
-            <h3>Reunião → ata → Agenda → Gestão</h3>
+            <h3>Reunião → ata → Agenda → Farol</h3>
             <p>
               Salve o link da ata no Drive. Registre apenas os encaminhamentos
               definidos nela.
@@ -489,6 +490,7 @@ export function TemplatesPanel({ board }: { board: Board }) {
         <article key={t.id}>
           <h3>{t.name}</h3>
           <p>{t.description}</p>
+          <RecurrenceControls board={board} template={t} />
           <button
             className="primary"
             onClick={() =>

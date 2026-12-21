@@ -1,6 +1,11 @@
 import { departments } from "../shared/marine";
 import { MarineGovernance } from "./Marine";
 import { exportBackup } from "./backup";
+import { BackupSettings } from "./BackupSettings";
+import { HandoverSettings } from "./HandoverSettings";
+import { PushSettings } from "./PushSettings";
+import { About } from "./About";
+import { NavigationSettings } from "./NavigationSettings";
 import { useEffect, useState } from "react";
 import {
   Settings,
@@ -19,7 +24,7 @@ import {
 } from "lucide-react";
 import { useData, configured } from "./data";
 import { act, emit, Avatar, download, Modal, Empty } from "./ui";
-export function SettingsView() {
+export function SettingsView({ openBoard }: { openBoard?: (board: import("../shared/model").Board) => void }) {
   const { state, member, demo, api, put } = useData();
   const [tab, setTab] = useState("team"),
     [email, setEmail] = useState(""),
@@ -69,6 +74,9 @@ export function SettingsView() {
           ["integrations", "Integrações", Link],
           ["muse", "Conector Muse", KeyRound],
           ["data", "Dados e arquivos", Shield],
+          ["about", "Sobre", ExternalLink],
+          ...(admin ? [["modules", "Módulos", Settings]] : []),
+          ...(!demo && admin && (!member?.department || member.department === "Mesa") ? [["handover", "Troca de gestão", Archive]] : []),
         ].map(([id, label, Icon]) => {
           const I = Icon as typeof Users;
           return (
@@ -92,7 +100,7 @@ export function SettingsView() {
           </span>
         </div>
       )}
-      {tab === "team" ? (
+      {tab === "modules" ? <NavigationSettings /> : tab === "about" ? <About /> : tab === "handover" ? <HandoverSettings /> : tab === "team" ? (
         <section className="settings-panel">
           <h2>Sua equipe</h2>
           <p>
@@ -368,16 +376,16 @@ export function SettingsView() {
       ) : tab === "muse" ? (
         <section className="settings-panel">
           <span className="tag purple">MUSE · CUSTOM CONNECTOR</span>
-          <h2>Converse no Muse. Execute no Gestão.</h2>
+          <h2>Converse no Muse. Execute no Farol.</h2>
           <p>
             Seu conector pode consultar os quadros selecionados e propor
             alterações. Você confirma cada mudança na caixa de entrada do
-            Gestão.
+            Farol.
           </p>
           <div className="muse-flow">
             <span>Pedido no Muse</span>
             <span>Consulta autorizada</span>
-            <span>Proposta no Gestão</span>
+            <span>Proposta no Farol</span>
             <span>Sua confirmação</span>
           </div>
           <form
@@ -472,7 +480,7 @@ export function SettingsView() {
                 act(
                   () =>
                     navigator.clipboard.writeText(
-                      `Crie um conector personalizado para o Gestão usando a documentação OpenAPI em ${location.origin}/api/v1/openapi.json. Use autenticação Bearer com a credencial que vou cadastrar no armazenamento seguro. Primeiro liste os quadros autorizados. Alterações devem ser propostas e confirmadas no Gestão.`,
+                      `Crie um conector personalizado para o Farol usando a documentação OpenAPI em ${location.origin}/api/v1/openapi.json. Use autenticação Bearer com a credencial que vou cadastrar no armazenamento seguro. Primeiro liste os quadros autorizados. Alterações devem ser propostas e confirmadas no Farol.`,
                     ),
                   "Instrução copiada.",
                 )
@@ -550,7 +558,7 @@ export function SettingsView() {
                     }
                   : await exportBackup(api);
                 download(
-                  `gestao-backup-${new Date().toISOString().slice(0, 10)}.json`,
+                  `farol-backup-${new Date().toISOString().slice(0, 10)}.json`,
                   JSON.stringify(backup, null, 2),
                   "application/json",
                 );
@@ -564,13 +572,16 @@ export function SettingsView() {
             baixados separadamente. A restauração é administrativa pelo script
             documentado no repositório.
           </p>
+          <BackupSettings />
+          <PushSettings />
           <h3>Quadros arquivados</h3>
           {state.boards
             .filter((b) => b.archived)
             .map((b) => (
               <div className="restore-row" key={b.id}>
                 <span>{b.name}</span>
-                <button
+                <button onClick={() => openBoard?.(b)}>Consultar</button>
+                {!b.readOnly && <button
                   onClick={() =>
                     act(
                       () =>
@@ -584,7 +595,7 @@ export function SettingsView() {
                   }
                 >
                   Restaurar
-                </button>
+                </button>}
               </div>
             ))}
           {!state.boards.some((b) => b.archived) && (

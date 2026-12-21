@@ -1,5 +1,5 @@
 import { DB, now } from "./db";
-import { type Board, type Item, type Automation, overdue } from "../shared/model";
+import { type Board, type Item, type Automation, overdue, localDate, canAccess } from "../shared/model";
 import { slaBreached } from "../shared/service";
 import { automate, notify } from "./operations";
 
@@ -7,7 +7,7 @@ type Cursor = { boardAfter?: string; boardId?: string; itemAfter?: string };
 export const DEADLINE_BATCH_SIZE = 25;
 // A single item may execute ten rules. Reserve room for those calls, the
 // checkpoint and an OAuth refresh within Workers Free's 50 subrequests.
-const CALL_START_LIMIT = 18;
+const CALL_START_LIMIT = 14;
 
 export async function scanDeadlines(db: DB) {
   const cursor: Cursor = (await db.get<Cursor>("scheduler/deadlines")) ?? {};
@@ -27,6 +27,16 @@ export async function scanDeadlines(db: DB) {
       let rules: Automation[] | undefined;
       for (const item of items) {
         if (db.requestCount >= CALL_START_LIMIT) break;
+        if (board.id.startsWith("marine-") && item.owner && item.due && !item.deleted && !item.archived && item.status !== "Feito") {
+          const today = localDate(), distance = Math.round((Date.parse(item.due) - Date.parse(today)) / 86400000);
+          if ([3, 0, -1].includes(distance)) {
+            const key = `deadline-${board.id}-${item.id}-${today}`;
+            if (!await db.get(`notifications/${key}`)) {
+              const owner = await db.get<import("../shared/model").Member>(`members/${item.owner}`);
+              if (owner?.active && canAccess(board, owner.id, owner.role, owner.teamIds)) await notify(db, owner.id, board.id, `${distance === 3 ? "Prazo em 3 dias" : distance === 0 ? "Prazo hoje" : "Prazo vencido há 1 dia"}: ${item.name}`, key);
+            }
+          }
+        }
         if (overdue(item)) {
           rules ??= await db.list<Automation>(`boards/${board.id}/automations`, 10);
           if (rules.some(rule => rule.enabled && rule.trigger === "overdue"))

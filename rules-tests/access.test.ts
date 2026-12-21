@@ -23,13 +23,14 @@ import {
   getDocs,
 } from "firebase/firestore";
 let env: RulesTestEnvironment;
+const emulatorPort = Number(process.env.FIRESTORE_EMULATOR_HOST?.split(":").at(-1) ?? 8080);
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: "demo-gestao",
     firestore: {
       rules: await readFile("firestore.rules", "utf8"),
       host: "127.0.0.1",
-      port: 8080,
+      port: emulatorPort,
     },
   });
   await env.withSecurityRulesDisabled(async (context) => {
@@ -82,6 +83,7 @@ beforeAll(async () => {
       },
       "boards/finance": { id:"finance",name:"Financeiro",accessPolicy:"mesa",visibility:"private",memberIds:["ana"],teamIds:["design"] },
       "boards/finance/items/saldo": { id:"saldo",value:50 },
+      "boards/finance/finance/entry": { id:"entry",amountCents:5000 },
       "migrationSources/original": { budget:50 },
       "boards/private/items/task": {
         id: "task",
@@ -127,7 +129,7 @@ it("executa gravação, precondições e agregação usando o transporte REST re
       return originalFetch(
         url.replace(
           "https://firestore.googleapis.com",
-          "http://127.0.0.1:8080",
+          `http://127.0.0.1:${emulatorPort}`,
         ),
         {
           ...init,
@@ -290,6 +292,8 @@ describe("isolamento de dados Firestore", () => {
   it("financeiro nega diretoria mesmo listada no quadro; mesa lê e originais ficam no servidor",async()=>{
     await assertFails(getDoc(doc(env.authenticatedContext("ana").firestore(),"boards/finance/items/saldo")));
     await assertSucceeds(getDoc(doc(env.authenticatedContext("admin").firestore(),"boards/finance/items/saldo")));
+    await assertFails(getDoc(doc(env.authenticatedContext("ana").firestore(),"boards/finance/finance/entry")));
+    await assertSucceeds(getDoc(doc(env.authenticatedContext("admin").firestore(),"boards/finance/finance/entry")));
     await assertFails(getDoc(doc(env.authenticatedContext("ana").firestore(),"migrationSources/original")));
     await assertFails(getDoc(doc(env.authenticatedContext("admin").firestore(),"migrationSources/original")));
   });

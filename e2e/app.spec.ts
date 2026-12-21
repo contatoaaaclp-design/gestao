@@ -193,7 +193,7 @@ test("navega nos quatro produtos e nas visualizações", async ({ page }) => {
     .getByRole("button", { name: "Conector Muse", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Converse no Muse. Execute no Gestão." }),
+    page.getByRole("heading", { name: "Converse no Muse. Execute no Farol." }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Gerar credencial/ }),

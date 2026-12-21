@@ -13,6 +13,11 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   GITHUB_WEBHOOK_SECRET?: string;
   INTEGRATION_KEY?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
+  RELEASE_COMMIT?: string;
+  RELEASE_DATE?: string;
 }
 type Field = {
   stringValue?: string;

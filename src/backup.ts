@@ -1,4 +1,5 @@
 import { type Board, type Member, type Team } from "../shared/model";
+import { boardBackupKinds, backupSafe } from "../shared/backup";
 export async function exportBackup(api: <T>(path: string) => Promise<T>, onlyBoardId?: string) {
   const header = await api<{
     boards: Board[];
@@ -9,15 +10,7 @@ export async function exportBackup(api: <T>(path: string) => Promise<T>, onlyBoa
   const collections: Record<string, Record<string, unknown[]>> = {};
   for (const board of header.boards) {
     collections[board.id] = {};
-    for (const kind of [
-      "items",
-      "comments",
-      "automations",
-      "documents",
-      "activities",
-      "attachments",
-      "templates",
-    ]) {
+    for (const kind of boardBackupKinds) {
       const records: unknown[] = [];
       let pageToken = "";
       do {
@@ -31,10 +24,10 @@ export async function exportBackup(api: <T>(path: string) => Promise<T>, onlyBoa
       collections[board.id][kind] = records;
     }
   }
-  return {
+  return backupSafe({
     version: 1,
     exportedAt: new Date().toISOString(),
     ...header,
     collections,
-  };
+  });
 }

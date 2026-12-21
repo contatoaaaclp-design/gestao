@@ -61,6 +61,7 @@ export type Board = {
   memberIds: string[];
   teamIds?: string[];
   archived?: boolean;
+  readOnly?: boolean;
   formEnabled?: boolean;
   formKey?: string;
   createdAt: string;
@@ -178,7 +179,7 @@ export type Proposal = {
   itemId: string;
   action: "create" | "update" | "comment";
   payload: Record<string, unknown>;
-  state: "pending" | "approved" | "rejected";
+  state: "pending" | "approved" | "rejected" | "expired";
   createdAt: string;
   idempotencyKey: string;
 };
@@ -286,13 +287,19 @@ export function canAccess(
 export function memberDepartment(member: Member) {
   return member.department ?? "";
 }
+export function canReviewProposal(board: Board, member: Member, proposerId: string) {
+  return member.active && canAccess(board, member.id, member.role, member.teamIds) &&
+    (member.role === "admin" || (board.accessPolicy === "department" && member.department === board.department) || (!board.accessPolicy && member.id === proposerId));
+}
 export function canEditBoard(board: Board, member: Member) {
+  if (board.readOnly) return false;
   if (!member.active || !canAccess(board, member.id, member.role, member.teamIds)) return false;
   if (member.role === "admin") return true;
   if (board.accessPolicy === "shared" || board.accessPolicy === "mesa") return false;
   return board.accessPolicy !== "department" || board.department === memberDepartment(member);
 }
 export function canEditItem(board: Board, item: Pick<Item, "owner" | "department">, member: Member) {
+  if (board.readOnly) return false;
   if (!member.active || !canAccess(board, member.id, member.role, member.teamIds)) return false;
   if (member.role === "admin") return true;
   if (board.accessPolicy === "shared") return !!memberDepartment(member) && (item.department === memberDepartment(member) || item.owner === member.id);

@@ -6,12 +6,13 @@ function config(db: DB) {
     throw new HttpError(503, "Configure o Supabase Storage no backend.");
   return { url: db.env.SUPABASE_URL, key: db.env.SUPABASE_SERVICE_ROLE_KEY };
 }
-async function storage(db: DB, path: string, init: RequestInit = {}) {
+export async function storage(db: DB, path: string, init: RequestInit = {}) {
   const c = config(db);
   const res = await fetch(c.url + "/storage/v1" + path, {
     ...init,
     headers: {
-      Authorization: `Bearer ${c.key}`,
+      // Modern secret keys authenticate through apikey, not as a user JWT.
+      ...(c.key.startsWith("sb_secret_") ? {} : { Authorization: `Bearer ${c.key}` }),
       apikey: c.key,
       "Content-Type": "application/json",
       ...init.headers,

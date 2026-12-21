@@ -4,7 +4,7 @@ const CACHE_NAME = CACHE_PREFIX + "__GESTAO_PWA_BUILD__";
 const PUBLIC_FILES = [
   "/offline.html",
   "/manifest.webmanifest",
-  "/icons/gestao.svg",
+  "/icons/farol-logo.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",
@@ -30,6 +30,20 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data?.json() ?? {}; } catch { /* use generic message */ }
+  event.waitUntil(self.registration.showNotification("Farol", { body: "Há atualizações na sua caixa de entrada.", icon: "/icons/icon-192.png", tag: typeof data.tag === "string" ? data.tag : "farol-inbox" }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const client = clients.find(client => new URL(client.url).origin === self.location.origin);
+    if (client) return client.focus();
+    return self.clients.openWindow("/");
+  })());
+});
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -52,13 +66,14 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         try {
-          return await fetch(request);
+          if (self.navigator.onLine === false) throw new Error("offline");
+          return await fetch(request, { cache: "no-store" });
         } catch {
           const cache = await caches.open(CACHE_NAME);
           return (
             (await cache.match("/offline.html")) ||
             new Response(
-              "Sem conexão. Conecte-se à internet para abrir o Gestão.",
+              "Sem conexão. Conecte-se à internet para abrir o Farol.",
               {
                 status: 503,
                 headers: { "Content-Type": "text/plain; charset=utf-8" },

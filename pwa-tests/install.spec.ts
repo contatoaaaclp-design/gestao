@@ -28,6 +28,8 @@ test("manifesto, ícones e service worker de produção estão disponíveis", as
   expect(response.ok()).toBe(true);
   const manifest = await response.json();
   expect(manifest).toMatchObject({
+    name: "Farol — seu trabalho conectado",
+    short_name: "Farol",
     id: "/app",
     lang: "pt-BR",
     start_url: "/app",
@@ -178,7 +180,7 @@ test("orienta a instalação pelo Safari no iPhone", async ({ page }, info) => {
   await page
     .getByRole("button", { name: "Instalar aplicativo", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Instalar o Gestão" });
+  const dialog = page.getByRole("dialog", { name: "Instalar o Farol" });
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByText("Adicionar à Tela de Início", { exact: true }),

@@ -349,6 +349,7 @@ async function syncRepo(
   connection: Connection,
   board: Board,
 ) {
+  if (board.readOnly) throw new HttpError(403, "Quadro arquivado em modo de leitura.");
   let count = 0;
   const page = connection.syncPage ?? 1;
   const issues = (await github(
@@ -532,6 +533,7 @@ export async function configureMailbox(db: DB, actor: Actor, boardId: string) {
 }
 async function syncMailbox(db: DB, actor: Actor, connection: Connection) {
   const board = await boardAccess(db, actor, connection.ticketBoardId!);
+  if (board.readOnly) throw new HttpError(403, "Quadro arquivado em modo de leitura.");
   const started = connection.mailScanStarted ?? Math.floor(Date.now() / 1000);
   const query = new URLSearchParams({
     maxResults: "5",
@@ -691,6 +693,7 @@ export async function flushGithubEvent(db: DB) {
       continue;
     }
     const board = await boardAccess(db, actor, event.boardId);
+    if (board.readOnly) { await db.remove(`githubEvents/${event.id}`); continue; }
     const itemId = `github-${await digest(event.repo)}-${event.number}`;
     if (await db.get(`outbox/github-${board.id}-${itemId}`)) continue;
     const prior = await db.get<Item>(`boards/${board.id}/items/${itemId}`);

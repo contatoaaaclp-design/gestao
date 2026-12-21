@@ -155,6 +155,7 @@ export function needsAttention(
   );
 }
 export type ItemTemplate = {
+  recurrence?: import("./recurrence").Recurrence;
   id: string;
   boardId: string;
   name: string;

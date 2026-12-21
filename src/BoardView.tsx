@@ -238,7 +238,7 @@ export function BoardView({
   async function importCsv(f: File) {
     const rows = parseCsv(await f.text());
     if (rows[0]?.[0] !== "Nome")
-      throw Error("Use o CSV exportado pelo Gestão, com a coluna Nome.");
+      throw Error("Use o CSV exportado pelo Farol, com a coluna Nome.");
     if (rows.length > 501) throw Error("Importe até 500 itens por arquivo.");
     let count = 0;
     for (const row of rows.slice(1).filter((r) => r[0]?.trim())) {
@@ -278,6 +278,7 @@ export function BoardView({
   }
   return (
     <>
+      {board.readOnly && <p className="info-banner" role="status">Quadro da gestão anterior: somente leitura. Consulte os registros sem alterá-los.</p>}
       {board.dateNote && <div className="marine-board-note">{board.eventStart ? `${dateLabel(board.eventStart)} a ${dateLabel(board.eventEnd ?? "")} · ${board.dateNote}` : "Eventos sem data definida permanecem a confirmar."}{!canEditBoard(board,member!) && <span> Estrutura em modo de leitura; edite somente demandas atribuídas à sua diretoria.</span>}</div>}
       <section className="board-heading">
         <div>
@@ -1392,7 +1393,7 @@ function NewColumn({ board, close }: { board: Board; close: () => void }) {
     </Modal>
   );
 }
-function Calendar({
+export function Calendar({
   items,
   open,
   event,

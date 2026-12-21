@@ -3,16 +3,19 @@
   "name": "gestao",
   "account_id": "c801d215bbde38e65d2be843051a4f3e",
   "workers_dev": true,
-  "routes": [{ "pattern": "gestao.aaaclp.com", "custom_domain": true }],
+  "routes": [
+    { "pattern": "farol.aaaclp.com", "custom_domain": true },
+    { "pattern": "gestao.aaaclp.com", "custom_domain": true }
+  ],
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-19",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/forms/*"],
+    "run_worker_first": true,
   },
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
-  "vars": { "FIREBASE_PROJECT_ID": "gestao-189af", "APP_ORIGIN": "https://gestao.aaaclp.com" },
+  "vars": { "FIREBASE_PROJECT_ID": "gestao-189af", "APP_ORIGIN": "https://farol.aaaclp.com" },
 }

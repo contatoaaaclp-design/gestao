@@ -17,6 +17,7 @@ import {
   type Proposal,
   canAccess,
   canEditItem,
+  canReviewProposal,
   localDate,
   itemInput,
   museItemInput,
@@ -48,6 +49,14 @@ import { startUpload, completeUpload, downloadFile } from "./files";
 import { openapi } from "./openapi";
 import { scanDeadlines } from "./scheduler";
 import { marineRoute } from "./marine";
+import { backupRoute, tickBackup } from "./backups";
+import { handoverRoute } from "./handover";
+import { pushRoute, flushPush } from "./push";
+import { financeRoute } from "./finance";
+import { discoveryPage } from "./discovery";
+import { recurrenceRoute, scanRecurrences } from "./recurrence";
+import { navigationRoute } from "./navigation";
+import { proposalNoticeWrites, scanProposalExpiry, proposalExpired } from "./proposal-notifications";
 import { departmentAccounts } from "../shared/marine";
 const json = (value: unknown, status = 200) =>
   Response.json(value, {
@@ -114,20 +123,22 @@ export async function route(request: Request, env: Env): Promise<Response> {
   if (path === "/openapi.json")
     return json(openapi(env.APP_ORIGIN || url.origin));
   if (path === "/status")
-    return json({ service: "Gestão", configured: !!env.FIREBASE_PROJECT_ID });
+    return json({ service: "Farol", configured: !!env.FIREBASE_PROJECT_ID });
+  if (path === "/version") return json({ commit: env.RELEASE_COMMIT ?? "", publishedAt: env.RELEASE_DATE ?? "" });
   const callback = path.match(/^\/integrations\/(google|github)\/callback$/);
   if (callback && method === "GET") return oauthCallback(db, callback[1], url);
   const publicForm = url.pathname.match(/^\/forms\/([\w-]+)$/);
   if (publicForm) return form(request, db, publicForm[1]);
   if (path === "/session" && method === "POST") {
     const identity = await firebaseIdentity(request, env);
-    const member = await db.get<Member>(`members/${identity.uid}`);
+    const memberVersion = await db.versioned<Member>(`members/${identity.uid}`);
+    const member = memberVersion?.data;
     if (member?.active) return json({ ok: true });
-    if (member) throw new HttpError(403, "Seu acesso está suspenso.");
     const invitationPath = `invitations/${await digest(identity.email)}`;
     const invite = await db.versioned<any>(invitationPath);
     if (!invite || invite.data.used || invite.data.expiresAt < now())
       throw new HttpError(403, "Não há um convite ativo para este e-mail.");
+    if (member && !invite.data.handoverId) throw new HttpError(403, "Seu acesso está suspenso.");
     const members = await db.list<Member>("members", 21);
     if (members.filter((m) => m.active).length >= 20)
       throw new HttpError(409, "Limite inicial de 20 membros atingido.");
@@ -151,7 +162,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
           department: invite.data.department ?? "",
           teamIds: invite.data.teamIds ?? [],
         },
-        create: true,
+        ...(memberVersion ? { updateTime: memberVersion.updateTime } : { create: true }),
       },
       {
         path: invitationPath,
@@ -168,19 +179,34 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return connector(request, db, actor, path, url);
   }
   interactive(actor);
+  const backupResponse = await backupRoute(request, db, actor, path);
+  if (backupResponse) return backupResponse;
+  const handoverResponse = await handoverRoute(request, db, actor, path);
+  if (handoverResponse) return handoverResponse;
+  const pushResponse = await pushRoute(request, db, actor, path);
+  if (pushResponse) return pushResponse;
+  const financeResponse = await financeRoute(request, db, actor, path);
+  if (financeResponse) return financeResponse;
+  const recurrenceResponse = await recurrenceRoute(request, db, actor, path);
+  if (recurrenceResponse) return recurrenceResponse;
+  const navigationResponse = await navigationRoute(request, db, actor, path);
+  if (navigationResponse) return navigationResponse;
+  if (path === "/search" && method === "GET") return json(await discoveryPage(db, actor, url));
+  if (path === "/calendar" && method === "GET") return json(await discoveryPage(db, actor, url));
   const marineResponse = await marineRoute(request, db, actor, path);
   if (marineResponse) return marineResponse;
   if (path === "/boards" && method === "GET") return json((await db.list<Board>("boards", 1000)).filter(b => canAccess(b, actor.uid, actor.member.role, actor.member.teamIds)));
   if (path === "/proposals" && method === "GET") {
-    const pending = await db.query<Proposal>("proposals", [{ field:"state",value:"pending" }, ...(actor.member.role === "admin" ? [] : [{field:"userId",value:actor.uid}])], 100);
-    const result = [];
-    for (const p of pending) { try { await boardAccess(db, actor, p.boardId); result.push(p); } catch {} }
+    const pending = await db.query<Proposal>("proposals", [{ field:"state",value:"pending" }], 100);
+    const boards = new Map((await db.list<Board>("boards", 1000)).map(b => [b.id, b]));
+    const result = pending.filter(p => { const board = boards.get(p.boardId); return board && canReviewProposal(board,actor.member,p.userId) && !proposalExpired(p); });
     return json(result);
   }
   if (path === "/notifications" && method === "GET") {
     const records=await db.query<any>("notifications",[{field:"userId",value:actor.uid}],100);
-    const result=[];
-    for(const n of records){try{await boardAccess(db,actor,n.boardId);result.push(n);}catch{}}
+    const boards = new Map((await db.list<Board>("boards", 1000)).map(b => [b.id, b]));
+    const pending = new Set((await db.query<Proposal>("proposals", [{field:"state",value:"pending"}], 100)).filter(p => !proposalExpired(p)).map(p => p.id));
+    const result=records.filter(n => { const board=boards.get(n.boardId); return board && canAccess(board, actor.uid, actor.member.role, actor.member.teamIds) && (n.proposalEvent !== "pending" || pending.has(n.proposalId)); });
     return json(result.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,50));
   }
   if (path === "/health")
@@ -315,6 +341,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
         })),
       );
     if (method === "POST") {
+      if ((await db.get<any>("scheduler/handover"))?.active) throw new HttpError(409, "Aguarde a conclusão da troca de gestão para criar tokens.");
       const input = z
         .object({
           name: z.string().min(1).max(120),
@@ -521,11 +548,11 @@ export async function route(request: Request, env: Env): Promise<Response> {
       const metadataBoardId=url.searchParams.get("metadataBoardId");
       const protectedCollections:Record<string,unknown[]>={};
       if(actor.member.role === "admin") {
+        if(!metadataBoardId) protectedCollections.proposals=await allRows(db,"proposals");
         protectedCollections.migrationSources=(await allRows(db,"migrationSources")).filter((r:any)=>!metadataBoardId||r.boardId===metadataBoardId);
         if(!metadataBoardId) {
           protectedCollections.migrationReports=await allRows(db,"migrationReports");
-          const organization=await db.get<any>("organization/marine-2027");
-          if(organization)protectedCollections.organization=[{...organization,id:"marine-2027"}];
+          protectedCollections.organization=await allRows(db,"organization");
         }
       }
       return json({
@@ -548,6 +575,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
         "activities",
         "attachments",
         "templates",
+        "finance",
       ].includes(kind)
     )
       throw new HttpError(400, "Coleção inválida.");
@@ -716,6 +744,7 @@ async function connector(
     try {
       await db.commit([
         { path: `proposals/${proposalId}`, data: p, create: true },
+        ...await proposalNoticeWrites(db, targetBoard, p),
       ]);
     } catch (e) {
       if (e instanceof HttpError && e.status === 409)
@@ -778,7 +807,7 @@ async function form(request: Request, db: DB, key: string) {
     if (board.module === "service") item.slaHours = 24;
     await db.set(`boards/${board.id}/items/${item.id}`, item);
     return new Response(
-      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Recebido — Gestão</title><body><h1>Recebemos sua solicitação.</h1><p>Obrigado! A equipe vai acompanhar por aqui.</p></body></html>',
+      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Recebido — Farol</title><body><h1>Recebemos sua solicitação.</h1><p>Obrigado! A equipe vai acompanhar por aqui.</p></body></html>',
       {
         headers: {
           "Content-Type": "text/html;charset=utf-8",
@@ -790,7 +819,7 @@ async function form(request: Request, db: DB, key: string) {
   if (request.method !== "GET")
     throw new HttpError(405, "Método não permitido.");
   return new Response(
-    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(config.name)} — Gestão</title><style>body{font:16px system-ui;background:#f7f6fc;color:#31354c;padding:40px 20px}main{max-width:500px;margin:5vh auto;background:white;padding:35px;border:1px solid #e4e0f0;border-radius:12px}label{display:block;margin:20px 0}input,textarea{box-sizing:border-box;width:100%;padding:12px;margin-top:8px;border:1px solid #ddd9e9;border-radius:6px;font:inherit}button{background:#7464ed;color:white;border:0;border-radius:6px;padding:12px 22px;font:inherit}.trap{display:none}</style></head><body><main><p>GESTÃO · FORMULÁRIO</p><h1>${escapeHtml(config.name)}</h1><p>Envie uma solicitação para nossa equipe.</p><form method="POST"><label>Assunto<input required name="name" maxlength="240"></label><label>Descrição<textarea name="description" rows="6" maxlength="10000"></textarea></label><label class="trap">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>Enviar solicitação</button></form></main></body></html>`,
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(config.name)} — Farol</title><style>body{font:16px system-ui;background:#f7f6fc;color:#31354c;padding:40px 20px}main{max-width:500px;margin:5vh auto;background:white;padding:35px;border:1px solid #e4e0f0;border-radius:12px}label{display:block;margin:20px 0}input,textarea{box-sizing:border-box;width:100%;padding:12px;margin-top:8px;border:1px solid #ddd9e9;border-radius:6px;font:inherit}button{background:#7464ed;color:white;border:0;border-radius:6px;padding:12px 22px;font:inherit}.trap{display:none}</style></head><body><main><p>FAROL · FORMULÁRIO</p><h1>${escapeHtml(config.name)}</h1><p>Envie uma solicitação para nossa equipe.</p><form method="POST"><label>Assunto<input required name="name" maxlength="240"></label><label>Descrição<textarea name="description" rows="6" maxlength="10000"></textarea></label><label class="trap">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>Enviar solicitação</button></form></main></body></html>`,
     {
       headers: {
         "Content-Type": "text/html;charset=utf-8",
@@ -804,6 +833,13 @@ async function form(request: Request, db: DB, key: string) {
 export default {
   async fetch(request: Request, env: Env) {
     try {
+      const url = new URL(request.url);
+      if (url.hostname === "gestao.aaaclp.com" && env.APP_ORIGIN === "https://farol.aaaclp.com") {
+        const target = new URL(env.APP_ORIGIN);
+        target.pathname = url.pathname;
+        target.search = url.search;
+        return Response.redirect(target.href, 308);
+      }
       if (
         !new URL(request.url).pathname.startsWith("/api/") &&
         !new URL(request.url).pathname.startsWith("/forms/")
@@ -840,7 +876,11 @@ export default {
 export async function runScheduled(env: Env) {
   const db = new DB(env);
   try {
-    const phase = Math.floor(Date.now() / 60000) % 4;
+    const phase = Math.floor(Date.now() / 60000) % 8;
+    if (phase === 7) { await scanRecurrences(db); return; }
+    if (phase === 5) { await scanProposalExpiry(db); return; }
+    if (phase === 6) { await flushPush(db); return; }
+    if (phase === 4) { await tickBackup(db); return; }
     if (phase === 3) {
       await processAutomationEvent(db, 5);
       return;

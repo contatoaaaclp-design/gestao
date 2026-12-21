@@ -217,7 +217,7 @@ describe("confirmação de propostas Muse", () => {
       payload: { name: "Criada pelo Muse" },
       state: "pending",
       tokenId: "token",
-      createdAt: "2026-12-01",
+      createdAt: new Date().toISOString(),
       idempotencyKey: "test-key",
     });
   }
@@ -259,6 +259,8 @@ describe("confirmação de propostas Muse", () => {
     pending();
     await approveProposal(db, actor, "p", false);
     expect(records.get("proposals/p").state).toBe("rejected");
+    expect(records.get("proposals/p").reviewedBy).toBe("ana");
+    expect(records.get("proposals/p").reviewedAt).toBeTruthy();
     expect(records.has("boards/board/items/muse-task")).toBe(false);
   });
 });

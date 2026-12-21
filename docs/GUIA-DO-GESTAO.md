@@ -1,8 +1,10 @@
-# Guia do Gestão: uso, configuração e pendências
+# Guia do Farol: uso, configuração e pendências
 
 Conferido em **20/12/2026**, no código e na configuração de produção. As informações de contas e conexões abaixo retratam essa conferência e podem mudar após você usar o sistema.
 
-**Abra o sistema:** https://gestao.aaaclp.com/app
+**Marca e endereço atualizados em 21/12/2026:** Farol, com logo monocromática no site e arte colorida no PWA. O endereço antigo redireciona para o novo, preservando caminhos e consultas. O novo hostname foi adicionado aos domínios autorizados do Firebase. O Worker continua chamado `gestao` para manter os segredos e o agendamento existentes. Instale o PWA a partir do novo endereço; instalações no domínio antigo pertencem à origem anterior.
+
+**Abra o sistema:** https://farol.aaaclp.com/app
 
 O visual original roxo está ativo. A restauração do design preservou os quadros, itens, equipes e regras de acesso já configurados. O sistema é uma implementação própria; não tem paridade integral com todos os recursos pagos do monday.
 
@@ -15,9 +17,9 @@ O visual original roxo está ativo. A restauração do design preservou os quadr
 | Dados | 12 quadros, 6 equipes e 73 itens importados; reimportação sem duplicatas | Conferir responsáveis, diretorias, status e datas pendentes |
 | Acessos | Seis convites preparados; nenhum membro ativado na conferência | Entrar primeiro com a conta da mesa e depois com as diretorias |
 | PWA | Instalação, ícones, atualização e tela de reconexão implementados e testados em navegador | Instalar e conferir em um celular real |
-| Muse | API OpenAPI e fluxo de propostas implementados; nenhuma credencial criada | Gerar chave no Gestão e cadastrar o conector no Muse |
-| Anexos | Código de armazenamento privado implementado; Supabase não configurado | Criar projeto/bucket e configurar dois segredos |
-| Gmail e Agenda | Código implementado; credenciais OAuth ausentes e nenhuma conta conectada | Configurar Google OAuth e autorizar a conta no Gestão |
+| Muse | API OpenAPI e fluxo de propostas implementados; nenhuma credencial criada | Gerar chave no Farol e cadastrar o conector no Muse |
+| Anexos | Supabase configurado em 21/12/2026; bucket privado, limite de 10 MB e segredos publicados | Usar a aba Arquivos de um item |
+| Gmail e Agenda | Conta Google conectada; consultas autenticadas de Gmail e Agenda verificadas em 21/12/2026 | Usar a Central de comunicação; envio e criação de eventos exigem confirmação |
 | Integração GitHub | Código implementado; credenciais OAuth ausentes e nenhuma conta conectada | Configurar somente se quiser sincronizar issues/PRs |
 | Cotas | Painel de medições manuais; nenhuma leitura registrada | Consultar os consoles e registrar as medições |
 | Backups | Exportação disponível; restauração de dados testada no emulador | Fazer seu primeiro backup operacional |
@@ -90,12 +92,12 @@ As áreas **CRM e vendas**, **Desenvolvimento** e **Atendimento** continuam disp
 
 1. Abra **ATAS E REUNIÕES 2027** e registre a reunião.
 2. Informe a data apenas se conhecida e salve o link real da ata no Google Drive.
-3. Nos detalhes, use **Reunião → ata → Agenda → Gestão**.
+3. Nos detalhes, use **Reunião → ata → Agenda → Farol**.
 4. Preencha o encaminhamento, a diretoria e o quadro de destino; responsável e prazo ficam vazios quando a ata não os definir.
 5. Confira a Agenda e marque a confirmação humana.
 6. Clique em **Registrar encaminhamento**. O sistema cria uma subtarefa na reunião e uma demanda vinculada no destino.
 
-A conferência da Agenda é manual nesse fluxo. O botão não cria eventos no Google. O arquivo da ata permanece no Drive; o Gestão guarda o link.
+A conferência da Agenda é manual nesse fluxo. O botão não cria eventos no Google. O arquivo da ata permanece no Drive; o Farol guarda o link.
 
 ### Demandas recorrentes e automações
 
@@ -125,20 +127,20 @@ Na mesa, abra **Configurações** para ver a conferência e baixar o relatório.
 - Manter ou definir os três prazos que você pediu para deixar vazios. As datas originais estão preservadas para a mesa.
 - Revisar os links antigos do monday; eles não foram convertidos em links fictícios do Drive.
 
-Campos de orçamento do arquivo original ficaram nos originais privados da mesa, não nas células compartilhadas. Não houve sincronização contínua com o monday: foi uma importação de um arquivo. Alterações posteriores no monday não aparecem automaticamente no Gestão.
+Campos de orçamento do arquivo original ficaram nos originais privados da mesa, não nas células compartilhadas. Não houve sincronização contínua com o monday: foi uma importação de um arquivo. Alterações posteriores no monday não aparecem automaticamente no Farol.
 
 ## 5. Conectar o Muse
 
 Conferência atual: a API está publicada, mas **nenhuma chave de conector foi criada** e a execução no seu Muse ainda não foi validada.
 
-1. Entre no Gestão com a conta autorizada.
+1. Entre no Farol com a conta autorizada.
 2. Abra **Configurações → Conector Muse**.
 3. Selecione os quadros que a credencial poderá enxergar. Comece com somente leitura.
-4. Clique em **Gerar credencial · 30 dias**. Guarde a chave no armazenamento seguro do Muse; ela aparece apenas uma vez no Gestão.
+4. Clique em **Gerar credencial · 30 dias**. Guarde a chave no armazenamento seguro do Muse; ela aparece apenas uma vez no Farol.
 5. No Muse, peça a criação de um Custom Connector para a API abaixo e configure a autenticação Bearer pelo fluxo seguro de credenciais.
 
 ```text
-OpenAPI: https://gestao.aaaclp.com/api/v1/openapi.json
+OpenAPI: https://farol.aaaclp.com/api/v1/openapi.json
 Autenticação: Authorization: Bearer <credencial individual>
 ```
 
@@ -152,11 +154,15 @@ O conector consulta itens, comentários e subtarefas; filtra por status, diretor
 
 Em **Revogar**, novas consultas daquela chave são bloqueadas e propostas pendentes não podem ser aprovadas com a origem revogada. Ao vencer os 30 dias, gere outra credencial e atualize o armazenamento seguro do Muse.
 
-O Instagram não tem publicação integrada no Gestão. Se você usar o vínculo externo do Muse com `@aaa_clp`, mantenha-o apenas na conta da mesa, conforme a regra de acesso definida.
+O Instagram não tem publicação integrada no Farol. Se você usar o vínculo externo do Muse com `@aaa_clp`, mantenha-o apenas na conta da mesa, conforme a regra de acesso definida.
 
 ## 6. Habilitar anexos com Supabase
 
-Ainda não foram configurados `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` na Cloudflare. Por isso, ter a aba Arquivos não significa que uploads já estejam operacionais.
+Configurado em **21/12/2026** no projeto `fkummvxlreskuluousrf`: bucket `gestao` privado, limite de 10 MB e segredos `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` publicados na Cloudflare. A variável da chave aceita o formato atual `sb_secret_...`; a chave fica somente no servidor.
+
+Validação real do Storage com as funções de anexos do backend: upload por URL assinada, confirmação de tamanho, download por URL temporária, bloqueio da URL pública e CORS para o Farol. O arquivo de teste foi removido; os metadados do teste ficaram em memória, sem alterar quadros reais. Publicação e bloqueio da API sem login também conferidos. Um envio pela sessão de um usuário real ainda pode ser conferido pela aba Arquivos.
+
+Para refazer a configuração em outro projeto:
 
 1. Crie um projeto Supabase no plano gratuito, se ainda não tiver um.
 2. No SQL Editor, execute o arquivo [scripts/supabase.sql](../scripts/supabase.sql).
@@ -169,21 +175,25 @@ npx wrangler secret put SUPABASE_URL
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 ```
 
-5. No Gestão, faça upload de um anexo pequeno, recarregue e teste o download com um usuário autorizado. Confira que outro usuário sem acesso ao quadro não consegue obter o arquivo.
+5. No Farol, faça upload de um anexo pequeno, recarregue e teste o download com um usuário autorizado. Confira que outro usuário sem acesso ao quadro não consegue obter o arquivo.
 
 O backend verifica acesso antes de emitir URLs temporárias para anexos privados. Referências: [buckets privados do Supabase](https://supabase.com/docs/guides/storage/buckets/fundamentals) e [segredos do Worker](https://developers.cloudflare.com/workers/configuration/secrets/).
 
-Arquivos grandes e documentos de trabalho podem continuar no Google Drive, com o link no item. A permissão do Drive é separada da permissão do Gestão.
+Arquivos grandes e documentos de trabalho podem continuar no Google Drive, com o link no item. A permissão do Drive é separada da permissão do Farol.
 
 ## 7. Habilitar Gmail e Google Agenda
 
-O login Firebase está configurado, mas essa integração adicional não está. O servidor atual pede leitura/envio de Gmail e acesso a eventos da Agenda no mesmo consentimento Google.
+As APIs Gmail e Google Calendar foram habilitadas no projeto `gestao-189af` e as credenciais `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` foram publicadas como segredos do Worker em **21/12/2026**. A chave de proteção das integrações existente foi preservada. O início do fluxo foi conferido quanto ao callback, aos escopos e à exigência de login; a conta já foi autorizada pelo usuário. Consultas reais ao perfil Gmail e aos eventos da Agenda retornaram sucesso em 21/12/2026, sem imprimir conteúdo pessoal. Envio de e-mail e criação de evento não foram realizados nessa conferência. O servidor pede leitura/envio de Gmail e acesso a eventos da Agenda no mesmo consentimento Google.
+
+**Conexão confirmada:** use a Central de comunicação nas Configurações. Para conectar outra conta ou renovar a autorização, abra Configurações → Integrações → Google → Conectar/Reconectar.
+
+Para refazer a configuração:
 
 1. No Google Cloud do projeto, configure a tela de consentimento e um cliente OAuth do tipo aplicação Web; habilite Gmail API e Google Calendar API.
 2. Cadastre exatamente este callback:
 
 ```text
-https://gestao.aaaclp.com/api/v1/integrations/google/callback
+https://farol.aaaclp.com/api/v1/integrations/google/callback
 ```
 
 3. Se o aplicativo estiver em teste, configure as contas que podem usá-lo. A disponibilidade dos escopos depende das regras e da aprovação do Google; não trate um ambiente de teste como autorização definitiva de produção.
@@ -194,7 +204,7 @@ npx wrangler secret put GOOGLE_CLIENT_ID
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
-5. No Gestão, abra **Configurações → Integrações → Google → Conectar** e autorize a conta.
+5. No Farol, abra **Configurações → Integrações → Google → Conectar** e autorize a conta.
 6. Teste primeiro uma consulta; depois, um evento com horários reais e um e-mail revisado e confirmado. Entrada de tickets Gmail é uma ativação separada para um quadro de atendimento.
 
 As credenciais OAuth são diferentes dos quatro campos públicos `VITE_FIREBASE_*`. A autorização adicional segue o fluxo de consentimento descrito pelo [Google](https://developers.google.com/identity/protocols/oauth2/web-server).
@@ -206,12 +216,12 @@ O repositório que guarda o código já está disponível, mas a integração in
 Para ativá-la, crie um aplicativo OAuth GitHub com callback:
 
 ```text
-https://gestao.aaaclp.com/api/v1/integrations/github/callback
+https://farol.aaaclp.com/api/v1/integrations/github/callback
 ```
 
 Configure `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` como segredos no Worker. Em **Configurações → Integrações**, conecte GitHub e associe um repositório a um quadro do módulo **Desenvolvimento**. Para webhook, também configure `GITHUB_WEBHOOK_SECRET` e o endpoint `/api/v1/integrations/github/webhook`, com eventos Issues e Pull requests.
 
-Você pode deixar essa integração pendente se não usa o Gestão para desenvolvimento de software.
+Você pode deixar essa integração pendente se não usa o Farol para desenvolvimento de software.
 
 ## 9. Instalar no celular
 
@@ -246,7 +256,7 @@ Não confunda esses percentuais com monitoramento automático, bloqueio de gasto
 | GitHub `contatoaaaclp-design/gestao` | Código e verificações automáticas; não é o banco dos itens |
 | Cloudflare Worker `gestao` | Site, API, segredos do servidor e agendamento |
 | Firebase `gestao-189af` | Login, perfis, equipes, quadros, demandas, propostas e histórico |
-| Supabase, quando conectado | Anexos privados |
+| Supabase `fkummvxlreskuluousrf` | Anexos privados |
 | Google Drive | Atas e documentos externos ligados por URL |
 | Muse | Interface externa de IA que consulta a API e propõe mudanças |
 
@@ -270,7 +280,7 @@ Se estiver configurando credenciais pela primeira vez ou restaurando o ambiente,
 4. Fazer um backup JSON inicial.
 5. Instalar o PWA em um Android/iPhone real.
 6. Configurar o Muse: primeiro somente leitura, depois propostas com confirmação.
-7. Configurar Supabase se precisar enviar anexos.
+7. Enviar um anexo pequeno pela aba Arquivos para conferir o fluxo na sua sessão.
 8. Configurar Gmail/Agenda e, se necessário, a integração GitHub.
 9. Registrar as primeiras leituras de cotas e estabelecer sua rotina de conferência.
 
@@ -284,7 +294,7 @@ O site e o banco já estão preparados para começar pelos passos 1–5. As inte
 | Vejo exemplos, mas não os dados da empresa | Você entrou em Explorar demonstração; saia e use Entrar com Google |
 | Uma área está vazia | Abra Gestão do trabalho; os dados importados não foram distribuídos entre CRM, Desenvolvimento e Atendimento |
 | Não consigo editar determinada demanda | Diretoria atribuída, responsável e permissão do quadro; leitura não implica permissão de edição |
-| Upload de anexo falha | Supabase ainda precisa ser configurado; confira o limite de 10 MB |
+| Upload de anexo falha | Confira o limite de 10 MB, a conexão e os segredos do servidor |
 | Google/GitHub pede configuração de OAuth | Login no site ou autorização do repositório não configuram essas integrações |
 | Muse não consulta ou a proposta não pode ser confirmada | Escopo, quadros autorizados, validade/revogação da chave e acesso atual de seu titular |
 | Ainda vejo o tema antigo no PWA | Salve seu trabalho e aceite Atualizar aplicativo quando o aviso aparecer |

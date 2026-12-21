@@ -15,7 +15,7 @@ describe("Vercel API", () => {
     vi.stubEnv("FIREBASE_PRIVATE_KEY", "private-test-value");
     const response = await handler.fetch(new Request("https://gestao.example/api/v1/status"));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ service: "Gestão", configured: true });
+    expect(await response.json()).toEqual({ service: "Farol", configured: true });
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 

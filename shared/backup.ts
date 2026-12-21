@@ -1,0 +1,36 @@
+// Explicit collection allowlists: credentials and authentication data never enter exports.
+export const boardBackupKinds = [
+  "items",
+  "comments",
+  "automations",
+  "documents",
+  "activities",
+  "attachments",
+  "templates",
+  "finance",
+] as const;
+export const protectedBackupKinds = [
+  "proposals",
+  "migrationSources",
+  "migrationReports",
+  "organization",
+  "handovers",
+] as const;
+export function backupSafe(value: any): any {
+  if (Array.isArray(value)) return value.map(backupSafe);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(
+        ([key]) => !/password|senha|token|secret|credential|formKey/i.test(key),
+      )
+      .map(([key, entry]) => [key, backupSafe(entry)]),
+  );
+}
+export function backupOverdue(createdAt?: string, time = Date.now()) {
+  return (
+    !createdAt ||
+    !Number.isFinite(Date.parse(createdAt)) ||
+    time - Date.parse(createdAt) > 35 * 86400000
+  );
+}

@@ -74,10 +74,10 @@
   return {
     openapi: "3.1.0",
     info: {
-      title: "Gestão — conector personalizado Muse",
+      title: "Farol — conector personalizado Muse",
       version: "1.0.0",
       description:
-        "Use a credencial individual criada no Gestão. Somente quadros autorizados ficam acessíveis. Escritas geram propostas que o usuário confirma na caixa de entrada. Nunca envie credenciais em parâmetros de URL.",
+        "Use a credencial individual criada no Farol. Somente quadros autorizados ficam acessíveis. Escritas geram propostas que o usuário confirma na caixa de entrada. Nunca envie credenciais em parâmetros de URL.",
     },
     servers: [{ url: origin + "/api/v1" }],
     components: {
@@ -103,7 +103,7 @@
       "/connector/proposals": {
         post: {
           operationId: "proposeChange",
-          summary: "Propor alteração para confirmação posterior no Gestão",
+          summary: "Propor alteração para confirmação no Farol em até sete dias",
           security,
           requestBody: {
             required: true,

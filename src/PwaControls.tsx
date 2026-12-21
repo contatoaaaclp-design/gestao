@@ -144,7 +144,7 @@ export function PwaControls() {
   installRequest.current = install;
   return (
     <>
-      <aside className="pwa-controls" aria-label="Aplicativo Gestão">
+      <aside className="pwa-controls" aria-label="Aplicativo Farol">
         {offline && (
           <div className="pwa-notice" role="status">
             <WifiOff size={18} />
@@ -178,11 +178,11 @@ export function PwaControls() {
         )}
       </aside>
       {help && (
-        <Modal title="Instalar o Gestão" close={() => setHelp(false)}>
+        <Modal title="Instalar o Farol" close={() => setHelp(false)}>
           <div className="modal-body pwa-help">
             <Smartphone size={32} />
             <p>
-              Use o Gestão pela tela inicial do celular, com ícone próprio e
+              Use o Farol pela tela inicial do celular, com ícone próprio e
               abertura em uma janela de aplicativo.
             </p>
             {!window.isSecureContext ? (
@@ -210,7 +210,7 @@ export function PwaControls() {
                   Escolha <strong>Instalar aplicativo</strong> ou{" "}
                   <strong>Adicionar à tela inicial</strong>.
                 </li>
-                <li>Confirme a instalação do Gestão.</li>
+                <li>Confirme a instalação do Farol.</li>
               </ol>
             )}
             <p>

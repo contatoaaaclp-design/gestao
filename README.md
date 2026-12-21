@@ -1,12 +1,12 @@
-# Gestão
+# Farol
 
 **[Guia de uso e pendências](docs/GUIA-DO-GESTAO.md)** — primeiro acesso, quadros, permissões, Muse, anexos, Agenda, PWA, backup e manutenção; inclui a situação de produção conferida em 20/12/2026.
 
-O visual original foi restaurado, com identidade roxa e navegação anterior. A estrutura e os dados importados continuam preservados. [Registro da configuração funcional](docs/MARINE-2027.md).
+A marca agora é **Farol**, com a logo do farol e a arte colorida no PWA. A navegação e a identidade roxa continuam preservadas. Acesse https://farol.aaaclp.com/app. A estrutura e os dados importados continuam preservados. [Registro da configuração funcional](docs/MARINE-2027.md).
 
 Sistema interno em português para projetos, CRM, desenvolvimento e atendimento. Interface própria inspirada nos fluxos do monday, com Firebase, arquivos privados no Supabase e API para um conector personalizado do aplicativo Muse.
 
-![Prévia do Gestão](docs/preview.png)
+![Prévia do Farol](docs/preview.png)
 
 ## Executar localmente
 
@@ -31,7 +31,7 @@ npx firebase-tools@14.22.0 emulators:exec --project demo-gestao --only firestore
 
 ## Instalar no celular como PWA
 
-O Gestão continua sendo um site e pode ser instalado pelo navegador, com ícone próprio e abertura em janela de aplicativo. A versão de produção contém manifesto, ícones para Android/iPhone, service worker e página de reconexão em pt-BR.
+O Farol continua sendo um site e pode ser instalado pelo navegador, com ícone próprio e abertura em janela de aplicativo. A versão de produção contém manifesto, ícones para Android/iPhone, service worker e página de reconexão em pt-BR.
 
 - **Android:** abra o site publicado em HTTPS e toque em **Instalar aplicativo**. Se o navegador não oferecer o instalador automaticamente, use **Instalar aplicativo** ou **Adicionar à tela inicial** no menu do navegador.
 - **iPhone/iPad:** abra no Safari, toque em **Compartilhar → Adicionar à Tela de Início → Adicionar**. O botão no site mostra essas instruções.
@@ -50,7 +50,7 @@ npm run preview
 
 O servidor `npm run dev` mantém o service worker desativado para não interferir no desenvolvimento. Para instalar pelo celular a partir de um endereço de rede comum, publique o site em **HTTPS**. A validação automatizada usa Chromium com perfis de desktop, Android e iPhone; a confirmação final no Safari e a instalação na tela inicial precisam de um dispositivo real.
 
-Os ícones são exportações da identidade vetorial em `public/icons/gestao.svg`. Para regenerá-los, use `node scripts/generate-icons.mjs` após instalar o Chromium do Playwright.
+Os ícones usam a arte colorida em `public/brand/pwa-artwork.png`; a marca do site usa `public/brand/farol-original.jpg`. Para regenerá-los, use `node scripts/generate-icons.mjs` após instalar o Chromium do Playwright.
 
 ## Conectar Firebase e Supabase
 
@@ -91,10 +91,7 @@ Recarregue o aplicativo. Os próximos membros recebem convites pelo painel e usa
 
 ## Publicar no Cloudflare
 
-```powershell
-npx wrangler login
-npm run deploy
-```
+O fluxo principal é a CI protegida de `main`, após todas as verificações e com segredos/configuração institucionais. Configure o ambiente `production` conforme [DEPLOY.md](docs/DEPLOY.md). Se a conta atual não permitir o deploy automático, siga o comando manual com commit/data e o checklist pré/pós-deploy desse documento.
 
 Depois do primeiro endereço definitivo, atualize `APP_ORIGIN`, os domínios autorizados no Firebase e os callbacks OAuth. Os arquivos de produção ficam em `dist/`; o Worker atende `/api/*` e `/forms/*`. A hospedagem escolhida é Cloudflare conforme a prioridade de custo zero; não há publicação automática na Vercel.
 
@@ -119,7 +116,7 @@ Não é necessário contratar a Meta Model API. Usa-se o recurso **Custom Connec
 2. Gere uma credencial individual (validade de 30 dias). Ela aparece apenas uma vez; o servidor guarda seu resumo SHA-256. É possível revogá-la imediatamente.
 3. Copie a instrução disponível na interface e peça ao Muse para configurar o conector usando `APP_ORIGIN/api/v1/openapi.json`. Cadastre a credencial no armazenamento seguro do Muse, como Bearer token.
 4. Teste primeiro uma listagem de quadros de teste. O conector suporta listagem paginada, consulta de itens e propostas de criação, atualização e comentário.
-5. Confirme ou rejeite as propostas na caixa de entrada do Gestão. O Muse não recebe endpoints para excluir dados, alterar permissões ou enviar e-mail. Uma credencial revogada impede a aprovação de propostas ainda pendentes.
+5. Confirme ou rejeite as propostas na caixa de entrada do Farol. O Muse não recebe endpoints para excluir dados, alterar permissões ou enviar e-mail. Uma credencial revogada impede a aprovação de propostas ainda pendentes.
 
 A autenticação, a conexão e a execução reais no Muse precisam ser verificadas na sua conta; compilar a API não comprova essa conexão.
 
@@ -167,6 +164,30 @@ npx tsx scripts/restore.ts backup.json --apply
 
 A restauração só aceita um banco sem quadros para impedir sobrescrita acidental. As contas Firebase Authentication e os arquivos precisam ser restabelecidos separadamente; reconecte Google, GitHub e Muse.
 
-O cron dispara a cada minuto, alternando filas externas, integrações, inspeção de prazos e automações. A rodada de prazos ocorre a cada quatro minutos e percorre até 25 itens, atravessando quadros vazios na mesma rodada. Um cursor por documento permite continuar após exclusões sem pular os itens seguintes. As regras de prazo são carregadas uma vez por quadro e lote. A fila de automações processa até cinco eventos por rodada. Ambos os lotes param de iniciar novos itens quando se esgota a margem de chamadas REST, reservando espaço para concluir as regras do item atual. Isso controla chamadas por execução; não mede nem garante a cota diária gratuita de todo o aplicativo. **Não há garantia de alerta no instante do vencimento**. Os gatilhos são gravados atomicamente junto com a tarefa e têm novas tentativas e histórico de falhas. Logs não incluem tokens; erros aparecem nos logs do Worker. Automações internas suportam três gatilhos e duas ações, com até dez regras por quadro e sem encadeamento recursivo. Se duas regras disputarem o status, a primeira processada vence; edições posteriores ao gatilho são preservadas.
+O cron dispara a cada minuto, alternando filas externas, integrações, inspeção de prazos e automações. A rodada de prazos ocorre a cada oito minutos e percorre até 25 itens, atravessando quadros vazios na mesma rodada. Um cursor por documento permite continuar após exclusões sem pular os itens seguintes. As regras de prazo são carregadas uma vez por quadro e lote. A fila de automações processa até cinco eventos por rodada. Ambos os lotes param de iniciar novos itens quando se esgota a margem de chamadas REST, reservando espaço para concluir as regras do item atual. Isso controla chamadas por execução; não mede nem garante a cota diária gratuita de todo o aplicativo. **Não há garantia de alerta no instante do vencimento**. Os gatilhos são gravados atomicamente junto com a tarefa e têm novas tentativas e histórico de falhas. Logs não incluem tokens; erros aparecem nos logs do Worker. Automações internas suportam três gatilhos e duas ações, com até dez regras por quadro e sem encadeamento recursivo. Se duas regras disputarem o status, a primeira processada vence; edições posteriores ao gatilho são preservadas.
 
 Veja [docs/STATUS.md](docs/STATUS.md) para o inventário de recursos, limites e verificações pendentes. O software não declara paridade integral com todo o catálogo monday Enterprise.
+
+## Continuidade e operação — itens 4 a 14
+
+Backup mensal pelo cron existente, com três cópias privadas e download pela mesa em Configurações → Dados e arquivos. Inclui propostas e permissões; sem senhas/tokens. Aviso após 35 dias. Veja [backup e restauração](docs/BACKUP-E-RESTAURACAO.md) para limites gratuitos, arquivos binários/Auth e recuperação em projeto vazio. Implementação local; validação com contas reais pendente.
+
+Troca de gestão (item 5): checklist administrativo retomável em Configurações, com backup, revogação de tokens, suspensão preservando registros, convites, arquivo em leitura e clonagem anual opcional de itens em aberto. [Procedimento institucional](docs/TROCA-DE-GESTAO.md). Validação real pendente.
+
+Notificações (item 6): propostas avisam revisores, expiram em sete dias e registram rejeição; todos os quadros Marine têm lembretes em D−3/D/D+1. Web Push opcional em Configurações, mediante chaves institucionais; [configuração e limites](docs/NOTIFICACOES.md).
+
+Financeiro (item 7): registro exclusivo da mesa com entradas/saídas em centavos, saldo, totais do mês, filtros e CSV; comprovantes por link HTTPS. Lançamentos integram backup e restauração. O conector continua exigindo autorização explícita do quadro.
+
+Deploy (item 8): CI publica apenas pushes em main depois das suítes, pelo ambiente production e segredos Cloudflare. Sobre mostra commit/data da publicação (ou build local identificado); publicação concluída gera registro de STATUS em PR. [Configuração institucional e comandos manuais](docs/DEPLOY.md).
+
+Busca global (item 9): consulta paginada no servidor por nomes, descrições e notas de todos os quadros permitidos, inclusive arquivo histórico e lançamentos financeiros para a mesa. A demonstração preserva a busca local.
+
+Calendário consolidado (item 10): entrada Calendário reúne prazos e reuniões dos quadros ativos acessíveis, com filtro de diretoria e consulta paginada no servidor. Datas sem definição continuam ausentes.
+
+Recorrência (item 11): os modelos reutilizáveis permitem geração semanal, quinzenal ou mensal, com início, responsável opcional e pausa. O cron gera ocorrências com ID estável e avança o modelo na mesma gravação, sem duplicar em repetição do job.
+
+Módulos (item 12): produção mostra Gestão do trabalho por padrão. Administradores ativam CRM, desenvolvimento ou atendimento em Configurações → Módulos, sem apagar código/dados. Demonstração conserva os quatro módulos até configuração local.
+
+Acessibilidade (item 13): `npm run test:a11y` verifica 12 telas em desktop/celular com axe e bloqueia violações críticas na CI. Relatórios completos ficam em artefatos; [escopo e conferência manual](docs/ACESSIBILIDADE.md).
+
+Dependências (item 14): Dependabot verifica npm e GitHub Actions semanalmente, segunda às 09h em São Paulo, com até cinco PRs abertos por ecossistema. Atualizações exigem revisão e a CI; não há merge automático.

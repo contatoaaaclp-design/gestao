@@ -83,7 +83,7 @@ export function itemWrite(actor: Actor, board: Board, item: Pick<Item, "owner" |
 }
 export function interactive(actor: Actor) {
   if (actor.connector)
-    throw new HttpError(403, "Esta operação exige uma sessão do Gestão.");
+    throw new HttpError(403, "Esta operação exige uma sessão do Farol.");
 }
 export function admin(actor: Actor) {
   interactive(actor);

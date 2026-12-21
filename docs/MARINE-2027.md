@@ -75,3 +75,27 @@ npm run import:marine -- 'C:\caminho\gestao-import-monday-73-itens.json' --apply
 - Backup não inclui senhas, tokens OAuth ou arquivos binários. Firebase Authentication e anexos precisam ser restabelecidos separadamente. Atas em Drive continuam no Drive.
 
 Nada nesta entrega contrata planos pagos. Produção usa Firebase Spark e Cloudflare; Supabase é a opção gratuita prevista para anexos. Os limites reais dos provedores continuam se aplicando.
+
+## Continuidade e operação — itens 4 a 14
+
+A mesa dispõe de backup completo de dados, gerado mensalmente pelo Worker, e acionamento manual na aba Dados e arquivos. São preservadas três cópias; baixar e guardar no Drive institucional quando avisado (mais de 35 dias, ou ausência de cópia). [Restauração, Auth, anexos e cotas gratuitas](BACKUP-E-RESTAURACAO.md). Confirmar privacidade do bucket e acesso exclusivo da mesa com contas reais antes de considerar a rotina validada.
+
+Item 5: preparar 2027 → 2028 em Configurações → Troca de gestão. A mesa revisa contas de saída, convites e opção de copiar abertos antes de iniciar; o plano e os registros de execução persistem entre sessões. Consultar os quadros antigos em Dados e arquivos, respeitando Financeiro/diretorias. Conferência de titularidade e recuperação institucional obrigatória conforme [TROCA-DE-GESTAO.md](TROCA-DE-GESTAO.md).
+
+Item 6: caixa de entrada avisa a mesa e a diretoria dona do quadro sobre propostas; confirmação deve ocorrer em sete dias. Responsáveis recebem lembretes três dias antes, no dia e um dia após o prazo, sem configuração por quadro. [Push opcional e validação](NOTIFICACOES.md).
+
+Item 7: o quadro FINANCEIRO da mesa abre o livro de lançamentos. Informar data, descrição, entrada/saída, valor pt-BR, categoria, evento/diretoria, Pix/transferência/dinheiro/cartão e link HTTPS do comprovante. Saldo considera todos os registros; totais mensais usam São Paulo; o filtro altera a lista, saldo filtrado e CSV, preservando o saldo geral. Novos anos começam sem lançamentos financeiros antigos. Não importa extratos nem movimenta contas bancárias. Conferir saldo com a tesouraria real antes de uso oficial.
+
+Item 8: mesa confere commit e data na tela Sobre e o registro de publicação em STATUS. Configurar ambiente production/segredos com a conta institucional e revisar o PR documental após cada publicação. Ver [DEPLOY.md](DEPLOY.md). Código implementado e deploy concluído não comprovam validação com a mesa/diretorias reais.
+
+Item 9: a busca superior agora consulta no servidor todos os quadros acessíveis, além dos itens carregados, incluindo histórico permitido. Financeiro só retorna à mesa. Conferir com as cinco diretorias que nomes/notas de quadros restritos não apareçam. Busca faz varredura paginada; consultar cotas de leitura em uso real.
+
+Item 10: Calendário na navegação reúne prazos e campos de data de reunião de todos os quadros ativos permitidos. O filtro seleciona a diretoria atribuída ao item ou dona do quadro; itens sem data não ganham prazo inventado. Conferir agenda consolidada com mesa/diretorias reais. Eventos externos Google continuam no fluxo de integração já existente; esta tela consolida os registros do Farol.
+
+Item 11: salvar uma demanda como modelo e configurar Recorrência na aba de modelos. Marcar “Gerar automaticamente”, frequência, primeira data e responsável (opcional). A primeira data é o prazo da ocorrência. Se estiver no passado, o cron recupera uma ocorrência por ciclo até alcançar o presente. Recorrência mensal preserva o dia original (dia 31 vira último dia de fevereiro, retornando ao dia 31 em março). Desmarcar pausa novas ocorrências. Criador sem permissão, responsável suspenso ou quadro encerrado impedem geração; revisar configuração na passagem de gestão. Modelo/recorrência integram backup; não são copiados automaticamente ao novo ano.
+
+Item 12: CRM, desenvolvimento e atendimento/tickets ficam fora da navegação da Marine por padrão; a mesa pode ativá-los em Configurações → Módulos. Esconder é apenas organização da interface, sem apagar dados/código ou ampliar acesso a quadros. Confirmar a preferência compartilhada em sessões reais distintas.
+
+Item 13: CI verifica acessibilidade crítica nas telas principais, com demonstração local e dois perfis. Conferir também navegação por teclado/leitor de tela, zoom e formulários autenticados com contas reais. Relatórios não críticos ficam disponíveis para acompanhamento, conforme [ACESSIBILIDADE.md](ACESSIBILIDADE.md).
+
+Item 14: revisar semanalmente os PRs Dependabot de pacotes e Actions. Conferir changelog, testes e compatibilidade antes de mesclar; não há aprovação/merge automático. Manter administradores, alertas e recuperação do repositório sob a conta institucional.

@@ -37,6 +37,11 @@ import {
 } from "../shared/model";
 import { BoardView } from "./BoardView";
 import { SettingsView } from "./Settings";
+import { Finance } from "./Finance";
+import { GlobalSearch } from "./GlobalSearch";
+import { ConsolidatedCalendar } from "./ConsolidatedCalendar";
+import { useNavigationModules } from "./NavigationSettings";
+import { BackupReminder } from "./BackupSettings";
 import { Portfolio } from "./Portfolio";
 import { MarineHub } from "./Marine";
 import { PwaInstallButton } from "./PwaControls";
@@ -81,7 +86,7 @@ export default function App() {
   if (loading)
     return (
       <div className="loading">
-        <span className="logo-symbol">g</span>
+        <img className="logo-symbol" src="/icons/farol-logo.png" alt="" />
         <p>Preparando seu espaço…</p>
       </div>
     );
@@ -122,7 +127,7 @@ function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
     <div className="landing">
       <nav>
         <a href="/" className="brand">
-          <span className="logo-symbol">g</span>gestão
+          <img className="logo-symbol" src="/icons/farol-logo.png" alt="" />farol
           <span className="brand-dot">.</span>
         </a>
         <div className="landing-links">
@@ -171,7 +176,7 @@ function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
         </small>
         <div className="hero-art" aria-label="Prévia de um quadro de projetos">
           <div className="mini-sidebar">
-            <span className="logo-symbol">g</span>
+            <img className="logo-symbol" src="/icons/farol-logo.png" alt="" />
             <div />
             <div />
             <div />
@@ -266,7 +271,7 @@ function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
             </button>
           </section>
           <footer>
-            <span className="brand">gestão.</span>
+            <span className="brand">farol.</span>
             <p>Seu trabalho, conectado.</p>
             <span>Uma plataforma interna para sua empresa.</span>
           </footer>
@@ -278,6 +283,7 @@ function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
 function Workspace() {
   const data = useData();
   const { state, member, activeBoard, setActiveBoard, demo } = data;
+  const { enabled: enabledModules } = useNavigationModules();
   const [module, setModule] = useState<Module>("work"),
     [page, setPage] = useState("board"),
     [search, setSearch] = useState(""),
@@ -289,11 +295,13 @@ function Workspace() {
       JSON.parse(localStorage.getItem("gestao-favorites") ?? "[]"),
     );
   const boards = state.boards.filter((b) => !b.archived && b.module === module);
+  useEffect(() => { if (!enabledModules.includes(module)) setModule("work"); }, [enabledModules.join("|"), module]);
   const board = state.boards.find((b) => b.id === activeBoard);
   useEffect(() => {
+    if (page === "archive") return;
     if (!boards.some((b) => b.id === activeBoard))
       setActiveBoard(boards[0]?.id ?? "");
-  }, [module, boards.map((b) => b.id).join("|")]);
+  }, [module, boards.map((b) => b.id).join("|"), page]);
   const product = products.find((p) => p.id === module)!;
   const toggleFavorite = (id: string) => {
     const v = favorites.includes(id)
@@ -308,10 +316,10 @@ function Workspace() {
     <div className={"workspace " + (collapsed ? "collapsed" : "")}>
       <aside className="sidebar">
         <a href="/" className="brand">
-          <span className="logo-symbol">g</span>
+          <img className="logo-symbol" src="/icons/farol-logo.png" alt="" />
           {!collapsed && (
             <>
-              gestão<span className="brand-dot">.</span>
+              farol<span className="brand-dot">.</span>
             </>
           )}
         </a>
@@ -331,6 +339,7 @@ function Workspace() {
           )}
         </button>
         <div className="nav-main">
+          <button aria-label="Calendário consolidado" className={page === "calendar" ? "selected" : ""} onClick={() => setPage("calendar")}><CalendarDays size={19} /><span>Calendário</span></button>
           <button
             aria-label="Visão geral"
             onClick={() => {
@@ -363,7 +372,7 @@ function Workspace() {
         </div>
         <div className="nav-label">PLATAFORMA</div>
         <div className="product-nav">
-          {products.map((p) => (
+          {products.filter(p => enabledModules.includes(p.id)).map((p) => (
             <button
               key={p.id}
               aria-label={p.label}
@@ -443,7 +452,7 @@ function Workspace() {
             <Settings size={19} />
             <span>Configurações</span>
           </button>
-          <button onClick={() => setCollapsed(!collapsed)}>
+          <button aria-label={collapsed ? "Expandir navegação" : "Recolher navegação"} onClick={() => setCollapsed(!collapsed)}>
             {collapsed ? (
               <PanelLeftOpen size={19} />
             ) : (
@@ -476,6 +485,7 @@ function Workspace() {
             </button>
             <button
               className="search-trigger"
+              aria-label="Buscar na plataforma"
               onClick={() => setShowSearch(true)}
             >
               <Search size={17} />
@@ -530,8 +540,9 @@ function Workspace() {
           </label>
         </div>
         <div className="page-content">
-          {page === "board" ? (
-            board ? (
+          <BackupReminder />
+          {page === "board" || page === "archive" ? (
+            board?.accessPolicy === "mesa" && board.id.endsWith("-financeiro") ? <Finance board={board} /> : board ? (
               <BoardView
                 board={board}
                 favorite={favorites.includes(board.id)}
@@ -544,8 +555,8 @@ function Workspace() {
                 </button>
               </Empty>
             )
-          ) : page === "settings" ? (
-            <SettingsView />
+          ) : page === "calendar" ? <ConsolidatedCalendar open={b => { setModule(b.module); setActiveBoard(b.id); setPage("board"); }} /> : page === "settings" ? (
+            <SettingsView openBoard={b => { setModule(b.module); setActiveBoard(b.id); setPage("archive"); }} />
           ) : page === "inbox" ? (
             <InboxView />
           ) : page === "mine" ? (
@@ -576,7 +587,7 @@ function Workspace() {
         </div>
         <footer className="app-footer">
           <span>
-            gestão<span className="brand-dot">.</span>
+            farol<span className="brand-dot">.</span>
           </span>
           <span>Espaço para boas ideias. Clareza para grandes entregas.</span>
           <span>
@@ -597,7 +608,7 @@ function Workspace() {
       )}
       {showSearch && (
         <Modal title="Buscar na plataforma" close={() => setShowSearch(false)}>
-          <div className="modal-body">
+          {!demo ? <GlobalSearch open={b => { setModule(b.module); setActiveBoard(b.id); setPage(b.archived ? "archive" : "board"); setShowSearch(false); }} /> : <div className="modal-body">
             <div className="search-box">
               <Search size={18} />
               <input
@@ -655,7 +666,7 @@ function Workspace() {
             <small>
               A busca de tarefas cobre os itens carregados do quadro atual.
             </small>
-          </div>
+          </div>}
         </Modal>
       )}
       {showBell && (
@@ -885,7 +896,7 @@ function InboxView() {
               className="primary"
               onClick={() =>
                 act(
-                  () => api(`/proposals/${p.id}/approve`, { method: "POST" }),
+                  async () => { const result = await api<{ state: string }>(`/proposals/${p.id}/approve`, { method: "POST" }); if (result.state !== "approved") throw Error("A proposta não foi executada. Estado atual: " + result.state); },
                   "Ação aprovada e executada.",
                 )
               }

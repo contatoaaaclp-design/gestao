@@ -197,19 +197,14 @@ button.secondary,
   margin-left: -8px;
 }
 .logo-symbol {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
+  flex-shrink: 0;
   width: 32px;
-  height: 33px;
-  background: #8b79f6;
-  color: white;
-  border-radius: 11px 11px 11px 3px;
-  font-size: 1.75rem;
-  font-family: Manrope;
-  font-weight: 800;
-  line-height: 1;
-  padding-bottom: 5px;
+  height: 38px;
+  object-fit: contain;
+  background: white;
+  border-radius: 5px;
+  padding: 3px;
 }
 .eyebrow {
   display: flex;

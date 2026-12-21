@@ -35,7 +35,6 @@ Na entrega inicial, a publicação e as conexões reais ainda estavam pendentes.
 
 ## Configuração Firebase/Cloudflare — 20/12/2026
 
-- 33 testes de domínio/backend aprovados, incluindo quatro testes da entrada alternativa Vercel: preservação de rota, ausência de segredo no status, autorização do cron e resposta JSON para rotas inexistentes.
 - TypeScript/Vite e os 12 testes PWA passaram com a configuração pública real do aplicativo Firebase; três combinações de dispositivo continuam não aplicáveis.
 - Regras e índices publicados em `gestao-189af`; Google habilitado e domínio Workers autorizado.
 - Autenticação, gravação, leitura e remoção de registro temporário verificadas com a conta de serviço de produção.
@@ -147,3 +146,9 @@ Essas verificações cobrem publicação, interfaces públicas/demonstração e 
 Confirmados os dois segredos Cloudflare e os quatro valores públicos Firebase no GitHub, sem exposição de valores secretos. As variáveis públicas conferem com a configuração publicada. Na execução 50732221134, todas as verificações passaram e o job deploy publicou o artefato na Cloudflare. O domínio confirmou o commit abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a com publishedAt 2026-12-21T09:09:08Z.
 
 A execução ficou vermelha somente na criação do PR documental: `GitHub Actions is not permitted to create or approve pull requests`. O arquivo STATUS foi gerado e guardado como artefato published-status antes da falha. A opção de permitir criação de PRs por Actions exige administrador do repositório; a credencial disponível nesta sessão tem escrita, mas não administração. Corrigido também o nome da branch de registro para incluir GITHUB_RUN_ATTEMPT, evitando conflito de push em nova tentativa. Isso não altera permissões nem habilita aprovação/merge automático.
+
+Após o usuário salvar a permissão no GitHub, a execução [50767209858](https://github.com/contatoaaaclp-design/gestao/actions/runs/50767209858) terminou com check e deploy aprovados e criou o [PR #10](https://github.com/contatoaaaclp-design/gestao/pull/10). O fluxo automático completo foi confirmado; aprovação e merge continuam manuais.
+
+## Hospedagem exclusiva na Cloudflare — 21/12/2026
+
+Removidos adaptador, configuração, testes e guia de hospedagem obsoletos; removidos também os metadados locais e a exigência de segredo do agendador externo. O cron usa o evento scheduled do Worker. A configuração institucional permanece documentada no guia Cloudflare/Firebase. Conferência local: 79 testes unitários aprovados, configuração básica válida, TypeScript, build e dry-run do Worker aprovados. A validação funcional com contas reais continua pendente.

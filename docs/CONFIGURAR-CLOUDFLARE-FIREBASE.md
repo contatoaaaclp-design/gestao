@@ -1,6 +1,6 @@
 # Firebase e Cloudflare: configuração da empresa
 
-A hospedagem escolhida é Cloudflare Workers, mantendo o plano gratuito. Vercel foi vinculada e tem uma entrada alternativa no código, mas não é o destino da publicação: a equipe está no Hobby e o usuário optou por manter custo zero.
+A hospedagem, a API e o agendamento usam exclusivamente Cloudflare Workers, mantendo o plano gratuito. O banco principal é Firebase/Firestore e os arquivos ficam no Supabase privado.
 
 ## Preparado
 
@@ -14,26 +14,47 @@ A hospedagem escolhida é Cloudflare Workers, mantendo o plano gratuito. Vercel 
 
 ## Variáveis e publicação
 
-As quatro variáveis `VITE_FIREBASE_*` são a configuração pública do aplicativo Web e entram no build do site. `FIREBASE_CLIENT_EMAIL` e `FIREBASE_PRIVATE_KEY` são segredos do servidor; `INTEGRATION_KEY` protege credenciais OAuth. Detalhes de origem de cada variável estão no [guia de variáveis](CONFIGURAR-VERCEL-FIREBASE.md#2-variáveis).
+As quatro variáveis `VITE_FIREBASE_*` são a configuração pública do aplicativo Web e entram no build do site. `FIREBASE_CLIENT_EMAIL` e `FIREBASE_PRIVATE_KEY` são segredos do servidor; `INTEGRATION_KEY` protege credenciais OAuth.
+
+Para preparar o ambiente local, execute `npm run config:init -- gestao-189af`. O comando cria `.env.local` somente se ele ainda não existir e gera um segredo de integração sem exibi-lo. Preencha os demais valores e execute `npm run config:check`. Esse arquivo é ignorado pelo Git.
+
+| Variável | Origem | Destino |
+| --- | --- | --- |
+| `VITE_FIREBASE_API_KEY` | `apiKey` da configuração do aplicativo Web Firebase | Build local e variável pública do GitHub Actions |
+| `VITE_FIREBASE_AUTH_DOMAIN` | `authDomain` do mesmo aplicativo Web | Build local e variável pública do GitHub Actions |
+| `VITE_FIREBASE_PROJECT_ID` | `projectId`, neste projeto `gestao-189af` | Build local e variável pública do GitHub Actions |
+| `VITE_FIREBASE_APP_ID` | `appId` do mesmo aplicativo Web | Build local e variável pública do GitHub Actions |
+| `FIREBASE_PROJECT_ID` | ID do projeto Firestore | `vars` em `wrangler.jsonc` |
+| `APP_ORIGIN` | `https://farol.aaaclp.com`, sem barra final | `vars` em `wrangler.jsonc` |
+| `FIREBASE_CLIENT_EMAIL` | `client_email` do JSON de conta de serviço | Segredo do Worker |
+| `FIREBASE_PRIVATE_KEY` | `private_key` do mesmo JSON, incluindo cabeçalhos PEM | Segredo do Worker |
+| `INTEGRATION_KEY` | Segredo de 32 bytes em base64url, gerado por `config:init` | Segredo do Worker para integrações OAuth |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Projeto Supabase e chave de serviço com acesso ao bucket privado | Segredos do Worker |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth para Gmail/Agenda; separado do login Firebase | Segredos opcionais do Worker |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET` | Aplicativo OAuth e webhook GitHub | Segredos opcionais do Worker |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Configuração institucional de Web Push | Segredos opcionais do Worker; ver [NOTIFICACOES.md](NOTIFICACOES.md) |
+
+Em Firebase → Configurações do projeto → Geral → Seus aplicativos, selecione o aplicativo Web para obter os quatro campos públicos. A credencial de servidor vem de Contas de serviço e deve ficar fora do repositório. No `.env.local`, a chave PEM pode ficar entre aspas duplas com `\n` entre as linhas; o backend aceita quebras reais ou escapadas. Não prefixe segredos com `VITE_`.
 
 Em `wrangler.jsonc`, `FIREBASE_PROJECT_ID` e `APP_ORIGIN` são públicos. Use uma origem HTTPS sem barra final. Não coloque a chave privada nesse arquivo.
 
-Para uma nova publicação a partir da configuração local:
+Para conferir e preparar os segredos locais do Worker:
 
 ```powershell
 npm run config:check
-npm run build
 npm run config:cloudflare
-npx wrangler deploy --secrets-file .wrangler/deploy-secrets.json
+npx wrangler secret bulk .wrangler/deploy-secrets.json
 ```
 
-O arquivo temporário de segredos está ignorado pelo Git. `config:cloudflare` exporta somente as variáveis de servidor usadas pelo Worker; não exporta tokens de sessão da Vercel. O deploy envia os segredos junto da versão, sem publicá-los nos arquivos do site.
+O arquivo temporário de segredos está ignorado pelo Git. `config:cloudflare` exporta somente as variáveis de servidor usadas pelo Worker, sem publicá-las nos arquivos do site. A publicação usa a CI de `main`; credenciais do GitHub Actions, registro de versão e fallback manual estão em [DEPLOY.md](DEPLOY.md).
+
+O cron é o evento `scheduled` do Worker, configurado em `wrangler.jsonc` para disparar a cada minuto. Não depende de uma rota HTTP de agendamento nem de uma variável secreta adicional.
 
 Se a sessão Cloudflare expirar, faça `npx wrangler login`. Nenhuma chave ou token deve ser colado em mensagens ou colocado no repositório. Não ative planos pagos para executar este procedimento.
 
 ## Firebase Authentication
 
-Em [Métodos de login](https://console.firebase.google.com/project/gestao-189af/authentication/providers), habilite Google e selecione o e-mail de suporte. Em Configurações → Domínios autorizados, inclua o hostname do Worker, sem `https://`. Não substitua a lista existente.
+Em [Métodos de login](https://console.firebase.google.com/project/gestao-189af/authentication/providers), habilite Google e selecione o e-mail de suporte. Em Configurações → Domínios autorizados, confira `farol.aaaclp.com` e os hostnames de desenvolvimento necessários, sem `https://`. Não substitua a lista existente.
 
 Após entrar uma vez no site, copie seu UID em Authentication → Usuários. Para provisionar o primeiro administrador:
 

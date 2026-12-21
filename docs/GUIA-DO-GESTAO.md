@@ -260,7 +260,7 @@ Não confunda esses percentuais com monitoramento automático, bloqueio de gasto
 | Google Drive | Atas e documentos externos ligados por URL |
 | Muse | Interface externa de IA que consulta a API e propõe mudanças |
 
-A hospedagem do endereço atual é **Cloudflare**, não Vercel. Você não precisa configurar Vercel para usar esse ambiente.
+A hospedagem e o agendamento do aplicativo usam exclusivamente **Cloudflare Workers**.
 
 O fluxo GitHub atual executa testes; **um push no repositório não publica automaticamente na Cloudflare**. Para uma alteração de código já revisada:
 

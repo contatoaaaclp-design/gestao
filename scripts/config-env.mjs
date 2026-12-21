@@ -13,10 +13,9 @@ if (process.argv[2] === "init") {
     let content = readFileSync(template, "utf8");
     content = content.replace(/^VITE_FIREBASE_PROJECT_ID=.*$/m, `VITE_FIREBASE_PROJECT_ID=${project}`)
       .replace(/^FIREBASE_PROJECT_ID=.*$/m, `FIREBASE_PROJECT_ID=${project}`)
-      .replace(/^CRON_SECRET=.*$/m, `CRON_SECRET=${randomBytes(32).toString("base64url")}`)
       .replace(/^INTEGRATION_KEY=.*$/m, `INTEGRATION_KEY=${randomBytes(32).toString("base64url")}`);
     writeFileSync(localFile, content, { flag: "wx", mode: 0o600 });
-    console.log(".env.local criado com IDs e dois segredos aleatórios. Valores não são exibidos nem enviados ao Git.");
+    console.log(".env.local criado com IDs e um segredo aleatório para integrações. Valores não são exibidos nem enviados ao Git.");
   }
 } else if (process.argv[2] === "cloudflare") {
   process.loadEnvFile(localFile);
@@ -28,7 +27,7 @@ if (process.argv[2] === "init") {
   console.log("Segredos preparados em .wrangler/deploy-secrets.json (ignorado pelo Git), sem exibir valores.");
 } else {
   if (existsSync(localFile)) process.loadEnvFile(localFile);
-  const required = ["VITE_FIREBASE_API_KEY", "VITE_FIREBASE_AUTH_DOMAIN", "VITE_FIREBASE_PROJECT_ID", "VITE_FIREBASE_APP_ID", "FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY", "APP_ORIGIN", "CRON_SECRET"];
+  const required = ["VITE_FIREBASE_API_KEY", "VITE_FIREBASE_AUTH_DOMAIN", "VITE_FIREBASE_PROJECT_ID", "VITE_FIREBASE_APP_ID", "FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY", "APP_ORIGIN"];
   const errors = required.filter((key) => !process.env[key]?.trim()).map((key) => `Falta preencher ${key}`);
   const env = process.env;
   if (env.FIREBASE_PROJECT_ID && env.VITE_FIREBASE_PROJECT_ID && env.FIREBASE_PROJECT_ID !== env.VITE_FIREBASE_PROJECT_ID) errors.push("Os dois IDs do Firebase devem ser iguais.");
@@ -42,10 +41,9 @@ if (process.argv[2] === "init") {
     try { createPrivateKey(env.FIREBASE_PRIVATE_KEY.replaceAll("\\n", "\n")); }
     catch { errors.push("FIREBASE_PRIVATE_KEY não contém uma chave privada PEM válida."); }
   }
-  if (env.CRON_SECRET && env.CRON_SECRET.length < 32) errors.push("CRON_SECRET deve ter pelo menos 32 caracteres aleatórios.");
   if (env.INTEGRATION_KEY && Buffer.from(env.INTEGRATION_KEY, "base64url").length !== 32) errors.push("INTEGRATION_KEY deve conter 32 bytes em base64url.");
   for (const [key, value] of Object.entries(env)) {
-    if (key.startsWith("VITE_") && /PRIVATE_KEY|SERVICE_ROLE|CLIENT_SECRET|CRON_SECRET|INTEGRATION_KEY/.test(key) && value) errors.push(`Remova o segredo do frontend: ${key}`);
+    if (key.startsWith("VITE_") && /PRIVATE_KEY|SERVICE_ROLE|CLIENT_SECRET|INTEGRATION_KEY/.test(key) && value) errors.push(`Remova o segredo do frontend: ${key}`);
   }
   if (errors.length) { console.error(errors.join("\n")); process.exitCode = 1; }
   else console.log("Configuração básica válida. Isso não comprova acesso às contas; teste o login e uma gravação após publicar.");

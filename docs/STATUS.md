@@ -62,7 +62,7 @@ Item 6 implementado localmente: avisos de proposta para revisores, resolução n
 
 Item 7: Financeiro agora abre registro de entradas/saídas para a mesa, saldo e totais mensais em BRL, filtros de período/categoria/evento e CSV filtrado. Consulta paginada completa antes do cálculo, sem saldo fictício durante carga/falha. A coleção `finance` é incluída nos backups.
 
-Item 8: pipeline preparado para publicar somente main após todos os testes, com ambiente protegido, artefato testado e segredos. A tela Sobre identifica build/commit; a conclusão gera STATUS e PR documental, sem loop de deploy. Configurar segredos, restrições/aprovadores e permissões Actions nas contas reais. [Procedimento](DEPLOY.md). Publicação manual registrada abaixo; deploy automático aguarda credenciais institucionais na CI.
+Item 8: pipeline publica somente main após todos os testes, com ambiente production, artefato testado e segredos. A tela Sobre identifica build/commit; a conclusão gera STATUS e PR documental, sem loop de deploy. Credenciais e permissão Actions confirmadas na execução 50767209858, com testes, deploy e PR #10 concluídos. Conferir restrições/aprovadores nas contas reais. [Procedimento](DEPLOY.md).
 
 Item 9 implementado: `/search` percorre quadros/itens por cursor, revalida acesso antes de ler subcoleções e pesquisa com normalização de acentos. Interface mostra resultados progressivos/cancelamento de consulta anterior. Varredura Firestore respeita lotes; não depende de serviço pago.
 

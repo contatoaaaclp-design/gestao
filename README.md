@@ -56,7 +56,7 @@ Os ícones usam a arte colorida em `public/brand/pwa-artwork.png`; a marca do si
 
 Configuração da empresa em **Cloudflare + Firebase**: [guia de configuração](docs/CONFIGURAR-CLOUDFLARE-FIREBASE.md).
 
-Para **Vercel**, siga [Configurar Firebase e Vercel](docs/CONFIGURAR-VERCEL-FIREBASE.md), com todas as variáveis e o agendamento protegido. `npm run config:init -- SEU_PROJECT_ID` prepara `.env.local` sem sobrescrever valores existentes; `npm run config:check` verifica campos ausentes sem imprimir segredos.
+`npm run config:init -- SEU_PROJECT_ID` prepara `.env.local` sem sobrescrever valores existentes; `npm run config:check` verifica campos ausentes sem imprimir segredos. Consulte as variáveis e o agendamento no [guia Cloudflare + Firebase](docs/CONFIGURAR-CLOUDFLARE-FIREBASE.md).
 
 1. Crie um projeto **Firebase Spark**, um aplicativo Web e um banco **Cloud Firestore em modo nativo**. Escolha a localização antes de gravar dados. Ative Google em Authentication e adicione os domínios do aplicativo à lista de domínios autorizados.
 2. Copie `.env.example` para `.env.local` e preencha os quatro campos públicos do aplicativo Web Firebase. Nunca coloque uma chave de serviço em variáveis `VITE_`.
@@ -93,7 +93,7 @@ Recarregue o aplicativo. Os próximos membros recebem convites pelo painel e usa
 
 O fluxo principal é a CI protegida de `main`, após todas as verificações e com segredos/configuração institucionais. Configure o ambiente `production` conforme [DEPLOY.md](docs/DEPLOY.md). Se a conta atual não permitir o deploy automático, siga o comando manual com commit/data e o checklist pré/pós-deploy desse documento.
 
-Depois do primeiro endereço definitivo, atualize `APP_ORIGIN`, os domínios autorizados no Firebase e os callbacks OAuth. Os arquivos de produção ficam em `dist/`; o Worker atende `/api/*` e `/forms/*`. A hospedagem escolhida é Cloudflare conforme a prioridade de custo zero; não há publicação automática na Vercel.
+Depois do primeiro endereço definitivo, atualize `APP_ORIGIN`, os domínios autorizados no Firebase e os callbacks OAuth. Os arquivos de produção ficam em `dist/`; o Worker atende `/api/*` e `/forms/*`. A hospedagem e o agendamento usam exclusivamente Cloudflare Workers, conforme a prioridade de custo zero.
 
 Não há contratação de planos pagos. As cotas dos provedores continuam se aplicando. Confira o uso nos consoles Firebase, Supabase e Cloudflare. Erros de cota aparecem no aplicativo; alertas de orçamento não são limites rígidos de gasto. Este projeto não ativa Firebase Blaze.
 

@@ -100,6 +100,8 @@ export class HttpError extends Error {
   }
 }
 export class DB {
+  // Counts REST calls, not billed documents. Used to bound background batches.
+  requestCount = 0;
   constructor(public env: Env) {}
   get base() {
     return `https://firestore.googleapis.com/v1/projects/${this.env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
@@ -108,6 +110,7 @@ export class DB {
     return `projects/${this.env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
   }
   async request(path: string, init: RequestInit = {}) {
+    this.requestCount++;
     const res = await fetch(this.base + path, {
       ...init,
       headers: {
@@ -205,6 +208,26 @@ export class DB {
     return (result ?? [])
       .filter((x: any) => x.document)
       .map((x: any) => object(x.document.fields ?? {}));
+  }
+  // Stable document-name cursor survives inserts/deletes between scheduler runs.
+  async scan<T>(path: string, n: number, after = ""): Promise<T[]> {
+    const segments = path.split("/"), collectionId = segments.pop()!;
+    const parent = segments.length ? "/" + segments.join("/") : "";
+    const data = await this.request(parent + ":runQuery", {
+      method: "POST",
+      body: JSON.stringify({ structuredQuery: {
+        from: [{ collectionId }],
+        orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+        ...(after ? { startAt: {
+          values: [{ referenceValue: this.name(path + "/" + after) }],
+          before: false,
+        } } : {}),
+        limit: n,
+      } }),
+    });
+    return (data ?? []).filter((x: any) => x.document).map((x: any) => ({
+      ...object(x.document.fields ?? {}), id: x.document.name.split("/").pop(),
+    }));
   }
   async aggregate(
     path: string,

@@ -1,0 +1,56 @@
+import { DB, now } from "./db";
+import { type Board, type Item, type Automation, overdue } from "../shared/model";
+import { slaBreached } from "../shared/service";
+import { automate, notify } from "./operations";
+
+type Cursor = { boardAfter?: string; boardId?: string; itemAfter?: string };
+export const DEADLINE_BATCH_SIZE = 25;
+// A single item may execute ten rules. Reserve room for those calls, the
+// checkpoint and an OAuth refresh within Workers Free's 50 subrequests.
+const CALL_START_LIMIT = 18;
+
+export async function scanDeadlines(db: DB) {
+  const cursor: Cursor = (await db.get<Cursor>("scheduler/deadlines")) ?? {};
+  let inspected = 0, visited = 0;
+  while (inspected < DEADLINE_BATCH_SIZE && visited < 12 && db.requestCount < CALL_START_LIMIT) {
+    const board = cursor.boardId
+      ? await db.get<Board>(`boards/${cursor.boardId}`)
+      : (await db.scan<Board>("boards", 1, cursor.boardAfter))[0];
+    if (!board && !cursor.boardId) {
+      cursor.boardAfter = "";
+      break; // End of one sweep. Never repeatedly scan a small workspace.
+    }
+    visited++;
+    cursor.boardId = board?.id ?? cursor.boardId;
+    if (board && !board.archived) {
+      const items = await db.scan<Item>(`boards/${board.id}/items`, DEADLINE_BATCH_SIZE - inspected, cursor.itemAfter);
+      let rules: Automation[] | undefined;
+      for (const item of items) {
+        if (db.requestCount >= CALL_START_LIMIT) break;
+        if (overdue(item)) {
+          rules ??= await db.list<Automation>(`boards/${board.id}/automations`, 10);
+          if (rules.some(rule => rule.enabled && rule.trigger === "overdue"))
+            await automate(db, board, item, undefined, true, rules);
+        }
+        if (item.owner && slaBreached(item, board)) {
+          const runId = `sla-${item.id}-${item.slaHours}`;
+          if (!(await db.get(`automationRuns/${runId}`))) {
+            await notify(db, item.owner, board.id, "SLA vencido: " + item.name, runId);
+            await db.set(`automationRuns/${runId}`, {
+              id: runId, boardId: board.id, createdAt: now(), state: "done",
+            });
+          }
+        }
+        cursor.itemAfter = item.id;
+        inspected++;
+      }
+      // Save the last completed document, including when a batch stops early.
+      if (items.length && (cursor.itemAfter !== items.at(-1)!.id || inspected >= DEADLINE_BATCH_SIZE)) break;
+    }
+    cursor.boardAfter = cursor.boardId;
+    cursor.boardId = "";
+    cursor.itemAfter = "";
+  }
+  await db.set("scheduler/deadlines", cursor);
+  return inspected;
+}

@@ -27,8 +27,6 @@ import {
   saveBoard,
   saveChild,
   approveProposal,
-  automate,
-  notify,
   processAutomationEvent,
 } from "./operations";
 import {
@@ -48,7 +46,7 @@ import {
 } from "./integrations";
 import { startUpload, completeUpload, downloadFile } from "./files";
 import { openapi } from "./openapi";
-import { slaBreached } from "../shared/service";
+import { scanDeadlines } from "./scheduler";
 import { marineRoute } from "./marine";
 import { departmentAccounts } from "../shared/marine";
 const json = (value: unknown, status = 200) =>
@@ -844,7 +842,7 @@ export async function runScheduled(env: Env) {
   try {
     const phase = Math.floor(Date.now() / 60000) % 4;
     if (phase === 3) {
-      await processAutomationEvent(db);
+      await processAutomationEvent(db, 5);
       return;
     }
     if (phase === 0) {
@@ -863,52 +861,7 @@ export async function runScheduled(env: Env) {
       await syncConnections(db);
       return;
     }
-    const cursor = (await db.get<any>("scheduler/deadlines")) ?? {};
-    const boards = await db.page<Board>("boards", 1, cursor.boardPage ?? "");
-    const board = boards.items[0];
-    if (!board) {
-      await db.set("scheduler/deadlines", { boardPage: "", itemPage: "" });
-      return;
-    }
-    const items = await db.page<Item>(
-      `boards/${board.id}/items`,
-      1,
-      cursor.itemPage ?? "",
-    );
-    for (const item of items.items) {
-      if (overdue(item)) await automate(db, board, item, undefined, true);
-      if (
-        !item.deleted &&
-        !item.archived &&
-        item.owner &&
-        item.slaHours &&
-        item.status !== "Feito" &&
-        slaBreached(item, board)
-      ) {
-        const runId = `sla-${item.id}-${item.slaHours}`;
-        if (!(await db.get(`automationRuns/${runId}`))) {
-          await notify(
-            db,
-            item.owner,
-            board.id,
-            "SLA vencido: " + item.name,
-            runId,
-          );
-          await db.set(`automationRuns/${runId}`, {
-            id: runId,
-            boardId: board.id,
-            createdAt: now(),
-            state: "done",
-          });
-        }
-      }
-    }
-    await db.set("scheduler/deadlines", {
-      boardPage: items.nextPageToken
-        ? (cursor.boardPage ?? "")
-        : boards.nextPageToken,
-      itemPage: items.nextPageToken,
-    });
+    await scanDeadlines(db);
   } catch (e) {
     console.error(
       "scheduled_failed",

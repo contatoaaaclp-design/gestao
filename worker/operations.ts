@@ -359,6 +359,7 @@ export async function automate(
   item: Item,
   previous?: Pick<Item, "status"> | null,
   overdue = false,
+  cachedRules?: Automation[],
 ) {
   const latest = await db.versioned<Item>(
     `boards/${board.id}/items/${item.id}`,
@@ -368,7 +369,7 @@ export async function automate(
     ? await db.get<Member>(`members/${latest.data.owner}`)
     : null;
   let changed = false;
-  const rules = await db.list<Automation>(`boards/${board.id}/automations`, 10);
+  const rules = cachedRules ?? await db.list<Automation>(`boards/${board.id}/automations`, 10);
   for (const rule of rules.filter(
     (r) =>
       r.enabled &&
@@ -441,9 +442,11 @@ export async function automate(
     }
   }
 }
-export async function processAutomationEvent(db: DB) {
-  const events = await db.list<any>("automationEvents", 1);
+export async function processAutomationEvent(db: DB, batchSize = 1) {
+  const events = await db.list<any>("automationEvents", Math.min(5, Math.max(1, batchSize)));
   for (const event of events) {
+    // Leave room for ten rules, the event acknowledgement and token refresh.
+    if (db.requestCount >= 18) break;
     try {
       const board = await db.get<Board>(`boards/${event.boardId}`);
       if (board && !board.archived)

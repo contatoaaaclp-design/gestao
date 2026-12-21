@@ -101,7 +101,7 @@ A conferência da Agenda é manual nesse fluxo. O botão não cria eventos no Go
 
 - Em um item real já salvo, clique em **Salvar item como modelo reutilizável**. Depois abra **Modelos → Usar modelo**. A nova demanda não herda responsável ou datas presumidos. Isso reutiliza conteúdo; não é uma recorrência automática com calendário.
 - **Automatizar** configura regras de criação, mudança de status ou vencimento, com ações de notificação ou mudança de status. Há até dez regras por quadro e não há construtor geral de processos com várias etapas.
-- O servidor tem um agendamento a cada minuto, que alterna filas, integrações, prazos e automações. O processamento é gradual: não equivale a verificar todos os itens a cada minuto e não garante alerta no instante do vencimento.
+- O servidor tem um agendamento a cada minuto, que alterna filas, integrações, prazos e automações. A rodada de prazos ocorre a cada quatro minutos e verifica até 25 tarefas, continuando do ponto salvo. Quadros vazios são atravessados na mesma rodada. A fila de automações atende até cinco eventos por rodada. Os lotes podem ser menores quando regras e alertas exigem mais chamadas ao banco; não há garantia de alerta no instante do vencimento. Os limites por rodada não substituem o acompanhamento do consumo total nos painéis do Firebase e da Cloudflare.
 
 ## 4. Conferir os dados importados
 

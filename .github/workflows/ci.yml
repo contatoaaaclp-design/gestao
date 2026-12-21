@@ -36,7 +36,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm run test:a11y
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: accessibility-results
@@ -56,7 +56,7 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Deploy automático aguardando configuração institucional. Procedimento manual: docs/DEPLOY.md."
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-dist
           path: dist
@@ -106,7 +106,7 @@ jobs:
           echo "RELEASE_COMMIT=$GITHUB_SHA" >> "$GITHUB_ENV"
           echo "RELEASE_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
       - run: node scripts/release.mjs record
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: published-status
           path: docs/STATUS.md

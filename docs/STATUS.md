@@ -81,3 +81,7 @@ Item 14: .github/dependabot.yml cobre npm e GitHub Actions semanalmente, com rev
 Commit: `abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a` · publicação: 2026-12-21T05:03:40.369Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
 
 Verificação pós-publicação: versão do Worker `6f97d021-43f3-42f4-8a05-4376a40a35ed`; build/API/Sobre correspondem ao commit publicado. OpenAPI, proteção anônima, PWA e domínio antigo conferidos. CI do commit publicada com check aprovado; deploy automático omitido por ausência de configuração institucional. Veja [VALIDACAO.md](VALIDACAO.md) para evidências e limites.
+
+## Publicação registrada
+
+Commit: `12066fc229fb1281baa1f373b4672aa4deec95933c2e01f8c2e5b8fe929590f5` · publicação: 2026-12-21T09:22:38Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

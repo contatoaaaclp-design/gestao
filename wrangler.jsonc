@@ -3,6 +3,7 @@
   "name": "gestao",
   "account_id": "c801d215bbde38e65d2be843051a4f3e",
   "workers_dev": true,
+  "routes": [{ "pattern": "gestao.aaaclp.com", "custom_domain": true }],
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-19",
   "assets": {
@@ -13,5 +14,5 @@
   },
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
-  "vars": { "FIREBASE_PROJECT_ID": "gestao-189af", "APP_ORIGIN": "https://gestao.aaaclp-gestao.workers.dev" },
+  "vars": { "FIREBASE_PROJECT_ID": "gestao-189af", "APP_ORIGIN": "https://gestao.aaaclp.com" },
 }

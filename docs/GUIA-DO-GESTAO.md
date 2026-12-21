@@ -2,7 +2,7 @@
 
 Conferido em **20/12/2026**, no código e na configuração de produção. As informações de contas e conexões abaixo retratam essa conferência e podem mudar após você usar o sistema.
 
-**Abra o sistema:** https://gestao.aaaclp-gestao.workers.dev/app
+**Abra o sistema:** https://gestao.aaaclp.com/app
 
 O visual original roxo está ativo. A restauração do design preservou os quadros, itens, equipes e regras de acesso já configurados. O sistema é uma implementação própria; não tem paridade integral com todos os recursos pagos do monday.
 
@@ -138,7 +138,7 @@ Conferência atual: a API está publicada, mas **nenhuma chave de conector foi c
 5. No Muse, peça a criação de um Custom Connector para a API abaixo e configure a autenticação Bearer pelo fluxo seguro de credenciais.
 
 ```text
-OpenAPI: https://gestao.aaaclp-gestao.workers.dev/api/v1/openapi.json
+OpenAPI: https://gestao.aaaclp.com/api/v1/openapi.json
 Autenticação: Authorization: Bearer <credencial individual>
 ```
 
@@ -183,7 +183,7 @@ O login Firebase está configurado, mas essa integração adicional não está. 
 2. Cadastre exatamente este callback:
 
 ```text
-https://gestao.aaaclp-gestao.workers.dev/api/v1/integrations/google/callback
+https://gestao.aaaclp.com/api/v1/integrations/google/callback
 ```
 
 3. Se o aplicativo estiver em teste, configure as contas que podem usá-lo. A disponibilidade dos escopos depende das regras e da aprovação do Google; não trate um ambiente de teste como autorização definitiva de produção.
@@ -206,7 +206,7 @@ O repositório que guarda o código já está disponível, mas a integração in
 Para ativá-la, crie um aplicativo OAuth GitHub com callback:
 
 ```text
-https://gestao.aaaclp-gestao.workers.dev/api/v1/integrations/github/callback
+https://gestao.aaaclp.com/api/v1/integrations/github/callback
 ```
 
 Configure `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` como segredos no Worker. Em **Configurações → Integrações**, conecte GitHub e associe um repositório a um quadro do módulo **Desenvolvimento**. Para webhook, também configure `GITHUB_WEBHOOK_SECRET` e o endpoint `/api/v1/integrations/github/webhook`, com eventos Issues e Pull requests.

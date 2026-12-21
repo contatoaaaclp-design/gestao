@@ -75,3 +75,7 @@ Item 12: módulos extras ocultos por padrão na produção, com configuração a
 Item 13: axe automatizado em 12 telas/24 combinações de perfil, gate crítico na CI e relatórios JSON. Corrigidos nomes acessíveis de busca e navegação no celular. [Escopo](ACESSIBILIDADE.md).
 
 Item 14: .github/dependabot.yml cobre npm e GitHub Actions semanalmente, com revisão/CI e limite de cinco PRs por ecossistema. Conferir ativação e permissões no repositório institucional. Itens 4–14 implementados localmente; nenhuma publicação/validação real foi feita nesta sessão.
+
+## Publicação registrada
+
+Commit: `abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a` · publicação: 2026-12-21T09:09:14Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

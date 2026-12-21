@@ -116,9 +116,10 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "release-record/$GITHUB_RUN_ID"
+          release_branch="release-record/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$release_branch"
           git add docs/STATUS.md
           git commit -m "docs: registrar publicação $GITHUB_SHA"
           gh auth setup-git
-          git push origin "HEAD:release-record/$GITHUB_RUN_ID"
-          gh pr create --base main --head "release-record/$GITHUB_RUN_ID" --title "docs: registrar publicação ${GITHUB_SHA:0:7}" --body-file docs/STATUS.md
+          git push origin "HEAD:$release_branch"
+          gh pr create --base main --head "$release_branch" --title "docs: registrar publicação ${GITHUB_SHA:0:7}" --body-file docs/STATUS.md

@@ -10,6 +10,8 @@ Enquanto os dois segredos Cloudflare do repositório e as quatro variáveis púb
 
 PRs exclusivamente documentais também executam o job check para atender à proteção de branch. Pushes apenas de documentação não iniciam outra publicação, evitando ciclo ao mesclar o registro de STATUS.
 
+Após o cadastro das credenciais, o deploy automático foi comprovado em 21/12/2026. O GitHub bloqueou somente a criação do PR documental: um administrador deve habilitar **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests** e salvar. A branch de registro inclui o número da tentativa para não conflitar ao repetir a execução. O workflow apenas cria o PR; não aprova nem mescla PRs automaticamente.
+
 1. No repositório institucional, proteger `main` exigindo revisão e o job de testes. Criar ambiente `production`, restringir a `main` e configurar aprovadores da mesa quando essa proteção estiver disponível no plano atual. O código não cria proteções do GitHub automaticamente.
 2. Definir os segredos `CLOUDFLARE_API_TOKEN` (limitado a publicar o Worker da conta) e `CLOUDFLARE_ACCOUNT_ID` no repositório/ambiente. Manter os segredos de runtime Firebase, Supabase e VAPID diretamente no Worker, nunca em Git ou no bundle VITE. Usar a conta institucional, com plano gratuito.
 3. Permitir que GitHub Actions crie PRs para o registro de publicação. Após o deploy bem-sucedido, a CI atualiza STATUS, guarda o artefato `published-status` e abre PR `release-record/…`. Revisar/mesclar esse PR: alterações exclusivamente documentais não disparam outro deploy. Se a política atual impedir o PR, recuperar STATUS do artefato e versionar manualmente; o deploy já ocorreu e não deve ser repetido apenas para atualizar documentação.

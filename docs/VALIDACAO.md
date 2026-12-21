@@ -141,3 +141,9 @@ O repositório remoto não possui variáveis/segredos Actions de deploy cadastra
 - Conferência Chromium no domínio real, sem login: página pública, demonstração, calendário consolidado e tela Sobre com o commit correto. Evidências locais: artifacts/published-verification.json e artifacts/published-about.png.
 
 Essas verificações cobrem publicação, interfaces públicas/demonstração e proteção anônima. Não foram testados nesta sessão logins reais da mesa/diretorias, aprovação/expiração de propostas reais, entrega de Push a dispositivo real ou fluxo real de troca de gestão. Não há declaração de validação funcional completa de produção. O backup local e as chaves VAPID ignoradas pelo Git devem ser guardados no Drive/cofre institucional.
+
+## Verificação do deploy automático — 21/12/2026
+
+Confirmados os dois segredos Cloudflare e os quatro valores públicos Firebase no GitHub, sem exposição de valores secretos. As variáveis públicas conferem com a configuração publicada. Na execução 50732221134, todas as verificações passaram e o job deploy publicou o artefato na Cloudflare. O domínio confirmou o commit abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a com publishedAt 2026-12-21T09:09:08Z.
+
+A execução ficou vermelha somente na criação do PR documental: `GitHub Actions is not permitted to create or approve pull requests`. O arquivo STATUS foi gerado e guardado como artefato published-status antes da falha. A opção de permitir criação de PRs por Actions exige administrador do repositório; a credencial disponível nesta sessão tem escrita, mas não administração. Corrigido também o nome da branch de registro para incluir GITHUB_RUN_ATTEMPT, evitando conflito de push em nova tentativa. Isso não altera permissões nem habilita aprovação/merge automático.

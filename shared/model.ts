@@ -32,7 +32,11 @@ export type Column = {
     | "formula"
     | "link"
     | "relation"
-    | "mirror";
+    | "mirror"
+    | "select"
+    | "tags"
+    | "currency";
+  options?: { id: string; name: string; color: string }[];
   formula?: string;
   targetBoardId?: string;
   relationColumnId?: string;
@@ -62,12 +66,14 @@ export type Board = {
   teamIds?: string[];
   archived?: boolean;
   readOnly?: boolean;
+  publicForm?: import("./forms").PublicForm;
   formEnabled?: boolean;
   formKey?: string;
   createdAt: string;
   updatedAt: string;
 };
 export type Item = {
+  formResponse?: { submittedAt: string; answers: Record<string, string | number | boolean>; labels: Record<string, string> };
   responsiblePerson?: string;
   department?: string;
   meetingDate?: string;

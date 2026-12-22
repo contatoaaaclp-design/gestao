@@ -1,3 +1,4 @@
+import { columnText } from "../shared/columns";
 import { DB, HttpError } from "./db";
 import { type Actor } from "./auth";
 import { type Board, type Item, canAccess } from "../shared/model";
@@ -95,7 +96,7 @@ export async function discoveryPage(db: DB, actor: Actor, url: URL) {
       }
       const text = financial
         ? `${item.description} ${item.category} ${item.event}`
-        : `${item.name} ${item.description} ${item.values?.notes ?? ""}`;
+        : `${item.name} ${item.description} ${Object.values(item.values ?? {}).join(" ")} ${board.columns.map(c => columnText(c, item.values?.[c.id])).join(" ")}`;
       if (normalize(text).includes(query))
         items.push({
           id: item.id,

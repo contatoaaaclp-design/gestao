@@ -64,7 +64,12 @@ export function Portfolio() {
         autorizados, sem depender das páginas abertas na tabela.
       </p>
       {data.length ? (
-        <div className="table-scroll">
+        <div
+          className="table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="Indicadores dos quadros"
+        >
           <table className="portfolio-table">
             <thead>
               <tr>

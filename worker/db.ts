@@ -167,6 +167,10 @@ export class DB {
       nextPageToken: d?.nextPageToken ?? "",
     };
   }
+  async versionedPage<T>(path: string, n = 100, pageToken = "") {
+    const d = await this.request("/" + path + `?pageSize=${n}` + (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : ""));
+    return { items: (d?.documents ?? []).map((doc: any) => ({ data: object(doc.fields ?? {}) as T, updateTime: String(doc.updateTime) })), nextPageToken: String(d?.nextPageToken ?? "") };
+  }
   async set(path: string, value: object) {
     await this.request("/" + path, {
       method: "PATCH",
@@ -174,6 +178,12 @@ export class DB {
         fields: fields(value as Record<string, unknown>),
       }),
     });
+  }
+  async removeWithAudit(path: string, auditPath: string, audit: object, updateTime?: string) {
+    await this.request(":commit", { method: "POST", body: JSON.stringify({ writes: [
+      { delete: this.name(path), ...(updateTime ? { currentDocument: { updateTime } } : {}) },
+      { update: { name: this.name(auditPath), fields: fields(audit as Record<string, unknown>) }, currentDocument: { exists: false } },
+    ] }) });
   }
   async remove(path: string) {
     await this.request("/" + path, { method: "DELETE" });
@@ -213,6 +223,46 @@ export class DB {
     return (result ?? [])
       .filter((x: any) => x.document)
       .map((x: any) => object(x.document.fields ?? {}));
+  }
+  async queryPage<T>(
+    path: string,
+    filters: { field: string; value: unknown }[],
+    n = 30,
+    cursor = "",
+  ): Promise<{ items: T[]; next: string }> {
+    let after: { date: string; id: string } | undefined;
+    if (cursor) {
+      try {
+        after = JSON.parse(atob(cursor));
+        if (!after || typeof after.date !== "string" || !Number.isFinite(Date.parse(after.date)) ||
+          typeof after.id !== "string" || !/^[\w-]{1,180}$/.test(after.id)) throw Error();
+      } catch { throw new HttpError(400, "Cursor inválido."); }
+    }
+    const segments = path.split("/"), collectionId = segments.pop()!;
+    const fieldFilters = filters.map(f => ({ fieldFilter: {
+      field: { fieldPath: f.field }, op: "EQUAL", value: encode(f.value),
+    } }));
+    const data = await this.request("/" + segments.join("/") + ":runQuery", {
+      method: "POST",
+      body: JSON.stringify({ structuredQuery: {
+        from: [{ collectionId }],
+        where: fieldFilters.length === 1 ? fieldFilters[0] : { compositeFilter: { op: "AND", filters: fieldFilters } },
+        orderBy: [
+          { field: { fieldPath: "createdAt" }, direction: "DESCENDING" },
+          { field: { fieldPath: "__name__" }, direction: "DESCENDING" },
+        ],
+        ...(after ? { startAt: { before: false, values: [
+          { stringValue: after.date }, { referenceValue: this.name(path + "/" + after.id) },
+        ] } } : {}),
+        limit: n + 1,
+      } }),
+    });
+    const rows = (data ?? []).filter((x: any) => x.document).map((x: any) => ({
+      ...object(x.document.fields ?? {}), id: x.document.name.split("/").pop(),
+    }));
+    const items = rows.slice(0, n), last = items.at(-1);
+    return { items: items as T[], next: rows.length > n && last
+      ? btoa(JSON.stringify({ date: last.createdAt, id: last.id })) : "" };
   }
   // Stable document-name cursor survives inserts/deletes between scheduler runs.
   async scan<T>(path: string, n: number, after = ""): Promise<T[]> {

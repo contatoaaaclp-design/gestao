@@ -1,48 +1,51 @@
+import { initializeApp } from "firebase/app";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
+import {
+  collection,
+  doc,
+  documentId,
+  getFirestore,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  startAfter,
+} from "firebase/firestore";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
-import { initializeApp } from "firebase/app";
 import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  onAuthStateChanged,
-  signOut,
-  type User,
-} from "firebase/auth";
-import {
-  getFirestore,
-  collection,
-  onSnapshot,
-  query,
-  orderBy,
-  limit,
-  where,
-  or,
-  doc,
-} from "firebase/firestore";
-import {
+  canAccess,
+  canEditBoard,
+  canEditItem,
+  dependsOnCycle,
+  type Activity,
+  type Attachment,
+  type Automation,
   type Board,
+  type Comment,
   type Item,
   type Member,
-  type Team,
-  type Comment,
-  type Automation,
-  type Document as WorkDocument,
-  type Activity,
-  type Proposal,
   type Notification,
-  type Attachment,
-  canAccess,
-  canEditItem,
-  canEditBoard,
-  dependsOnCycle,
+  type Proposal,
+  type Team,
+  type Document as WorkDocument,
 } from "../shared/model";
-import { seed, demoMembers } from "./seed";
+import { clearDrafts, draftStorage } from "./drafts";
+import { subscribePages } from "./paged-subscription";
+import { demoMembers, seed } from "./seed";
 type Collections = {
   boards: Board;
   items: Item;
@@ -79,7 +82,7 @@ const firebaseConfig = {
 export const configured = !!firebaseConfig.apiKey && !!firebaseConfig.projectId;
 const app = configured ? initializeApp(firebaseConfig) : undefined;
 const auth = app ? getAuth(app) : undefined;
-const db = app ? getFirestore(app) : undefined;
+export const db = app ? getFirestore(app) : undefined;
 const storageKey = "gestao-demo-v1";
 function initialDemo(): State {
   try {
@@ -99,8 +102,9 @@ type Context = {
   error: string;
   activeBoard: string;
   setActiveBoard: (id: string) => void;
-  pageSize: number;
-  more: () => void;
+  itemsLoading: boolean;
+  boardsLoading: boolean;
+  itemsError: string;
   enterDemo: () => void;
   login: () => Promise<void>;
   logout: () => Promise<void>;
@@ -119,20 +123,44 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [loading, setLoading] = useState(configured),
     [error, setError] = useState(""),
     [activeBoard, setActiveBoard] = useState(""),
-    [pageSize, setPageSize] = useState(100),
     [revision, setRevision] = useState(0);
+  const [boardsLoading, setBoardsLoading] = useState(true);
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  const [itemLoad, setItemLoad] = useState({
+    boardId: "",
+    loading: true,
+    error: "",
+  });
   const member = demo
     ? demoMembers[0]
     : state.members.find((m) => m.id === user?.uid);
   useEffect(() => {
-    if (!demo && user) api("/session", {method:"POST"}).then(()=>setRevision(n=>n+1)).catch(()=>{/* invitation error is shown by the access screen */});
-  }, [user?.uid,demo]);
+    if (!demo && user)
+      api("/session", { method: "POST" })
+        .then(() => setRevision((n) => n + 1))
+        .catch(() => {
+          /* invitation error is shown by the access screen */
+        });
+  }, [user?.uid, demo]);
   useEffect(() => {
-    if (auth)
+    if (auth) {
+      let priorUid = auth.currentUser?.uid;
       return onAuthStateChanged(auth, (u) => {
+        if (priorUid && priorUid !== u?.uid) clearDrafts(draftStorage());
+        priorUid = u?.uid;
         setUser(u);
         setLoading(false);
       });
+    }
   }, []);
   useEffect(() => {
     if (demo) {
@@ -200,19 +228,72 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ];
     let disposed = false;
     const boardOffs: (() => void)[] = [];
-    const loadProposals = async () => { try { const [proposals,notifications] = await Promise.all([api<Proposal[]>("/proposals"),api<Notification[]>("/notifications")]); if (!disposed) setState(old => ({...old,proposals,notifications})); } catch { /* access errors already surfaced by board subscriptions */ } };
-    api<Board[]>("/boards").then(boards => {
-      if (disposed) return;
-      const allowed = new Set(boards.map(b=>b.id));
-      setState(old=>({...old,boards,items:old.items.filter(i=>allowed.has(i.boardId)),comments:old.comments.filter(i=>allowed.has(i.boardId)),documents:old.documents.filter(i=>allowed.has(i.boardId)),activities:old.activities.filter(i=>allowed.has(i.boardId)),attachments:old.attachments.filter(i=>allowed.has(i.boardId)),automations:old.automations.filter(i=>allowed.has(i.boardId))}));
-      for (const board of boards) boardOffs.push(onSnapshot(doc(db!,"boards",board.id), snapshot=>{
-        if(snapshot.exists()) setState(old=>({...old,boards:old.boards.map(b=>b.id===board.id?({...snapshot.data(),id:snapshot.id} as Board):b)}));
-      },()=>setState(old=>({...old,boards:old.boards.filter(b=>b.id!==board.id),items:old.items.filter(i=>i.boardId!==board.id)}))));
-    }).catch(fail);
+    const loadProposals = async () => {
+      try {
+        const [proposals, notifications] = await Promise.all([
+          api<Proposal[]>("/proposals"),
+          api<Notification[]>("/notifications"),
+        ]);
+        if (!disposed)
+          setState((old) => ({ ...old, proposals, notifications }));
+      } catch {
+        /* access errors already surfaced by board subscriptions */
+      }
+    };
+    setBoardsLoading(true);
+    api<Board[]>("/boards")
+      .then((boards) => {
+        if (disposed) return;
+        setBoardsLoading(false);
+        const allowed = new Set(boards.map((b) => b.id));
+        setState((old) => ({
+          ...old,
+          boards,
+          items: old.items.filter((i) => allowed.has(i.boardId)),
+          comments: old.comments.filter((i) => allowed.has(i.boardId)),
+          documents: old.documents.filter((i) => allowed.has(i.boardId)),
+          activities: old.activities.filter((i) => allowed.has(i.boardId)),
+          attachments: old.attachments.filter((i) => allowed.has(i.boardId)),
+          automations: old.automations.filter((i) => allowed.has(i.boardId)),
+        }));
+        for (const board of boards)
+          boardOffs.push(
+            onSnapshot(
+              doc(db!, "boards", board.id),
+              (snapshot) => {
+                if (snapshot.exists())
+                  setState((old) => ({
+                    ...old,
+                    boards: old.boards.map((b) =>
+                      b.id === board.id
+                        ? ({ ...snapshot.data(), id: snapshot.id } as Board)
+                        : b,
+                    ),
+                  }));
+              },
+              () =>
+                setState((old) => ({
+                  ...old,
+                  boards: old.boards.filter((b) => b.id !== board.id),
+                  items: old.items.filter((i) => i.boardId !== board.id),
+                })),
+            ),
+          );
+      })
+      .catch((e) => {
+        if (!disposed) {
+          setBoardsLoading(false);
+          fail(e);
+        }
+      });
     void loadProposals();
-    const timer = setInterval(loadProposals,60000);
-    return () => { disposed=true;clearInterval(timer);offs.forEach(off=>off());boardOffs.forEach(off=>off()); };
-
+    const timer = setInterval(loadProposals, 60000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      offs.forEach((off) => off());
+      boardOffs.forEach((off) => off());
+    };
   }, [
     demo,
     member?.active,
@@ -222,32 +303,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
     JSON.stringify(member?.teamIds ?? []),
   ]);
   useEffect(() => {
-    setPageSize(100);
-  }, [activeBoard]);
-  useEffect(() => {
     if (demo || !db || !activeBoard || !member?.active) return;
-    const kinds = [
-      "items",
-      "comments",
-      "automations",
-      "documents",
-      "activities",
-      "attachments",
-    ] as const;
+    const kinds = ["automations", "documents"] as const;
     const offs = kinds.map((kind) => {
       const q = query(
         collection(db!, "boards", activeBoard, kind),
         orderBy(
-          kind === "items"
-            ? "updatedAt"
-            : kind === "automations"
-              ? "name"
-              : kind === "documents"
-                ? "updatedAt"
-                : "createdAt",
+          kind === "automations"
+            ? "name"
+            : kind === "documents"
+              ? "updatedAt"
+              : "createdAt",
           "desc",
         ),
-        limit(kind === "items" ? pageSize : 100),
+        limit(100),
       );
       return onSnapshot(
         q,
@@ -266,7 +335,57 @@ export function DataProvider({ children }: { children: ReactNode }) {
       );
     });
     return () => offs.forEach((off) => off());
-  }, [demo, activeBoard, member?.active, pageSize]);
+  }, [demo, activeBoard, member?.active, user?.uid]);
+  useEffect(() => {
+    if (demo || !db || !activeBoard || !member?.active) return;
+    setItemLoad({ boardId: activeBoard, loading: true, error: "" });
+    if (!online) {
+      setItemLoad({
+        boardId: activeBoard,
+        loading: false,
+        error: "Sem conexão. Reconecte-se para consultar o quadro completo.",
+      });
+      return;
+    }
+    return subscribePages<Item>(
+      (after, next, fail) =>
+        onSnapshot(
+          query(
+            collection(db!, "boards", activeBoard, "items"),
+            orderBy(documentId()),
+            ...(after ? [startAfter(after)] : []),
+            limit(100),
+          ),
+          { includeMetadataChanges: true },
+          (snapshot) => {
+            // Cached results alone cannot prove that a page is complete.
+            if (!snapshot.metadata.fromCache)
+              next(
+                snapshot.docs.map((d) => ({ ...d.data(), id: d.id }) as Item),
+              );
+          },
+          fail,
+        ),
+      (rows, complete) => {
+        if (complete)
+          setState((old) => ({
+            ...old,
+            items: [
+              ...old.items.filter((i) => i.boardId !== activeBoard),
+              ...rows,
+            ],
+          }));
+        setItemLoad({ boardId: activeBoard, loading: !complete, error: "" });
+      },
+      () =>
+        setItemLoad({
+          boardId: activeBoard,
+          loading: false,
+          error:
+            "Não foi possível carregar todos os itens. Tente novamente para consultar o quadro completo.",
+        }),
+    );
+  }, [demo, activeBoard, member?.active, user?.uid, revision, online]);
   const relationTargets = JSON.stringify([
     ...new Set(
       state.boards
@@ -306,26 +425,36 @@ export function DataProvider({ children }: { children: ReactNode }) {
       );
     return () => offs.forEach((off) => off());
   }, [demo, member?.active, relationTargets]);
-  async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-    if (!navigator.onLine)
-      throw Error(
-        "Sem conexão. Reconecte-se à internet para concluir esta operação.",
-      );
-    if (!user) throw Error("Entre com sua conta para usar esta integração.");
-    const token = await user.getIdToken();
-    const res = await fetch("/api/v1" + path, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...options.headers,
-      },
-    });
-    const body = (await res.json()) as { error?: string };
-    if (!res.ok) throw Error(body.error ?? "Falha na operação.");
-    if (options.method && options.method !== "GET" && (path.startsWith("/proposals/") || path.startsWith("/notifications/") || /^\/boards\/[^/]+$/.test(path))) setRevision(n=>n+1);
-    return body as T;
-  }
+  const api = useCallback(
+    async <T,>(path: string, options: RequestInit = {}): Promise<T> => {
+      if (!navigator.onLine)
+        throw Error(
+          "Sem conexão. Reconecte-se à internet para concluir esta operação.",
+        );
+      if (!user) throw Error("Entre com sua conta para usar esta integração.");
+      const token = await user.getIdToken();
+      const res = await fetch("/api/v1" + path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          ...options.headers,
+        },
+      });
+      const body = (await res.json()) as { error?: string };
+      if (!res.ok) throw Error(body.error ?? "Falha na operação.");
+      if (
+        options.method &&
+        options.method !== "GET" &&
+        (path.startsWith("/proposals/") ||
+          path.startsWith("/notifications/") ||
+          /^\/boards\/[^/]+$/.test(path))
+      )
+        setRevision((n) => n + 1);
+      return body as T;
+    },
+    [user],
+  );
   async function put<K extends keyof Collections>(
     kind: K,
     value: Collections[K],
@@ -339,8 +468,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           : state.boards.find((b) => b.id === v.boardId);
       if (board && !canAccess(board, member.id, member.role, member.teamIds))
         throw Error("Sem acesso a este quadro.");
-      if (kind === "items" && board && !canEditItem(board,value as Item,member)) throw Error("Demanda em modo de leitura.");
-      if (kind === "boards" && !canEditBoard(board!,member)) throw Error("Quadro em modo de leitura.");
+      if (
+        kind === "items" &&
+        board &&
+        !canEditItem(board, value as Item, member)
+      )
+        throw Error("Demanda em modo de leitura.");
+      if (kind === "boards" && !canEditBoard(board!, member))
+        throw Error("Quadro em modo de leitura.");
       if (kind === "items") {
         const item = value as Item;
         if (dependsOnCycle(state.items, item.id, item.dependencies))
@@ -397,11 +532,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         user,
         member,
         loading,
+        boardsLoading: !demo && boardsLoading,
         error,
         activeBoard,
         setActiveBoard,
-        pageSize,
-        more: () => setPageSize((n) => n + 100),
+        itemsLoading:
+          !demo && (itemLoad.boardId !== activeBoard || itemLoad.loading),
+        itemsError:
+          !demo && itemLoad.boardId === activeBoard ? itemLoad.error : "",
         enterDemo: () => {
           setState(initialDemo());
           setDemo(true);
@@ -426,6 +564,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         },
         logout: async () => {
           if (auth) await signOut(auth);
+          clearDrafts(draftStorage());
           setDemo(false);
           setState(empty);
           setError("");
@@ -433,7 +572,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         },
         put,
         api,
-        refresh: () => setRevision((n) => n + 1),
+        refresh: () => {
+          setError("");
+          setRevision((n) => n + 1);
+        },
       }}
     >
       {children}

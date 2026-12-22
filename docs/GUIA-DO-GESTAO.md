@@ -1,6 +1,6 @@
 # Guia do Farol: uso, configuração e pendências
 
-Conferido em **20/12/2026**, no código e na configuração de produção. As informações de contas e conexões abaixo retratam essa conferência e podem mudar após você usar o sistema.
+Documentação revisada em **21/12/2026** conforme o código e os registros de validação do projeto. O inventário inicial de contas e dados foi conferido em 20/12/2026; configurações posteriores têm suas datas indicadas abaixo. A revisão documental não representa uma nova verificação das contas reais.
 
 **Marca e endereço atualizados em 21/12/2026:** Farol, com logo monocromática no site e arte colorida no PWA. O endereço antigo redireciona para o novo, preservando caminhos e consultas. O novo hostname foi adicionado aos domínios autorizados do Firebase. O Worker continua chamado `gestao` para manter os segredos e o agendamento existentes. Instale o PWA a partir do novo endereço; instalações no domínio antigo pertencem à origem anterior.
 
@@ -17,7 +17,7 @@ O visual original roxo está ativo. A restauração do design preservou os quadr
 | Dados | 12 quadros, 6 equipes e 73 itens importados; reimportação sem duplicatas | Conferir responsáveis, diretorias, status e datas pendentes |
 | Acessos | Seis convites preparados; nenhum membro ativado na conferência | Entrar primeiro com a conta da mesa e depois com as diretorias |
 | PWA | Instalação, ícones, atualização e tela de reconexão implementados e testados em navegador | Instalar e conferir em um celular real |
-| Muse | API OpenAPI e fluxo de propostas implementados; nenhuma credencial criada | Gerar chave no Farol e cadastrar o conector no Muse |
+| Muse | API OpenAPI e fluxo de propostas implementados; validação completa com conta real pendente | Conferir a credencial e testar o conector no Muse |
 | Anexos | Supabase configurado em 21/12/2026; bucket privado, limite de 10 MB e segredos publicados | Usar a aba Arquivos de um item |
 | Gmail e Agenda | Conta Google conectada; consultas autenticadas de Gmail e Agenda verificadas em 21/12/2026 | Usar a Central de comunicação; envio e criação de eventos exigem confirmação |
 | Integração GitHub | Código implementado; credenciais OAuth ausentes e nenhuma conta conectada | Configurar somente se quiser sincronizar issues/PRs |
@@ -77,9 +77,12 @@ Alterações rápidas na tabela são enviadas ao servidor. Nos detalhes, use **S
 | Documentos | Guardar texto colaborativo ligado ao quadro | Editor de texto com salvamento; não substitui o Google Docs |
 | Comentários e menções | Registrar conversas e mencionar membros | A edição respeita as permissões da demanda |
 | Lixeira/arquivamento | Retirar itens do uso diário e restaurá-los | Arquivar não é apagar definitivamente o histórico |
-| Filtros, ordenação e busca | Encontrar demandas | A busca de tarefas cobre os dados carregados, não uma pesquisa global ilimitada |
+| Filtros e ordenação do quadro | Organizar as demandas carregadas | Carregue mais itens quando necessário |
+| Busca global | Encontrar nomes, descrições e notas em todos os quadros acessíveis, inclusive arquivo histórico | Digite pelo menos dois caracteres; a consulta é paginada no servidor e mostra resultados progressivos |
 
-As áreas **CRM e vendas**, **Desenvolvimento** e **Atendimento** continuam disponíveis. Os 73 itens atuais estão em quadros de trabalho. Se outra área estiver vazia, isso não significa que a importação falhou: não foram criados exemplos em produção. Um administrador pode criar quadros desses módulos quando houver uso real.
+As áreas **CRM e vendas**, **Desenvolvimento** e **Atendimento** estão implementadas, mas ficam ocultas por padrão na produção. A mesa pode ativá-las em **Configurações → Módulos na navegação**. Os 73 itens importados estão em quadros de trabalho; não foram criados exemplos nos outros módulos em produção. Ocultar um módulo preserva dados e permissões.
+
+O **Calendário** da navegação reúne prazos e reuniões dos quadros ativos acessíveis, com filtro por diretoria. Ele consulta todas as páginas no servidor e não inclui o arquivo histórico. Datas não preenchidas continuam ausentes; essa tela não consulta a agenda particular do Google.
 
 ### Minhas demandas e visão geral
 
@@ -101,9 +104,10 @@ A conferência da Agenda é manual nesse fluxo. O botão não cria eventos no Go
 
 ### Demandas recorrentes e automações
 
-- Em um item real já salvo, clique em **Salvar item como modelo reutilizável**. Depois abra **Modelos → Usar modelo**. A nova demanda não herda responsável ou datas presumidos. Isso reutiliza conteúdo; não é uma recorrência automática com calendário.
+- Em um item real já salvo, clique em **Salvar item como modelo reutilizável**. Depois abra **Modelos → Usar modelo** para criar uma demanda manualmente, sem responsável ou datas presumidos.
+- Para geração automática, na seção **Recorrência do modelo**, escolha frequência semanal, quinzenal ou mensal, primeira ocorrência e responsável opcional; marque **Gerar automaticamente** e clique em **Salvar recorrência**. A data da ocorrência vira o prazo da demanda. Desmarque a geração automática e salve para pausar. O recurso exige backend conectado e permissão de edição do quadro; não aparece na demonstração.
 - **Automatizar** configura regras de criação, mudança de status ou vencimento, com ações de notificação ou mudança de status. Há até dez regras por quadro e não há construtor geral de processos com várias etapas.
-- O servidor tem um agendamento a cada minuto, que alterna filas, integrações, prazos e automações. A rodada de prazos ocorre a cada quatro minutos e verifica até 25 tarefas, continuando do ponto salvo. Quadros vazios são atravessados na mesma rodada. A fila de automações atende até cinco eventos por rodada. Os lotes podem ser menores quando regras e alertas exigem mais chamadas ao banco; não há garantia de alerta no instante do vencimento. Os limites por rodada não substituem o acompanhamento do consumo total nos painéis do Firebase e da Cloudflare.
+- O servidor tem um agendamento a cada minuto, alternando oito fases: filas externas, integrações, prazos, automações, backup, expiração de propostas, Push e recorrências. A rodada de prazos ocorre a cada oito minutos e verifica até 25 tarefas, continuando do ponto salvo. Quadros vazios são atravessados na mesma rodada. A fila de automações atende até cinco eventos por rodada. Os lotes podem ser menores quando regras e alertas exigem mais chamadas ao banco; não há garantia de alerta no instante do vencimento. Os limites por rodada não substituem o acompanhamento do consumo total nos painéis do Firebase e da Cloudflare.
 
 ## 4. Conferir os dados importados
 
@@ -131,12 +135,12 @@ Campos de orçamento do arquivo original ficaram nos originais privados da mesa,
 
 ## 5. Conectar o Muse
 
-Conferência atual: a API está publicada, mas **nenhuma chave de conector foi criada** e a execução no seu Muse ainda não foi validada.
+A API está publicada; a execução completa no Muse ainda precisa de validação com a conta real. Confira em **Configurações → Conector Muse** se há credencial ativa; a existência de uma conexão anterior não comprova os fluxos novos de propostas e notificações.
 
 1. Entre no Farol com a conta autorizada.
 2. Abra **Configurações → Conector Muse**.
-3. Selecione os quadros que a credencial poderá enxergar. Comece com somente leitura.
-4. Clique em **Gerar credencial · 30 dias**. Guarde a chave no armazenamento seguro do Muse; ela aparece apenas uma vez no Farol.
+3. Escolha os quadros selecionados (fixos) ou todos os quadros acessíveis, inclusive futuros (dinâmico). O modo dinâmico acompanha as permissões atuais da sua conta.
+4. Escolha consulta, propostas com confirmação ou acesso completo (execução direta e exclusão). Defina validade de 30/90 dias, 1 ano ou sem expiração. Clique em **Gerar credencial** e guarde a chave no armazenamento seguro do Muse; ela aparece apenas uma vez no Farol.
 5. No Muse, peça a criação de um Custom Connector para a API abaixo e configure a autenticação Bearer pelo fluxo seguro de credenciais.
 
 ```text
@@ -146,13 +150,19 @@ Autenticação: Authorization: Bearer <credencial individual>
 
 O recurso de Custom Connector é documentado pela [Meta](https://www.meta.com/en-gb/help/superintelligence/1687253048996149/). A configuração concreta ainda deve ser concluída e testada na sua conta.
 
-Depois de consultar os quadros com sucesso, você pode gerar uma credencial com propostas. O fluxo é:
+Em **Consulta e propostas**, o fluxo continua:
 
 **Pedido no Muse → proposta pendente → revisão na Caixa de entrada → confirmação humana → alteração real.**
 
-O conector consulta itens, comentários e subtarefas; filtra por status, diretoria, conta responsável, prazo e vencidos. Propõe criação, atualização e comentário. Não exclui dados, muda permissões, envia e-mail nem aprova propostas. Notas e links são campos permitidos; valores arbitrários de colunas não são liberados como escrita geral.
+Em **Acesso completo**, o Muse executa diretamente e pode excluir dados, sem uma proposta pendente. O acesso vale para os dados operacionais dos quadros: configuração/colunas/grupos, itens, comentários, documentos, automações, modelos/recorrência, formulários públicos, anexos privados e lançamentos financeiros (estes somente pela mesa). Diretorias continuam limitadas aos quadros e demandas que sua conta pode editar; só a mesa com alcance dinâmico pode criar quadros. Históricos não são apagáveis. Gestão de usuários, criação de credenciais e aprovação de propostas continuam na sessão humana do Farol.
 
-Em **Revogar**, novas consultas daquela chave são bloqueadas e propostas pendentes não podem ser aprovadas com a origem revogada. Ao vencer os 30 dias, gere outra credencial e atualize o armazenamento seguro do Muse.
+Itens excluídos ficam na lixeira; quadros são arquivados e podem ser restaurados pelo fluxo existente. Comentários, documentos, automações, modelos e anexos podem ser removidos, registrando o autor no histórico. Lançamentos financeiros excluídos deixam de compor listas/somas, mantendo o registro para auditoria/backup.
+
+Peça ao Muse para atualizar/importar novamente o OpenAPI e consultar **GET /connector/permissions** antes de agir. As operações antigas de consulta e proposta continuam compatíveis. Valores de colunas na execução direta usam os mesmos validadores da interface; nas propostas, permanece o contrato Muse de campos permitidos.
+
+Em **Revogar**, novas chamadas daquela chave são bloqueadas e propostas pendentes não podem ser aprovadas com origem revogada. A opção **Sem expiração** também depende da conta ativa, das permissões atuais e da revogação na troca de gestão. Tokens existentes não são ampliados: gere uma nova credencial e atualize-a no Muse para usar as novas opções.
+
+Estas mudanças foram verificadas localmente; a configuração do conector e os fluxos com conta real precisam de validação após publicação.
 
 O Instagram não tem publicação integrada no Farol. Se você usar o vínculo externo do Muse com `@aaa_clp`, mantenha-o apenas na conta da mesa, conforme a regra de acesso definida.
 
@@ -238,6 +248,7 @@ O PWA usa a mesma conta, banco e permissões do site. Precisa de internet para o
 - **Backup JSON do quadro:** exporta o quadro selecionado e suas coleções.
 - **Exportar CSV:** exporta os itens do quadro; é útil para conferência e planilha.
 - **Configurações → Dados e arquivos:** exporta um backup geral dos quadros acessíveis.
+- **Backup agendado da mesa:** rotina mensal no servidor, com retenção de três cópias privadas e aviso após 35 dias sem cópia recente. A tela permite consultar e baixar os arquivos; cópias agendadas têm limite de 10 MB. Veja [backup e restauração](BACKUP-E-RESTAURACAO.md).
 
 Guarde cópias fora do computador e do repositório, com acesso adequado. O backup da mesa pode incluir informações financeiras e originais privados da importação.
 
@@ -262,13 +273,9 @@ Não confunda esses percentuais com monitoramento automático, bloqueio de gasto
 
 A hospedagem e o agendamento do aplicativo usam exclusivamente **Cloudflare Workers**.
 
-O fluxo GitHub atual executa testes; **um push no repositório não publica automaticamente na Cloudflare**. Para uma alteração de código já revisada:
+O fluxo GitHub publica alterações de código em **main** após os testes, pelo ambiente **production**, quando os segredos Cloudflare e as quatro variáveis públicas Firebase estão configurados. O fluxo completo de testes, deploy e criação do PR de registro foi confirmado em 21/12/2026. PRs e outras branches não publicam; pushes apenas de documentação também não iniciam deploy.
 
-```powershell
-Set-Location E:\monday
-npm run build
-npx wrangler deploy --strict
-```
+A tela **Sobre** mostra commit e data da versão. Após publicar, a CI abre um PR com o registro em STATUS; a aprovação e o merge são manuais. Para publicação manual, siga os testes e o comando com metadados em [DEPLOY.md](DEPLOY.md).
 
 Se estiver configurando credenciais pela primeira vez ou restaurando o ambiente, use o [guia Cloudflare/Firebase](CONFIGURAR-CLOUDFLARE-FIREBASE.md). `.env.local` é configuração local; preencher um segredo ali não o configura automaticamente no Worker publicado. Segredos já publicados são administrados na Cloudflare.
 
@@ -298,4 +305,4 @@ O site e o banco já estão preparados para começar pelos passos 1–5. As inte
 | Google/GitHub pede configuração de OAuth | Login no site ou autorização do repositório não configuram essas integrações |
 | Muse não consulta ou a proposta não pode ser confirmada | Escopo, quadros autorizados, validade/revogação da chave e acesso atual de seu titular |
 | Ainda vejo o tema antigo no PWA | Salve seu trabalho e aceite Atualizar aplicativo quando o aviso aparecer |
-| Alterei o GitHub, mas o site não mudou | O deploy Cloudflare é separado; a execução dos testes não publica o site |
+| Alterei o GitHub, mas o site não mudou | Confira se a alteração entrou em main, se inclui código e se check/deploy terminaram; confira configuração e eventual aprovação do ambiente production em DEPLOY.md |

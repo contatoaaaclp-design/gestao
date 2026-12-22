@@ -1,3 +1,4 @@
+import { credentialActive, credentialAllowsBoard, type ConnectorCredential } from "../shared/connector";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { DB, HttpError, digest, type Env } from "./db";
 import { canAccess, canEditBoard, canEditItem, type Item, type Board, type Member } from "../shared/model";
@@ -13,6 +14,7 @@ export type Actor = {
   scopes: string[];
   boardIds: string[];
   tokenId?: string;
+  boardScope?: "selected" | "all";
 };
 export async function firebaseIdentity(request: Request, env: Env) {
   const token = request.headers.get("Authorization")?.replace(/^Bearer /i, "");
@@ -43,18 +45,14 @@ export async function authenticate(
     scopes: string[] = [],
     boardIds: string[] = [],
     tokenId: string | undefined;
+  let boardScope: Actor["boardScope"] = "selected";
   const connector = !!token?.startsWith("gst_");
   if (connector) {
     tokenId = await digest(token!);
-    const entry = await db.get<{
-      userId: string;
-      scopes: string[];
-      boardIds: string[];
-      expiresAt: string;
-      revoked: boolean;
-    }>(`connectorTokens/${tokenId}`);
-    if (!entry || entry.revoked || entry.expiresAt <= new Date().toISOString())
-      throw new HttpError(401, "Conector expirado ou revogado.");
+    const entry = await db.get<ConnectorCredential>(`connectorTokens/${tokenId}`);
+    if (!credentialActive(entry)) throw new HttpError(401, "Conector expirado ou revogado.");
+    if (!entry) throw new HttpError(401, "Credencial indisponível.");
+    boardScope = entry.boardScope ?? "selected";
     uid = entry.userId;
     scopes = entry.scopes;
     boardIds = entry.boardIds;
@@ -63,14 +61,14 @@ export async function authenticate(
   }
   const member = await db.get<Member>(`members/${uid}`);
   if (!member?.active) throw new HttpError(403, "Acesso não liberado.");
-  return { uid, member, connector, scopes, boardIds, tokenId };
+  return { uid, member, connector, scopes, boardIds, tokenId, boardScope };
 }
 export async function boardAccess(db: DB, actor: Actor, boardId: string) {
   const board = await db.get<Board>(`boards/${boardId}`);
   if (
     !board ||
     !canAccess(board, actor.uid, actor.member.role, actor.member.teamIds) ||
-    (actor.connector && !actor.boardIds.includes(boardId))
+    (actor.connector && !credentialAllowsBoard(actor, boardId))
   )
     throw new HttpError(403, "Sem acesso a este quadro.");
   return board;
@@ -92,4 +90,8 @@ export function admin(actor: Actor) {
       403,
       "Apenas administradores podem executar esta ação.",
     );
+}
+
+export function operational(actor: Actor) {
+  if (actor.connector && !actor.scopes.includes("write")) throw new HttpError(403, "A credencial exige propostas; execução direta não autorizada.");
 }

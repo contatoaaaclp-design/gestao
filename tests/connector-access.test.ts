@@ -1,0 +1,148 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { authenticate, boardAccess, type Actor } from "../worker/auth";
+import { createCredential } from "../worker/credentials";
+import { route } from "../worker/index";
+import { credentialActive } from "../shared/connector";
+import { newItem, type Board, type Member } from "../shared/model";
+import { DB, digest, type Env } from "../worker/db";
+import { openapi } from "../worker/openapi";
+import { approveProposal } from "../worker/operations";
+
+const board: Board = { id: "esportes", name: "Esportes", description: "", module: "work", color: "#176b83", workspace: "Marine", groups: ["Novos"], columns: [], visibility: "private", memberIds: [], teamIds: ["esportes"], accessPolicy: "department", department: "Esportes", createdAt: "2026-12-01", updatedAt: "2026-12-01" };
+const member: Member = { id: "mesa", name: "Mesa", email: "mesa@example.test", role: "admin", active: true, capacity: 40 };
+const session: Actor = { uid: member.id, member, connector: false, scopes: [], boardIds: [] };
+const secret = "gst_test-token";
+let tokenId: string, records: Map<string, any>, db: DB;
+const env = { APP_ORIGIN: "https://farol.test" } as Env;
+beforeEach(async () => {
+  tokenId = await digest(secret);
+  records = new Map<string, any>([["boards/esportes", structuredClone(board)], ["members/mesa", structuredClone(member)], [`connectorTokens/${tokenId}`, { id: tokenId, name: "Muse", userId: "mesa", scopes: ["read", "propose", "write", "delete"], boardScope: "all", boardIds: [], expiresAt: null, revoked: false }]]);
+  db = new DB(env);
+  vi.spyOn(DB.prototype, "get").mockImplementation(async p => structuredClone(records.get(p) ?? null));
+  vi.spyOn(DB.prototype, "set").mockImplementation(async (p, value) => { records.set(p, structuredClone(value)); });
+  vi.spyOn(DB.prototype, "versioned").mockImplementation(async p => records.has(p) ? { data: structuredClone(records.get(p)), updateTime: "v1" } : null);
+  vi.spyOn(DB.prototype, "commit").mockImplementation(async writes => { for (const w of writes) records.set(w.path, structuredClone(w.data)); });
+  vi.spyOn(DB.prototype, "remove").mockImplementation(async p => { records.delete(p); });
+  vi.spyOn(DB.prototype, "removeWithAudit").mockImplementation(async (p, a, value) => { records.delete(p); records.set(a, structuredClone(value)); });
+  const rows = (p: string) => [...records].filter(([key]) => key.startsWith(p + "/") && !key.slice(p.length + 1).includes("/")).map(([, value]) => structuredClone(value));
+  vi.spyOn(DB.prototype, "page").mockImplementation(async p => ({ items: rows(p), nextPageToken: "" }));
+  vi.spyOn(DB.prototype, "list").mockImplementation(async (p, n = 100) => rows(p).slice(0, n));
+  vi.spyOn(DB.prototype, "query").mockImplementation(async (p, filters = []) => rows(p).filter(row => filters.every(f => row[f.field] === f.value)));
+});
+afterEach(() => vi.restoreAllMocks());
+function request(path: string, method = "GET", input?: object) {
+  return new Request("https://farol.test/api/v1" + path, { method, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, ...(input ? { body: JSON.stringify(input) } : {}) });
+}
+async function call(path: string, method = "GET", input?: object) { return route(request(path, method, input), env); }
+
+it("cria credencial sem expiração e preserva 30 dias/quadros fixos como padrão legado", async () => {
+  const permanent = await createCredential(db, session, { name: "Muse institucional", boardScope: "all", scopes: ["read", "write", "delete"], expiresInDays: null });
+  const stored = records.get(`connectorTokens/${await digest(permanent.token)}`);
+  expect(stored).toMatchObject({ expiresAt: null, boardScope: "all", boardIds: [], userId: "mesa" });
+  expect(JSON.stringify(stored)).not.toContain(permanent.token);
+  const legacy = await createCredential(db, session, { name: "Leitura", boardIds: ["esportes"], scopes: ["read"] });
+  expect(Date.parse(legacy.expiresAt!) - Date.now()).toBeGreaterThan(29 * 86400000);
+  expect(records.get(`connectorTokens/${await digest(legacy.token)}`).boardScope).toBe("selected");
+});
+it("credenciais permanentes continuam revogáveis e dependem da conta ativa", async () => {
+  expect((await authenticate(request("/connector/permissions"), env, db)).boardScope).toBe("all");
+  records.get(`connectorTokens/${tokenId}`).revoked = true;
+  await expect(call("/connector/permissions")).rejects.toMatchObject({ status: 401 });
+  records.get(`connectorTokens/${tokenId}`).revoked = false;
+  records.get("members/mesa").active = false;
+  await expect(call("/connector/permissions")).rejects.toMatchObject({ status: 403 });
+  expect(credentialActive({ revoked: false, expiresAt: "2000-01-01T00:00:00Z" })).toBe(false);
+  expect(credentialActive({ revoked: false, expiresAt: undefined } as any)).toBe(false);
+});
+it("all inclui quadros futuros; selected mantém a restrição e conta rebaixada perde acesso", async () => {
+  records.set("boards/futuro", { ...board, id: "futuro", accessPolicy: "mesa" });
+  const actor = await authenticate(request("/connector/boards"), env, db);
+  await expect(boardAccess(db, actor, "futuro")).resolves.toMatchObject({ id: "futuro" });
+  expect((await (await call("/connector/boards")).json() as any).boards.map((b: Board) => b.id)).toContain("futuro");
+  records.get(`connectorTokens/${tokenId}`).boardScope = "selected";
+  records.get(`connectorTokens/${tokenId}`).boardIds = ["esportes"];
+  await expect(call("/connector/boards/futuro")).rejects.toMatchObject({ status: 403 });
+  records.get(`connectorTokens/${tokenId}`).boardScope = "all";
+  records.set("members/mesa", { ...member, role: "member", department: "Esportes", teamIds: ["esportes"] });
+  await expect(call("/connector/boards/futuro")).rejects.toMatchObject({ status: 403 });
+});
+it.each([["read"], ["read", "propose"]])("consulta/propostas não ganham execução direta: %j", async (...scopes) => {
+  records.get(`connectorTokens/${tokenId}`).scopes = scopes;
+  await expect(call("/connector/boards/esportes/items", "POST", { name: "Invasão" })).rejects.toMatchObject({ status: 403 });
+  await expect(call("/connector/boards/esportes", "DELETE")).rejects.toMatchObject({ status: 403 });
+});
+it("mesa com all cria quadro, cria/edita/exclui item diretamente e arquiva quadro", async () => {
+  const created = await call("/connector/boards", "POST", { ...board, name: "Quadro novo" });
+  expect(created.status).toBe(201);
+  const newBoard = await created.json() as Board;
+  expect(newBoard.id).not.toBe(board.id);
+  const itemResponse = await call(`/connector/boards/${newBoard.id}/items`, "POST", { name: "Uniforme", values: { anyTextColumn: "M" } });
+  expect(itemResponse.status).toBe(201);
+  const item = await itemResponse.json() as ReturnType<typeof newItem>;
+  expect((await (await call(`/connector/boards/${newBoard.id}/items/${item.id}`, "PATCH", { name: "Uniforme M", description: "Pedido" })).json() as any).name).toBe("Uniforme M");
+  await call(`/connector/boards/${newBoard.id}/items/${item.id}`, "DELETE");
+  expect(records.get(`boards/${newBoard.id}/items/${item.id}`).deleted).toBe(true);
+  await call(`/connector/boards/${newBoard.id}`, "DELETE");
+  expect(records.get(`boards/${newBoard.id}`).archived).toBe(true);
+  expect([...records.keys()].some(p => p.startsWith("proposals/"))).toBe(false);
+});
+it("diretorias não criam quadros e tokens selecionados não escapam para novos quadros", async () => {
+  records.get(`connectorTokens/${tokenId}`).boardScope = "selected";
+  records.get(`connectorTokens/${tokenId}`).boardIds = [board.id];
+  await expect(call("/connector/boards", "POST", board)).rejects.toMatchObject({ status: 403 });
+  await expect(call("/connector/boards/new-board", "PUT", board)).rejects.toMatchObject({ status: 403 });
+  records.get(`connectorTokens/${tokenId}`).boardScope = "all";
+  records.set("members/mesa", { ...member, role: "member", department: "Esportes", teamIds: ["esportes"] });
+  await expect(call("/connector/boards", "POST", board)).rejects.toMatchObject({ status: 403 });
+  expect((await (await call("/connector/permissions")).json() as any).canCreateBoards).toBe(false);
+});
+it("escopo write sem delete não exclui nem arquiva por outro método", async () => {
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "write"];
+  const item = { ...newItem(board.id, "Pedido"), id: "pedido" }; records.set("boards/esportes/items/pedido", item);
+  await expect(call("/connector/boards/esportes/items/pedido", "DELETE")).rejects.toMatchObject({ status: 403 });
+  await expect(call("/connector/boards/esportes/items/pedido", "PATCH", { archived: true })).rejects.toMatchObject({ status: 403 });
+  await expect(call("/connector/boards/esportes", "PATCH", { archived: true })).rejects.toMatchObject({ status: 403 });
+  await expect(call("/connector/boards/esportes/columns/c/options/o", "POST", { action: "delete" })).rejects.toMatchObject({ status: 403 });
+});
+it("diretoria edita suas demandas, sem acesso ao Financeiro ou de outra diretoria", async () => {
+  records.set("members/mesa", { ...member, role: "member", department: "Esportes", teamIds: ["esportes"] });
+  records.set("boards/shared", { ...board, id: "shared", accessPolicy: "shared", visibility: "team" });
+  records.set("boards/shared/items/eventos", { ...newItem("shared", "Evento"), id: "eventos", department: "Eventos" });
+  await expect(call("/connector/boards/shared/items/eventos", "PATCH", { name: "Trocar" })).rejects.toMatchObject({ status: 403 });
+  records.set("boards/gestao-financeiro", { ...board, id: "gestao-financeiro", accessPolicy: "mesa" });
+  await expect(call("/connector/boards/gestao-financeiro/finance")).rejects.toMatchObject({ status: 403 });
+  expect((await call("/connector/boards/esportes/items", "POST", { name: "Treino" })).status).toBe(201);
+});
+it("exclui automação com auditoria atômica e bloqueia credenciais/autoaprovação via token", async () => {
+  records.set("boards/esportes/automations/a", { id: "a", boardId: "esportes", name: "Rotina", enabled: true });
+  await call("/connector/boards/esportes/automations/a", "DELETE");
+  expect(records.has("boards/esportes/automations/a")).toBe(false);
+  expect(db.removeWithAudit).toHaveBeenCalled();
+  await expect(call("/connector/tokens", "POST", { name: "Escapar" })).rejects.toMatchObject({ status: 403 });
+  await expect(call("/proposals/test/approve", "POST", {})).rejects.toMatchObject({ status: 403 });
+});
+it("OpenAPI mantém endpoints/operações legados e documenta a execução direta", () => {
+  const spec = openapi("https://farol.test");
+  expect(spec.paths["/connector/boards"].get.operationId).toBe("listBoards");
+  expect(spec.paths["/connector/proposals"].post.operationId).toBe("proposeChange");
+  expect(spec.paths["/connector/boards/{boardId}/items/{itemId}"].delete.description).toContain("delete");
+  expect(spec.paths["/connector/boards"].post.requestBody.content["application/json"].schema.properties.columns).toBeDefined();
+  const ids = Object.values(spec.paths).flatMap(p => Object.values(p).map((op: any) => op.operationId));
+  expect(new Set(ids).size).toBe(ids.length);
+});
+it("credencial permanente com all continua propondo e só altera após aprovação humana", async () => {
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  const proposal = await (await call("/connector/proposals", "POST", { boardId: board.id, action: "create", idempotencyKey: "permanent-proposal", payload: { name: "Aprovação necessária" } })).json() as any;
+  expect(records.has(`boards/${board.id}/items/${proposal.itemId}`)).toBe(false);
+  await approveProposal(db, session, proposal.id, true);
+  expect(records.get(`boards/${board.id}/items/${proposal.itemId}`).name).toBe("Aprovação necessária");
+  expect(records.get(`proposals/${proposal.id}`).state).toBe("approved");
+});
+it("exclusão financeira preserva auditoria e deixa de compor a listagem", async () => {
+  const financial = { ...board, id: "marine-financeiro", accessPolicy: "mesa" };
+  records.set("boards/marine-financeiro", financial);
+  await call("/connector/boards/marine-financeiro/finance/entrada", "PUT", { date: "2026-12-22", description: "Inscrição", direction: "entrada", amountCents: 1000, category: "Eventos", event: "Copa", department: "Esportes", payment: "Pix", receipt: "" });
+  await call("/connector/boards/marine-financeiro/finance/entrada", "DELETE");
+  expect(records.get("boards/marine-financeiro/finance/entrada")).toMatchObject({ amountCents: 1000, deleted: true });
+  expect((await (await call("/connector/boards/marine-financeiro/finance")).json() as any).items).toEqual([]);
+});

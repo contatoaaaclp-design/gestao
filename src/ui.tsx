@@ -47,13 +47,18 @@ export function Modal({
   children,
   close,
   wide = false,
+  returnFocus,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   wide?: boolean;
+  returnFocus?: HTMLElement | null;
 }) {
   const dialogRef = useRef<HTMLElement>(null);
+  const priorFocusRef = useRef(
+    returnFocus ?? (document.activeElement as HTMLElement | null),
+  );
   const closeRef = useRef(close);
   closeRef.current = close;
   useEffect(() => {
@@ -66,7 +71,7 @@ export function Modal({
         closeRef.current();
     };
     window.addEventListener("keydown", listener);
-    const prior = document.activeElement as HTMLElement | null;
+    const prior = priorFocusRef.current;
     const dialog = dialogRef.current;
     const focusable = () =>
       Array.from(
@@ -96,7 +101,7 @@ export function Modal({
     return () => {
       window.removeEventListener("keydown", listener);
       dialog?.removeEventListener("keydown", trap);
-      prior?.focus();
+      if (prior?.isConnected) prior.focus();
     };
   }, []);
   return (
@@ -140,7 +145,7 @@ export function Empty({
   );
 }
 export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
-  const colors = ["#7464ed", "#dc7358", "#239e91", "#427ccb"];
+  const colors = ["#6b5cdb", "#a95844", "#1b7c72", "#3c70b7"];
   const n = Array.from(name).reduce((a, c) => a + c.charCodeAt(0), 0);
   return (
     <span

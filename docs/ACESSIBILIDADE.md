@@ -1,8 +1,8 @@
 # Acessibilidade automatizada
 
-`npm run test:a11y` executa axe com Playwright, seguindo a [integração documentada pelo Playwright](https://playwright.dev/docs/accessibility-testing), nos perfis desktop e celular. Verifica WCAG 2 A/AA e 2.1 A/AA, bloqueando a CI quando há violações de impacto `critical`, conforme o escopo solicitado.
+`npm run test:a11y` executa axe com Playwright, seguindo a [integração documentada pelo Playwright](https://playwright.dev/docs/accessibility-testing), nos perfis desktop e celular. Verifica WCAG 2 A/AA e 2.1 A/AA, bloqueando a CI quando há violações de impacto `critical` ou `serious`.
 
-São 12 telas: página pública, quadro, visão geral, meu trabalho, calendário consolidado, caixa de entrada, equipe/Configurações, conector Muse, dados/arquivos, módulos, Sobre e Financeiro. Os cenários usam dados locais de demonstração para não depender de contas reais. Os formulários que exigem sessão Firebase (passagem de gestão, ativação Push e registro financeiro) ainda exigem conferência manual autenticada; as permissões de servidor possuem testes próprios.
+São 18 telas, em 36 combinações de tela/perfil: página pública, quadro, visão geral, meu trabalho, calendário consolidado, caixa de entrada, equipe/Configurações, conector Muse, dados/arquivos, módulos, Sobre, Financeiro, Kanban, Gantt, painel, carga de trabalho, documentos e detalhes do item. Os cenários usam dados locais de demonstração para não depender de contas reais. Os formulários que exigem sessão Firebase (passagem de gestão, ativação Push e registro financeiro) ainda exigem conferência manual autenticada; as permissões de servidor possuem testes próprios. A suíte e2e também verifica o ciclo de foco do diálogo e a recuperação de uma falha no carregamento da tela.
 
 Relatórios completos são escritos em `accessibility-test-results/…/axe-result.json` e anexados à execução. A CI guarda `accessibility-results` por sete dias mesmo quando a suíte falha, incluindo achados não críticos para acompanhamento. O job de deploy depende da aprovação dessa verificação. Não há exclusão de elementos nem desativação de regras de varredura.
 

@@ -4,6 +4,7 @@ import { generateKeyPair, exportPKCS8 } from "jose";
 import { DB, type Env } from "../worker/db";
 import { saveItem } from "../worker/operations";
 import { restoreBackup } from "../scripts/restore";
+import { subscribePages } from "../src/paged-subscription";
 import { type Board, type Member } from "../shared/model";
 import {
   initializeTestEnvironment,
@@ -21,6 +22,10 @@ import {
   or,
   orderBy,
   getDocs,
+  documentId,
+  limit,
+  startAfter,
+  onSnapshot,
 } from "firebase/firestore";
 let env: RulesTestEnvironment;
 const emulatorPort = Number(process.env.FIRESTORE_EMULATOR_HOST?.split(":").at(-1) ?? 8080);
@@ -107,6 +112,26 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => {
   await env?.cleanup();
+});
+it("protege respostas, anexos e categorias em todas as camadas de leitura direta", async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "boards/design/items/form-response"), { id: "form-response", boardId: "design", values: { sport: "Natação", tags: '["Pago"]', amount: 30 }, formResponse: { answers: { email: "ana@example.test" } } });
+    await setDoc(doc(db, "boards/design/attachments/form-file"), { id: "form-file", boardId: "design", itemId: "form-response", path: "design/private-proof" });
+    await setDoc(doc(db, "forms/private-link"), { boardId: "design", enabled: true });
+    await setDoc(doc(db, "formStats/design"), { count: 1 });
+  });
+  const ana = env.authenticatedContext("ana").firestore();
+  const bruno = env.authenticatedContext("bruno").firestore();
+  const anonymous = env.unauthenticatedContext().firestore();
+  for (const path of ["boards/design/items/form-response", "boards/design/attachments/form-file"]) {
+    await assertSucceeds(getDoc(doc(ana, path)));
+    await assertFails(getDoc(doc(bruno, path)));
+    await assertFails(getDoc(doc(anonymous, path)));
+    await assertFails(setDoc(doc(ana, path), { values: { amount: 999 } }));
+  }
+  for (const path of ["forms/private-link", "formStats/design"])
+    for (const db of [ana, bruno, anonymous]) await assertFails(getDoc(doc(db, path)));
 });
 it("executa gravação, precondições e agregação usando o transporte REST real", async () => {
   const originalFetch = globalThis.fetch;
@@ -212,6 +237,22 @@ it("executa gravação, precondições e agregação usando o transporte REST re
     );
     expect(summary.count).toBe(1);
     expect(summary.estimate).toBe(4);
+    const date = "2026-12-22T12:00:00.000Z";
+    await db.commit(Array.from({ length: 45 }, (_, n) => ({
+      path: `boards/wire/comments/c-${String(n).padStart(3, "0")}`,
+      data: { itemId: "rest-item", text: `Comentário ${n}`, createdAt: date },
+    })));
+    await db.set("boards/wire/comments/unrelated", { itemId: "other-item", text: "Outra tarefa", createdAt: date });
+    const first = await db.queryPage<{ id: string }>("boards/wire/comments", [{ field: "itemId", value: "rest-item" }]);
+    const second = await db.queryPage<{ id: string }>("boards/wire/comments", [{ field: "itemId", value: "rest-item" }], 30, first.next);
+    expect(first.items).toHaveLength(30);
+    expect(second.items).toHaveLength(15);
+    expect(second.next).toBe("");
+    expect(new Set([...first.items, ...second.items].map(row => row.id)).size).toBe(45);
+    expect(second.items.at(-1)?.id).toBe("c-000");
+    await db.removeWithAudit("boards/wire/comments/unrelated", "boards/wire/activities/api-delete", { id: "api-delete", itemId: "other-item", text: "Comentário excluído pela API", author: member.name });
+    expect(await db.get("boards/wire/comments/unrelated")).toBeNull();
+    expect((await db.get<any>("boards/wire/activities/api-delete"))?.author).toBe(member.name);
     await db.remove("boards/wire");
     // A new, isolated target collection is empty before restoration.
     const prefix=`restoreTests/${crypto.randomUUID()}/`;
@@ -228,6 +269,33 @@ it("executa gravação, precondições e agregação usando o transporte REST re
   }
 });
 describe("isolamento de dados Firestore", () => {
+  it("pagina mais de 100 itens com cursor por ID e mantém o isolamento", async () => {
+    await env.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await Promise.all(Array.from({ length: 105 }, (_, n) => setDoc(
+        doc(db, "boards/private/items/" + `page-${String(n).padStart(3, "0")}`),
+        { name: `Tarefa ${n}` },
+      )));
+    });
+    const db = env.authenticatedContext("ana").firestore();
+    const items = collection(db, "boards/private/items");
+    const first = await getDocs(query(items, orderBy(documentId()), limit(100)));
+    const second = await getDocs(query(items, orderBy(documentId()), startAfter(first.docs.at(-1)!.id), limit(100)));
+    expect(first.size).toBe(100);
+    expect(second.docs.some(d => d.id === "page-104")).toBe(true);
+    expect(new Set([...first.docs, ...second.docs].map(d => d.id)).size).toBe(first.size + second.size);
+    const live = await new Promise<{ id: string }[]>((resolve, reject) => {
+      const stop = subscribePages<{ id: string }>((after, next, fail) => onSnapshot(
+        query(items, orderBy(documentId()), ...(after ? [startAfter(after)] : []), limit(100)),
+        { includeMetadataChanges: true }, snapshot => {
+          if (!snapshot.metadata.fromCache) next(snapshot.docs.map(d => ({ id: d.id })));
+        }, fail,
+      ), (rows, complete) => { if (complete) { stop(); resolve(rows); } }, reject);
+    });
+    expect(live).toHaveLength(first.size + second.size);
+    expect(live.some(row => row.id === "page-104")).toBe(true);
+    await assertFails(getDocs(query(collection(env.authenticatedContext("bruno").firestore(), "boards/private/items"), orderBy(documentId()), limit(100))));
+  });
   it("nega usuário sem convite e conta suspensa", async () => {
     for (const uid of ["unknown", "suspended"])
       await assertFails(

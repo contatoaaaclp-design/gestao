@@ -2,14 +2,16 @@
 
 A hospedagem, a API e o agendamento usam exclusivamente Cloudflare Workers, mantendo o plano gratuito. O banco principal é Firebase/Firestore e os arquivos ficam no Supabase privado.
 
-## Preparado
+## Configuração registrada
+
+Resumo dos registros de 20–21/12/2026, sem nova conferência de contas nesta revisão documental. Consulte [VALIDACAO.md](VALIDACAO.md) para evidências e pendências.
 
 - Firebase: projeto `gestao-189af`, aplicativo Web e Firestore `(default)` em modo nativo/Standard, região `nam5`.
 - Regras e índices do repositório publicados.
 - Conta de serviço `gestao-backend@gestao-189af.iam.gserviceaccount.com`, com `roles/datastore.user` para as operações de banco do backend.
 - Configuração Web e segredos preenchidos no `.env.local`, ignorado pelo Git. A credencial JSON de serviço fica em `%USERPROFILE%\.config\gestao\firebase-backend.json`, fora do repositório. Não envie esse arquivo ao chat ou GitHub.
 - Google habilitado e hostname `gestao.aaaclp-gestao.workers.dev` adicionado aos domínios autorizados, preservando os anteriores.
-- Site publicado em https://gestao.aaaclp-gestao.workers.dev, com cron a cada minuto e segredos no Worker. HTTPS, `/app`, manifesto PWA, service worker e status da API verificados; rotas privadas sem credencial retornam 401.
+- Endereço principal: https://farol.aaaclp.com, com cron a cada minuto e segredos no Worker `gestao`. `gestao.aaaclp.com` redireciona ao Farol preservando caminho e consulta. O hostname Workers inicial foi `gestao.aaaclp-gestao.workers.dev`. HTTPS, `/app`, manifesto PWA, service worker e status da API têm verificações registradas; rotas privadas sem credencial retornam 401.
 - Gravação e leitura reais com a conta de serviço foram verificadas no Firestore; o registro temporário de teste foi removido.
 
 ## Variáveis e publicação
@@ -46,7 +48,7 @@ npm run config:cloudflare
 npx wrangler secret bulk .wrangler/deploy-secrets.json
 ```
 
-O arquivo temporário de segredos está ignorado pelo Git. `config:cloudflare` exporta somente as variáveis de servidor usadas pelo Worker, sem publicá-las nos arquivos do site. A publicação usa a CI de `main`; credenciais do GitHub Actions, registro de versão e fallback manual estão em [DEPLOY.md](DEPLOY.md).
+O arquivo temporário de segredos está ignorado pelo Git. `config:cloudflare` exporta as credenciais Firebase, Supabase, proteção OAuth e integrações Google/GitHub preenchidas. As três variáveis VAPID não entram nessa exportação; cadastre-as separadamente com `npx wrangler secret put NOME`, conforme [NOTIFICACOES.md](NOTIFICACOES.md). O comando `secret bulk` configura o Worker remoto; ele não prepara o backend local. Para desenvolvimento, use `.dev.vars` conforme [DESENVOLVIMENTO.md](DESENVOLVIMENTO.md). A publicação usa a CI de `main`; credenciais do GitHub Actions, registro de versão e fallback manual estão em [DEPLOY.md](DEPLOY.md).
 
 O cron é o evento `scheduled` do Worker, configurado em `wrangler.jsonc` para disparar a cada minuto. Não depende de uma rota HTTP de agendamento nem de uma variável secreta adicional.
 

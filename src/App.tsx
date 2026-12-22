@@ -1,51 +1,62 @@
-import { Fragment, useEffect, useState } from "react";
+import { columnText } from "../shared/columns";
 import {
-  LayoutDashboard,
-  LayoutGrid,
-  Users,
-  Code2,
-  Headphones,
-  Search,
-  Bell,
-  Plus,
-  ChevronDown,
-  ChevronRight,
-  Star,
-  Settings,
-  PanelLeftClose,
-  PanelLeftOpen,
-  LogOut,
-  CheckCheck,
   ArrowUpRight,
-  Layers,
-  Shield,
-  Globe,
-  Check,
-  Command,
+  Bell,
   BriefcaseBusiness,
   CalendarDays,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  ChevronRight,
+  Code2,
+  Globe,
+  Headphones,
   Inbox,
+  Layers,
+  LayoutDashboard,
+  LayoutGrid,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Settings,
+  Shield,
+  Star,
+  Users,
 } from "lucide-react";
-import { useData, configured } from "./data";
+import { Fragment, Suspense, lazy, useEffect, useState } from "react";
 import {
-  type Module,
   type Board,
   type Item,
+  type Module,
+  overdue,
   percent,
   visibleItems,
-  overdue,
 } from "../shared/model";
-import { BoardView } from "./BoardView";
-import { SettingsView } from "./Settings";
-import { Finance } from "./Finance";
-import { GlobalSearch } from "./GlobalSearch";
-import { ConsolidatedCalendar } from "./ConsolidatedCalendar";
-import { useNavigationModules } from "./NavigationSettings";
 import { BackupReminder } from "./BackupSettings";
-import { Portfolio } from "./Portfolio";
+import { configured, useData } from "./data";
+import { GlobalSearch } from "./GlobalSearch";
+import { itemLink, readItemLink } from "./item-link";
 import { MarineHub } from "./Marine";
+import { useNavigationModules } from "./NavigationSettings";
+import { Portfolio } from "./Portfolio";
 import { PwaInstallButton } from "./PwaControls";
-import { Avatar, Modal, Toast, act, Empty, dateLabel } from "./ui";
+import { Avatar, Empty, Modal, Toast, act, dateLabel } from "./ui";
+const BoardView = lazy(() =>
+  import("./BoardView").then((m) => ({ default: m.BoardView })),
+);
+const SettingsView = lazy(() =>
+  import("./Settings").then((m) => ({ default: m.SettingsView })),
+);
+const Finance = lazy(() =>
+  import("./Finance").then((m) => ({ default: m.Finance })),
+);
+const ConsolidatedCalendar = lazy(() =>
+  import("./ConsolidatedCalendar").then((m) => ({
+    default: m.ConsolidatedCalendar,
+  })),
+);
 const products = [
   {
     id: "work" as Module,
@@ -127,7 +138,8 @@ function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
     <div className="landing">
       <nav>
         <a href="/" className="brand">
-          <img className="logo-symbol" src="/icons/farol-logo.png" alt="" />farol
+          <img className="logo-symbol" src="/icons/farol-logo.png" alt="" />
+          farol
           <span className="brand-dot">.</span>
         </a>
         <div className="landing-links">
@@ -284,6 +296,30 @@ function Workspace() {
   const data = useData();
   const { state, member, activeBoard, setActiveBoard, demo } = data;
   const { enabled: enabledModules } = useNavigationModules();
+  const [target, setTarget] = useState(() => readItemLink(location.search));
+  const [pendingLink, setPendingLink] = useState(
+    () => !!readItemLink(location.search),
+  );
+  function openTarget(b: Board, itemId = "") {
+    history.pushState(
+      null,
+      "",
+      itemLink(demo ? "/demo" : "/app", b.id, itemId),
+    );
+    setTarget({ boardId: b.id, itemId });
+    setModule(b.module);
+    setActiveBoard(b.id);
+    setPage(b.archived ? "archive" : "board");
+    setShowSearch(false);
+  }
+  useEffect(() => {
+    const restore = () => {
+      setTarget(readItemLink(location.search));
+      setPendingLink(true);
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const [module, setModule] = useState<Module>("work"),
     [page, setPage] = useState("board"),
     [search, setSearch] = useState(""),
@@ -295,13 +331,31 @@ function Workspace() {
       JSON.parse(localStorage.getItem("gestao-favorites") ?? "[]"),
     );
   const boards = state.boards.filter((b) => !b.archived && b.module === module);
-  useEffect(() => { if (!enabledModules.includes(module)) setModule("work"); }, [enabledModules.join("|"), module]);
+  useEffect(() => {
+    if (!enabledModules.includes(module)) setModule("work");
+  }, [enabledModules.join("|"), module]);
   const board = state.boards.find((b) => b.id === activeBoard);
   useEffect(() => {
+    if (pendingLink) return;
     if (page === "archive") return;
     if (!boards.some((b) => b.id === activeBoard))
       setActiveBoard(boards[0]?.id ?? "");
-  }, [module, boards.map((b) => b.id).join("|"), page]);
+  }, [module, boards.map((b) => b.id).join("|"), page, pendingLink]);
+  useEffect(() => {
+    if (!pendingLink || data.boardsLoading) return;
+    const linkedBoard = state.boards.find((b) => b.id === target?.boardId);
+    if (linkedBoard) {
+      setModule(linkedBoard.module);
+      setActiveBoard(linkedBoard.id);
+      setPage(linkedBoard.archived ? "archive" : "board");
+    }
+    setPendingLink(false);
+  }, [pendingLink, target, state.boards, data.boardsLoading]);
+  const unavailableTarget =
+    target &&
+    !pendingLink &&
+    !data.boardsLoading &&
+    !state.boards.some((b) => b.id === target.boardId);
   const product = products.find((p) => p.id === module)!;
   const toggleFavorite = (id: string) => {
     const v = favorites.includes(id)
@@ -339,7 +393,14 @@ function Workspace() {
           )}
         </button>
         <div className="nav-main">
-          <button aria-label="Calendário consolidado" className={page === "calendar" ? "selected" : ""} onClick={() => setPage("calendar")}><CalendarDays size={19} /><span>Calendário</span></button>
+          <button
+            aria-label="Calendário consolidado"
+            className={page === "calendar" ? "selected" : ""}
+            onClick={() => setPage("calendar")}
+          >
+            <CalendarDays size={19} />
+            <span>Calendário</span>
+          </button>
           <button
             aria-label="Visão geral"
             onClick={() => {
@@ -372,21 +433,23 @@ function Workspace() {
         </div>
         <div className="nav-label">PLATAFORMA</div>
         <div className="product-nav">
-          {products.filter(p => enabledModules.includes(p.id)).map((p) => (
-            <button
-              key={p.id}
-              aria-label={p.label}
-              className={module === p.id ? "active" : ""}
-              onClick={() => {
-                setModule(p.id);
-                setPage("board");
-              }}
-            >
-              <p.icon size={19} style={{ color: p.color }} />
-              <span>{p.label}</span>
-              {module === p.id && <ChevronDown size={14} />}
-            </button>
-          ))}
+          {products
+            .filter((p) => enabledModules.includes(p.id))
+            .map((p) => (
+              <button
+                key={p.id}
+                aria-label={p.label}
+                className={module === p.id ? "active" : ""}
+                onClick={() => {
+                  setModule(p.id);
+                  setPage("board");
+                }}
+              >
+                <p.icon size={19} style={{ color: p.color }} />
+                <span>{p.label}</span>
+                {module === p.id && <ChevronDown size={14} />}
+              </button>
+            ))}
         </div>
         <div className="nav-label workspace-label">
           SEUS QUADROS{" "}
@@ -452,7 +515,14 @@ function Workspace() {
             <Settings size={19} />
             <span>Configurações</span>
           </button>
-          <button aria-label={collapsed ? "Expandir navegação" : "Recolher navegação"} onClick={() => setCollapsed(!collapsed)}>
+          <button
+            aria-label={
+              collapsed
+                ? "Expandir menu de navegação"
+                : "Recolher menu de navegação"
+            }
+            onClick={() => setCollapsed(!collapsed)}
+          >
             {collapsed ? (
               <PanelLeftOpen size={19} />
             ) : (
@@ -540,50 +610,96 @@ function Workspace() {
           </label>
         </div>
         <div className="page-content">
-          <BackupReminder />
-          {page === "board" || page === "archive" ? (
-            board?.accessPolicy === "mesa" && board.id.endsWith("-financeiro") ? <Finance board={board} /> : board ? (
-              <BoardView
-                board={board}
-                favorite={favorites.includes(board.id)}
-                toggleFavorite={() => toggleFavorite(board.id)}
-              />
-            ) : (
-              <Empty title="Seu espaço começa aqui">
-                <button className="primary" onClick={() => setCreate(true)}>
-                  Criar primeiro quadro
+          <Suspense fallback={<p role="status">Carregando tela…</p>}>
+            <BackupReminder />
+            {unavailableTarget ? (
+              <div role="alert">
+                <p>
+                  Este quadro está indisponível ou sua conta não tem acesso a
+                  ele.
+                </p>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    setTarget(null);
+                    history.replaceState(null, "", demo ? "/demo" : "/app");
+                    setPage("board");
+                  }}
+                >
+                  Abrir meus quadros
                 </button>
-              </Empty>
-            )
-          ) : page === "calendar" ? <ConsolidatedCalendar open={b => { setModule(b.module); setActiveBoard(b.id); setPage("board"); }} /> : page === "settings" ? (
-            <SettingsView openBoard={b => { setModule(b.module); setActiveBoard(b.id); setPage("archive"); }} />
-          ) : page === "inbox" ? (
-            <InboxView />
-          ) : page === "mine" ? (
-            <>
-              {demo && <PageTitle
-                eyebrow="UM PASSO DE CADA VEZ"
-                title="Meu trabalho"
-                description="Suas prioridades, em um só lugar."
-              />}
-              {demo ? <MyWork /> : <MarineHub mine open={b => {setModule(b.module);setActiveBoard(b.id);setPage("board");}}/>}
-            </>
-          ) : (
-            <>
-              <PageTitle
-                eyebrow="SEU DIA COM MAIS CLAREZA"
-                title={`Olá, ${member!.name.split(" ")[0]} ☀`}
-                description="Vamos transformar seus planos em progresso."
-              />
-              <Overview
-                open={(b) => {
+              </div>
+            ) : page === "board" || page === "archive" ? (
+              board?.accessPolicy === "mesa" &&
+              board.id.endsWith("-financeiro") ? (
+                <Finance board={board} />
+              ) : board ? (
+                <BoardView
+                  key={board.id}
+                  board={board}
+                  itemId={target?.boardId === board.id ? target.itemId : ""}
+                  openItem={(id) => openTarget(board, id ?? "")}
+                  favorite={favorites.includes(board.id)}
+                  toggleFavorite={() => toggleFavorite(board.id)}
+                />
+              ) : (
+                <Empty title="Seu espaço começa aqui">
+                  <button className="primary" onClick={() => setCreate(true)}>
+                    Criar primeiro quadro
+                  </button>
+                </Empty>
+              )
+            ) : page === "calendar" ? (
+              <ConsolidatedCalendar open={openTarget} />
+            ) : page === "settings" ? (
+              <SettingsView
+                openBoard={(b) => {
                   setModule(b.module);
                   setActiveBoard(b.id);
-                  setPage("board");
+                  setPage("archive");
                 }}
               />
-            </>
-          )}
+            ) : page === "inbox" ? (
+              <InboxView />
+            ) : page === "mine" ? (
+              <>
+                {demo && (
+                  <PageTitle
+                    eyebrow="UM PASSO DE CADA VEZ"
+                    title="Meu trabalho"
+                    description="Suas prioridades, em um só lugar."
+                  />
+                )}
+                {demo ? (
+                  <MyWork />
+                ) : (
+                  <MarineHub
+                    mine
+                    open={(b) => {
+                      setModule(b.module);
+                      setActiveBoard(b.id);
+                      setPage("board");
+                    }}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                <PageTitle
+                  eyebrow="SEU DIA COM MAIS CLAREZA"
+                  title={`Olá, ${member!.name.split(" ")[0]} ☀`}
+                  description="Vamos transformar seus planos em progresso."
+                />
+                <Overview
+                  open={(b) => {
+                    setModule(b.module);
+                    setActiveBoard(b.id);
+                    setPage("board");
+                  }}
+                />
+              </>
+            )}
+          </Suspense>
         </div>
         <footer className="app-footer">
           <span>
@@ -608,65 +724,66 @@ function Workspace() {
       )}
       {showSearch && (
         <Modal title="Buscar na plataforma" close={() => setShowSearch(false)}>
-          {!demo ? <GlobalSearch open={b => { setModule(b.module); setActiveBoard(b.id); setPage(b.archived ? "archive" : "board"); setShowSearch(false); }} /> : <div className="modal-body">
-            <div className="search-box">
-              <Search size={18} />
-              <input
-                autoFocus
-                placeholder="Nome de um quadro ou tarefa carregada…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            {state.boards
-              .filter((b) =>
-                b.name.toLowerCase().includes(search.toLowerCase()),
-              )
-              .map((b) => (
-                <button
-                  className="search-result"
-                  key={b.id}
-                  onClick={() => {
-                    setModule(b.module);
-                    setActiveBoard(b.id);
-                    setPage("board");
-                    setShowSearch(false);
-                  }}
-                >
-                  <LayoutGrid size={18} />
-                  {b.name}
-                  <ChevronRight size={15} />
-                </button>
-              ))}
-            {state.items
-              .filter(
-                (i) =>
-                  !i.deleted &&
-                  i.name.toLowerCase().includes(search.toLowerCase()),
-              )
-              .slice(0, 20)
-              .map((i) => (
-                <button
-                  className="search-result"
-                  key={i.id}
-                  onClick={() => {
-                    const b = state.boards.find((b) => b.id === i.boardId);
-                    if (b) {
+          {!demo ? (
+            <GlobalSearch open={openTarget} />
+          ) : (
+            <div className="modal-body">
+              <div className="search-box">
+                <Search size={18} />
+                <input
+                  autoFocus
+                  placeholder="Nome de um quadro ou tarefa carregada…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              {state.boards
+                .filter((b) =>
+                  b.name.toLowerCase().includes(search.toLowerCase()),
+                )
+                .map((b) => (
+                  <button
+                    className="search-result"
+                    key={b.id}
+                    onClick={() => {
                       setModule(b.module);
                       setActiveBoard(b.id);
                       setPage("board");
                       setShowSearch(false);
-                    }
-                  }}
-                >
-                  <CheckCheck size={18} />
-                  {i.name}
-                </button>
-              ))}
-            <small>
-              A busca de tarefas cobre os itens carregados do quadro atual.
-            </small>
-          </div>}
+                    }}
+                  >
+                    <LayoutGrid size={18} />
+                    {b.name}
+                    <ChevronRight size={15} />
+                  </button>
+                ))}
+              {state.items
+                .filter(
+                  (i) =>
+                    !i.deleted &&
+                    (i.name + " " + (state.boards.find(b => b.id === i.boardId)?.columns ?? []).map(c => columnText(c, i.values[c.id])).join(" ")).toLowerCase().includes(search.toLowerCase()),
+                )
+                .slice(0, 20)
+                .map((i) => (
+                  <button
+                    className="search-result"
+                    key={i.id}
+                    onClick={() => {
+                      const b = state.boards.find((b) => b.id === i.boardId);
+                      if (b) {
+                        openTarget(b, i.id);
+                      }
+                    }}
+                  >
+                    <CheckCheck size={18} />
+                    {i.name}
+                  </button>
+                ))}
+              <small>
+                A busca de tarefas cobre os itens carregados do quadro atual.
+              </small>
+            </div>
+          )}
         </Modal>
       )}
       {showBell && (
@@ -861,8 +978,31 @@ function MyWork() {
 }
 function InboxView() {
   const { state, put, api, demo } = useData();
-  const fieldLabels:Record<string,string>={name:"Nome",description:"Descrição",status:"Status",priority:"Prioridade",owner:"Responsável",due:"Prazo",text:"Comentário",department:"Diretoria",responsiblePerson:"Pessoa responsável",values:"Notas e link"};
-  const showValue=(key:string,value:unknown):string=>key==="owner" ? (state.members.find(m=>m.id===value)?.name ?? "a confirmar") : key==="due"&&value ? dateLabel(String(value)) : value&&typeof value==="object" ? Object.entries(value).map(([k,v])=>`${k==="notes"?"Notas":k==="link"?"Link":k}: ${String(v ?? "a confirmar")}`).join("; ") : String(value ?? "a confirmar");
+  const fieldLabels: Record<string, string> = {
+    name: "Nome",
+    description: "Descrição",
+    status: "Status",
+    priority: "Prioridade",
+    owner: "Responsável",
+    due: "Prazo",
+    text: "Comentário",
+    department: "Diretoria",
+    responsiblePerson: "Pessoa responsável",
+    values: "Notas e link",
+  };
+  const showValue = (key: string, value: unknown): string =>
+    key === "owner"
+      ? (state.members.find((m) => m.id === value)?.name ?? "a confirmar")
+      : key === "due" && value
+        ? dateLabel(String(value))
+        : value && typeof value === "object"
+          ? Object.entries(value)
+              .map(
+                ([k, v]) =>
+                  `${k === "notes" ? "Notas" : k === "link" ? "Link" : k}: ${String(v ?? "a confirmar")}`,
+              )
+              .join("; ")
+          : String(value ?? "a confirmar");
 
   return (
     <>
@@ -888,17 +1028,55 @@ function InboxView() {
               state.items.find((i) => i.id === p.itemId)?.name ??
               "Novo item"}
           </p>
-          <p className="hint">{p.credentialName ?? "Muse"} · {new Date(p.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</p>
-          {p.before && <table className="proposal-diff"><thead><tr><th>Campo</th><th>Antes</th><th>Depois</th></tr></thead><tbody>{Object.keys(p.payload).map(key => <tr key={key}><td>{fieldLabels[key]??"Campo"}</td><td>{showValue(key,p.before?.[key])}</td><td>{showValue(key,p.after?.[key]??p.payload[key])}</td></tr>)}</tbody></table>}
-          <dl className="proposal-fields">{Object.entries(p.payload).map(([key,value])=><div key={key}><dt>{fieldLabels[key]??"Campo"}</dt><dd>{showValue(key,value)}</dd></div>)}</dl>
+          <p className="hint">
+            {p.credentialName ?? "Muse"} ·{" "}
+            {new Date(p.createdAt).toLocaleString("pt-BR", {
+              timeZone: "America/Sao_Paulo",
+            })}
+          </p>
+          {p.before && (
+            <table className="proposal-diff">
+              <thead>
+                <tr>
+                  <th>Campo</th>
+                  <th>Antes</th>
+                  <th>Depois</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.keys(p.payload).map((key) => (
+                  <tr key={key}>
+                    <td>{fieldLabels[key] ?? "Campo"}</td>
+                    <td>{showValue(key, p.before?.[key])}</td>
+                    <td>{showValue(key, p.after?.[key] ?? p.payload[key])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <dl className="proposal-fields">
+            {Object.entries(p.payload).map(([key, value]) => (
+              <div key={key}>
+                <dt>{fieldLabels[key] ?? "Campo"}</dt>
+                <dd>{showValue(key, value)}</dd>
+              </div>
+            ))}
+          </dl>
           <div>
             <button
               className="primary"
               onClick={() =>
-                act(
-                  async () => { const result = await api<{ state: string }>(`/proposals/${p.id}/approve`, { method: "POST" }); if (result.state !== "approved") throw Error("A proposta não foi executada. Estado atual: " + result.state); },
-                  "Ação aprovada e executada.",
-                )
+                act(async () => {
+                  const result = await api<{ state: string }>(
+                    `/proposals/${p.id}/approve`,
+                    { method: "POST" },
+                  );
+                  if (result.state !== "approved")
+                    throw Error(
+                      "A proposta não foi executada. Estado atual: " +
+                        result.state,
+                    );
+                }, "Ação aprovada e executada.")
               }
             >
               Confirmar alteração
@@ -926,7 +1104,11 @@ function InboxView() {
           <Bell size={18} />
           <span>
             {n.text}
-            <small>{new Date(n.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</small>
+            <small>
+              {new Date(n.createdAt).toLocaleString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
+              })}
+            </small>
           </span>
           {!n.read && <span className="online-dot" />}
         </button>

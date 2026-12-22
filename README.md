@@ -1,12 +1,27 @@
 # Farol
 
-**[Guia de uso e pendências](docs/GUIA-DO-GESTAO.md)** — primeiro acesso, quadros, permissões, Muse, anexos, Agenda, PWA, backup e manutenção; inclui a situação de produção conferida em 20/12/2026.
+**[Guia de uso e pendências](docs/GUIA-DO-GESTAO.md)** — primeiro acesso, quadros, permissões, Muse, anexos, Agenda, PWA, backup e manutenção. Revisado em 21/12/2026; as conferências de produção têm suas próprias datas.
 
 A marca agora é **Farol**, com a logo do farol e a arte colorida no PWA. A navegação e a identidade roxa continuam preservadas. Acesse https://farol.aaaclp.com/app. A estrutura e os dados importados continuam preservados. [Registro da configuração funcional](docs/MARINE-2027.md).
 
 Sistema interno em português para projetos, CRM, desenvolvimento e atendimento. Interface própria inspirada nos fluxos do monday, com Firebase, arquivos privados no Supabase e API para um conector personalizado do aplicativo Muse.
 
 ![Prévia do Farol](docs/preview.png)
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [Guia do Farol](docs/GUIA-DO-GESTAO.md) | Uso diário, primeiro acesso e pendências operacionais |
+| [Desenvolvimento](docs/DESENVOLVIMENTO.md) | Estrutura do código, frontend/API locais e comandos de verificação |
+| [Configuração Cloudflare + Firebase](docs/CONFIGURAR-CLOUDFLARE-FIREBASE.md) | Variáveis, segredos, banco e autenticação |
+| [Deploy](docs/DEPLOY.md) | CI, publicação manual e identificação da versão |
+| [Status](docs/STATUS.md) e [validação](docs/VALIDACAO.md) | Recursos, limites, histórico de verificações e pendências reais |
+| [Marine 2027](docs/MARINE-2027.md) | Importação e permissões da operação AAACLP |
+| [Backup e restauração](docs/BACKUP-E-RESTAURACAO.md) | Cópias agendadas, retenção e recuperação |
+| [Troca de gestão](docs/TROCA-DE-GESTAO.md) | Passagem administrativa e arquivo anual |
+| [Notificações](docs/NOTIFICACOES.md) | Propostas, prazos e Web Push |
+| [Acessibilidade](docs/ACESSIBILIDADE.md) | Auditoria automática e conferência manual |
 
 ## Executar localmente
 
@@ -19,12 +34,15 @@ npm run dev
 
 Abra `http://127.0.0.1:5173` para a página pública ou `/demo` para experimentar. A demonstração usa dados de exemplo e salva alterações **somente neste navegador**; não faz chamadas ao banco nem simula conexões externas como se estivessem ativas.
 
+Para usar `/app` com Firebase e API, configure o ambiente e inicie também `npm run worker:dev` em outro terminal. O Vite encaminha `/api` e `/forms` para `http://127.0.0.1:8787`. Veja [desenvolvimento local](docs/DESENVOLVIMENTO.md) para configurar `.dev.vars` e as contas usadas pelo backend.
+
 ```powershell
 npm test                    # testes de domínio, permissões, propostas e documentos
 npm run build               # TypeScript e build de produção
 npm run check:worker        # empacotamento Cloudflare sem publicar
 npx playwright install chromium
 npx playwright test         # fluxos reais em desktop e celular
+npm run test:a11y           # auditoria axe em desktop e celular
 npm run test:pwa            # PWA sobre o build de produção (execute build antes)
 npx firebase-tools@14.22.0 emulators:exec --project demo-gestao --only firestore 'npm run test:rules'
 ```
@@ -112,11 +130,13 @@ Os adaptadores estão implementados; o teste com suas contas depende da configur
 
 Não é necessário contratar a Meta Model API. Usa-se o recurso **Custom Connector** do aplicativo Muse, sujeito à disponibilidade e aos limites da sua conta.
 
-1. Acesse Configurações → Conector Muse. Selecione quadros e escolha somente leitura ou leitura com propostas.
-2. Gere uma credencial individual (validade de 30 dias). Ela aparece apenas uma vez; o servidor guarda seu resumo SHA-256. É possível revogá-la imediatamente.
-3. Copie a instrução disponível na interface e peça ao Muse para configurar o conector usando `APP_ORIGIN/api/v1/openapi.json`. Cadastre a credencial no armazenamento seguro do Muse, como Bearer token.
-4. Teste primeiro uma listagem de quadros de teste. O conector suporta listagem paginada, consulta de itens e propostas de criação, atualização e comentário.
-5. Confirme ou rejeite as propostas na caixa de entrada do Farol. O Muse não recebe endpoints para excluir dados, alterar permissões ou enviar e-mail. Uma credencial revogada impede a aprovação de propostas ainda pendentes.
+1. Em Configurações → Conector Muse, escolha **quadros selecionados** (escopo fixo) ou **todos os quadros acessíveis, inclusive futuros** (escopo dinâmico, limitado à conta).
+2. Escolha **Somente consulta**, **Consulta e propostas com confirmação** ou **Acesso completo: execução direta e exclusão**. No último modo, alterações operacionais executam sem confirmação na caixa de entrada, respeitando mesa/diretoria e quadros somente leitura. Só a mesa com escopo dinâmico cria quadros.
+3. Escolha validade de **30 dias, 90 dias, 1 ano ou sem expiração**. A chave aparece uma vez; o servidor guarda apenas o resumo. Revogação, suspensão, mudança de papel/permissões e troca de gestão continuam efetivas.
+4. Copie a instrução e configure `APP_ORIGIN/api/v1/openapi.json` no Muse com autenticação Bearer. Atualize a documentação do conector no Muse para descobrir as novas operações. Comece consultando `/connector/permissions` e siga os cursores de paginação.
+5. Em modo propostas, confirme/rejeite na caixa de entrada. Em execução direta, use as rotas de quadros, itens, comentários, documentos, automações, modelos/recorrência, formulários, anexos e Financeiro (somente mesa). Itens excluídos vão à lixeira; quadros são arquivados. Lançamentos excluídos ficam fora das listas/somas e preservados na auditoria. Históricos são somente leitura; credenciais e aprovação de propostas continuam exigindo sessão humana.
+
+Credenciais existentes conservam seus escopos e validade; não são ampliadas automaticamente. Gere uma nova credencial com as opções desejadas e substitua a chave no Muse. As rotas antigas de propostas permanecem compatíveis. Nenhum plano pago foi adicionado.
 
 A autenticação, a conexão e a execução reais no Muse precisam ser verificadas na sua conta; compilar a API não comprova essa conexão.
 
@@ -191,3 +211,23 @@ Módulos (item 12): produção mostra Gestão do trabalho por padrão. Administr
 Acessibilidade (item 13): `npm run test:a11y` verifica 12 telas em desktop/celular com axe e bloqueia violações críticas na CI. Relatórios completos ficam em artefatos; [escopo e conferência manual](docs/ACESSIBILIDADE.md).
 
 Dependências (item 14): Dependabot verifica npm e GitHub Actions semanalmente, segunda às 09h em São Paulo, com até cinco PRs abertos por ecossistema. Atualizações exigem revisão e a CI; não há merge automático.
+
+
+## Formulários configuráveis — 22/12/2026
+
+Implementado localmente: editor de campos extras e mapeamento de colunas, ordem, ajuda, obrigatoriedade, grupo, confirmação, abertura/encerramento, e-mail válido opcional, link revogável/regenerável, contagem e CSV de respostas. Cada envio guarda respostas e rótulos no item. Anexo de até 10 MB é enviado pelo servidor ao bucket privado; download continua exigindo acesso ao quadro. Honeypot, limite por IP (independente de regeneração do link), 50.000 caracteres e limite de 11 MB no corpo protegem a coleta sem serviços pagos. Um anexo por resposta.
+
+Arquivos principais: `shared/forms.ts`, `shared/model.ts`, `worker/forms.ts`, `worker/index.ts`, `src/PublicFormSettings.tsx`, `src/BoardView.tsx`, `src/ItemDetail.tsx`, `tests/forms.test.ts`, `e2e/public-form.spec.ts`.
+
+Verificação local do item 1: 90 testes unitários, 12 de regras Firestore em emulador isolado na porta 18089, 32 e2e existentes mais 2 do formulário (desktop/celular), 36 de acessibilidade e 12 PWA aprovados (3 cenários PWA ignorados conforme perfil); build aprovado. O e2e usa handlers reais com banco e transporte Supabase simulados; não comprova infraestrutura remota. A primeira execução axe perdeu o servidor compartilhado; repetição isolada aprovou 36/36. A porta 8080 não atendia ao emulador; usada instância na 18089.
+
+Pendente com contas institucionais reais: mesa e Produtos configurarem e enviarem o formulário; comprovar upload/download privado no Supabase, bloqueio de Eventos e demais diretorias sem acesso, exportação, limites por IP e encerramento. Sem publicação ou validação em produção nesta execução.
+
+
+## Colunas de categoria — 22/12/2026
+
+No quadro, **Adicionar coluna** oferece Seleção, Etiquetas e Moeda (R$), dentro do limite de 40 colunas. Informe as opções iniciais, uma por linha. Na tabela, **Opções** permite editar nome/cor e excluir com confirmação da contagem de itens e modelos afetados. Etiquetas também permitem criação rápida. Os valores são editáveis na tabela e no detalhe; **Filtros** oferece seleção/etiqueta e agrupamento por seleção na tabela e Kanban. Moeda mostra BRL em pt-BR, total da coluna e soma por grupo, com cálculo em centavos. Totais refletem os itens carregados e os filtros ativos. O livro Financeiro continua separado e restrito à mesa.
+
+CSV guarda seleção pelo nome, etiquetas como string de lista JSON e moeda como número decimal; a importação também aceita moeda brasileira (`R$ 1.234,56`). Busca global inclui os novos valores. Modelos, recorrência e backups preservam os tipos. O conector Muse aceita esses IDs em `payload.values`, valida as opções do quadro autorizado e mantém o fluxo de propostas; o OpenAPI foi ampliado sem remover os campos existentes.
+
+Os 97 testes unitários, 13 de regras, 36 e2e, 36 de acessibilidade e 12 PWA passaram (3 PWA ignorados por perfil), além de build e empacotamento dry-run do Worker. As alterações anteriores do workspace foram preservadas. Sem publicação nesta execução; validações com contas institucionais reais constam em `docs/VALIDACAO.md`.

@@ -1,3 +1,4 @@
+import { validateColumnValues } from "../shared/columns";
 import { z } from "zod";
 import { DB, HttpError, digest, now } from "./db";
 import { boardAccess, boardWrite, type Actor } from "./auth";
@@ -101,8 +102,12 @@ export async function generateOccurrence(
     due: recurrence.next,
     recurrenceTemplateId: templateId,
   };
+  validateColumnValues(board, item.values);
+  const boardVersion = await db.versioned<Board>(`boards/${board.id}`);
+  if (boardVersion && boardVersion.data.updatedAt !== board.updatedAt) return;
   // Item, automation trigger, audit and next date advance atomically.
   await db.commit([
+    ...(boardVersion ? [{ path: `boards/${board.id}`, data: boardVersion.data, updateTime: boardVersion.updateTime }] : []),
     {
       path,
       data: {

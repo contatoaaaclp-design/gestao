@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useData } from "./data";
-import { Calendar } from "./BoardView";
+import { Calendar } from "./board/Calendar";
 import { departments } from "../shared/marine";
 import { type Board, newItem } from "../shared/model";
 import type { SearchHit } from "../worker/discovery";
@@ -8,7 +8,7 @@ import { act } from "./ui";
 export function ConsolidatedCalendar({
   open,
 }: {
-  open: (board: Board) => void;
+  open: (board: Board, itemId?: string) => void;
 }) {
   const { api, demo, state } = useData();
   const [events, setEvents] = useState<SearchHit[]>([]),
@@ -118,7 +118,14 @@ export function ConsolidatedCalendar({
         open={(id) => {
           const item = mapped.find((item) => item.id === id),
             board = state.boards.find((b) => b.id === item?.boardId);
-          if (board) open(board);
+          if (board && item)
+            open(
+              board,
+              visible.find(
+                (event) =>
+                  `${event.boardId}:${event.id}:${event.kind}` === item.id,
+              )?.id,
+            );
         }}
       />
     </section>

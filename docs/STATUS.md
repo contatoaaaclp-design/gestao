@@ -1,12 +1,14 @@
 # Inventário e critérios de entrega
 
+Revisão documental: **21/12/2026**, com base no código e nos registros existentes. O histórico de publicações abaixo não é uma consulta em tempo real à produção. Para desenvolvimento e verificação local, consulte [DESENVOLVIMENTO.md](DESENVOLVIMENTO.md).
+
 A configuração de produção atual da AAACLP está em [Gestão Marine 2027](MARINE-2027.md), com permissões de diretoria/mesa, os 73 itens importados e os critérios de conferência. O inventário genérico abaixo descreve a base preservada, incluindo módulos disponíveis na demonstração.
 
 Código implementado não significa integração de produção validada. O projeto inicial é uma implementação própria; nenhuma parte do código privado ou da identidade do monday foi obtida.
 
 | Área             | Implementado                                                                                                                                                        | Limite / validação necessária                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Página pública   | Apresentação, quatro produtos e entrada                                                                                                                             | Identidade provisória Gestão                                                                                              |
+| Página pública   | Identidade Farol, apresentação, quatro produtos e entrada | Produção usa `farol.aaaclp.com`; Worker mantém o nome técnico `gestao` |
 | Acesso           | Google, convites, administrador/membro, equipes, quadros privados e da empresa                                                                                      | Publicar regras/índices; testar usuários reais e suspensão                                                                |
 | Organização      | Espaço e pasta por quadro, favoritos, modelos por módulo e cópia de estrutura                                                                                       | Espaços/pastas organizam; as permissões são definidas no quadro e nas equipes                                             |
 | Quadros          | Tabela editável, grupos, subtarefas, lotes, filtros, ordenação, agrupamento e preferências locais                                                                   | 40 colunas; um nível de subtarefa; tabela começa com 100 itens e permite carregar mais                                    |
@@ -21,10 +23,10 @@ Código implementado não significa integração de produção validada. O proje
 | CRM              | Leads, contatos, empresas, oportunidades e atividades via registros configuráveis; funil, previsão, meta, proposta em texto e conversas Gmail por e-mail do contato | Consulta de conversas sob demanda; sem sequências automáticas de prospecção                                               |
 | Desenvolvimento  | Tipos, épicos/histórias/bugs/releases, sprint, estimativas, roadmap Gantt, burndown e velocidade                                                                    | Sprint como campo do item; sem planejamento automático de capacidade                                                      |
 | Atendimento      | Tickets, prioridades, filas, SLA por expediente, respostas rápidas, documentos/base de conhecimento, formulário e entrada Gmail                                     | Sem feriados; UTC-03 do Brasil; escalonamento notifica o responsável; sem portal de clientes                              |
-| Google           | OAuth, leitura Gmail, envio confirmado, Agenda e entrada incremental de tickets                                                                                     | Depende de credenciais/consentimento; não testado com a conta da empresa                                                  |
+| Google | OAuth, leitura Gmail, envio confirmado, Agenda e entrada incremental de tickets | Consultas reais Gmail/Agenda registradas em 21/12/2026 no guia de uso; envio, criação de eventos e entrada de tickets ainda exigem validação real |
 | GitHub           | OAuth, issues/PRs, fila de escrita, polling paginado e webhook assinado                                                                                             | Uma associação por repositório; validação real ainda necessária                                                           |
 | Muse | Contrato OpenAPI preservado, tokens individuais, escopos/quadros e propostas com confirmação e expiração | Conexão preexistente informada pelo usuário; conferir fluxos novos com contas reais |
-| Migração         | Inventário, mapeamento, itens, um nível de subitens, comentários e anexos, checkpoint e relatório                                                                   | Workdocs, automações e permissões complexas exigem trabalho manual; token/origem ainda não disponíveis                    |
+| Migração | Inventário, mapeamento, itens, um nível de subitens, comentários e anexos, checkpoint e relatório | Importação Marine por arquivo: 73 itens conferidos; importador genérico da API monday depende de token e mapeamento revisado. Workdocs, automações e permissões complexas exigem trabalho manual |
 | Backup | Exportação paginada, rotina mensal, três cópias privadas e restauração em destino vazio | Limite de 10 MB por cópia agendada; binários e Firebase Auth precisam de cópia própria |
 
 ## PWA instalável
@@ -46,7 +48,7 @@ A instalação em produção requer HTTPS. Quadros e integrações precisam de i
 
 ## Fora desta implementação inicial
 
-Não estão implementados: construtor geral de workflows com múltiplos passos, editor rico de documentos, construtor visual de formulários, automação de vendas baseada em e-mail, auditoria corporativa imutável, SAML/SCIM, aplicativo móvel nativo e recursos de IA dentro do Gestão. A integração escolhida de IA é com o aplicativo Muse externo.
+Não estão implementados: construtor geral de workflows com múltiplos passos, editor rico de documentos, construtor visual de formulários, automação de vendas baseada em e-mail, auditoria corporativa imutável, SAML/SCIM, aplicativo móvel nativo e recursos de IA dentro do Farol. A integração escolhida de IA é com o aplicativo Muse externo.
 
 Essas diferenças impedem classificar esta versão como uma reprodução completa de todos os planos pagos do monday. O repositório está preparado para evoluir, e os limites não são escondidos como telas demonstrativas.
 
@@ -81,3 +83,36 @@ Item 14: .github/dependabot.yml cobre npm e GitHub Actions semanalmente, com rev
 Commit: `abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a` · publicação: 2026-12-21T05:03:40.369Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
 
 Verificação pós-publicação: versão do Worker `6f97d021-43f3-42f4-8a05-4376a40a35ed`; build/API/Sobre correspondem ao commit publicado. OpenAPI, proteção anônima, PWA e domínio antigo conferidos. CI do commit publicada com check aprovado; deploy automático omitido por ausência de configuração institucional. Veja [VALIDACAO.md](VALIDACAO.md) para evidências e limites.
+
+
+## Formulários configuráveis — 22/12/2026
+
+Implementado localmente: editor de campos extras e mapeamento de colunas, ordem, ajuda, obrigatoriedade, grupo, confirmação, abertura/encerramento, e-mail válido opcional, link revogável/regenerável, contagem e CSV de respostas. Cada envio guarda respostas e rótulos no item. Anexo de até 10 MB é enviado pelo servidor ao bucket privado; download continua exigindo acesso ao quadro. Honeypot, limite por IP (independente de regeneração do link), 50.000 caracteres e limite de 11 MB no corpo protegem a coleta sem serviços pagos. Um anexo por resposta.
+
+Arquivos principais: `shared/forms.ts`, `shared/model.ts`, `worker/forms.ts`, `worker/index.ts`, `src/PublicFormSettings.tsx`, `src/BoardView.tsx`, `src/ItemDetail.tsx`, `tests/forms.test.ts`, `e2e/public-form.spec.ts`.
+
+Verificação local do item 1: 90 testes unitários, 12 de regras Firestore em emulador isolado na porta 18089, 32 e2e existentes mais 2 do formulário (desktop/celular), 36 de acessibilidade e 12 PWA aprovados (3 cenários PWA ignorados conforme perfil); build aprovado. O e2e usa handlers reais com banco e transporte Supabase simulados; não comprova infraestrutura remota. A primeira execução axe perdeu o servidor compartilhado; repetição isolada aprovou 36/36. A porta 8080 não atendia ao emulador; usada instância na 18089.
+
+Pendente com contas institucionais reais: mesa e Produtos configurarem e enviarem o formulário; comprovar upload/download privado no Supabase, bloqueio de Eventos e demais diretorias sem acesso, exportação, limites por IP e encerramento. Sem publicação ou validação em produção nesta execução.
+
+
+## Entrega local: colunas de categoria — 22/12/2026
+
+- Implementados `select`, `tags` e `currency`, opções com nome/cor, criação rápida de etiquetas, edição na tabela/detalhe, filtros e agrupamento por seleção na tabela/Kanban. Moeda tem formatação BRL e somas em centavos por coluna/grupo dos itens carregados, respeitando filtros.
+- Renomeação/exclusão usa gravação atômica com precondições de versão para quadro, itens, modelos e histórico. Exclusão exige confirmação das contagens; conflitos exigem nova revisão. Operações permanecem sujeitas aos limites de tamanho de transação e leituras do Firestore/Worker gratuitos e falham sem gravação parcial. Propostas com uma opção já removida devem ser refeitas antes da aprovação.
+- CSV, busca global, modelos, recorrências e restauração de backup antigo/novo compatíveis. Muse recebe novos valores conforme metadados do quadro, mantendo endpoints, escopo do token e propostas. Financeiro não foi substituído.
+- Verificação local do item 2: unitários 97/97; regras 13/13; e2e 36/36; acessibilidade 36/36; PWA 12 aprovados e 3 ignorados conforme perfil; build e `check:worker` aprovados. Após ajustes finais de edição de moeda/agrupamento vazio, os quatro e2e dos recursos novos foram repetidos e aprovados.
+- Arquivos: `shared/{model,columns,forms,muse}.ts`, `worker/{operations,columns,db,discovery,index,marine,recurrence,openapi,forms}.ts`, `src/{App,BoardView,ItemDetail,PublicFormSettings,ColumnValue,ColumnOptions}.tsx`, `src/board/{Table,Kanban}.tsx`, `src/style.css`, `tests/{columns,forms,recurrence}.test.ts`, `e2e/{categories,public-form}.spec.ts`, `rules-tests/access.test.ts` e os quatro documentos solicitados.
+
+Sem deploy ou validação em produção. Pendências institucionais detalhadas em VALIDACAO.
+
+
+## Conector Muse: autorização ampliada — 22/12/2026 (implementação local)
+
+Credenciais agora oferecem 30/90/365 dias ou **sem expiração** (`expiresAt: null` explícito), alcance **selected** (quadros fixos) ou **all** (todos os quadros acessíveis atuais e futuros), e consulta/propostas/execução direta com exclusão. Tokens antigos mantêm alcance selecionado, validade e escopos originais. Revogação, suspensão e mudança de papel/permissões da conta são revalidadas a cada requisição; a troca de gestão continua revogando tokens.
+
+Escopos `write`/`delete` habilitam as rotas operacionais, sem confirmação humana por alteração. Criar quadros exige mesa e alcance all; diretorias continuam limitadas às suas permissões. A API cobre quadros, itens, comentários, documentos, automações, modelos/recorrência, formulários, anexos privados e Financeiro (somente mesa). Itens vão à lixeira e quadros são arquivados. Exclusão de outros registros operacionais tem auditoria; lançamentos financeiros mantêm tombstone e saem de listas/somas. Histórico é somente leitura; gestão de contas, credenciais e aprovação de propostas continuam exigindo sessão humana. OpenAPI ampliado para versão 1.1.0 com `/connector/permissions`, preservando as operações antigas.
+
+Arquivos desta alteração: `shared/connector.ts`, `worker/credentials.ts`, `worker/connector-operations.ts`, `worker/openapi-direct.ts`, `worker/{auth,index,operations,db,finance,openapi}.ts`, `src/Settings.tsx`, `tests/connector-access.test.ts`, `e2e/muse-access.spec.ts`, `rules-tests/access.test.ts` e documentação. Alterações anteriores do workspace preservadas.
+
+Verificação local: 110 unitários, 13 regras Firestore, 38 e2e, 36 acessibilidade e 12 PWA aprovados; 3 PWA ignorados conforme perfil. Build e empacotamento dry-run aprovados. Nenhum deploy ou criação de credencial real. Atualizar/importar o OpenAPI e gerar uma nova credencial no ambiente publicado são passos pendentes para validação real no Muse.

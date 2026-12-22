@@ -173,7 +173,12 @@ export function Finance({ board }: { board: Board }) {
             ? `${filtered.length} lançamentos · Saldo do filtro: ${reais(financeTotals(filtered).balance)}`
             : "Consulte os dados para calcular o saldo."}
       </p>
-      <div className="table-scroll">
+      <div
+        className="table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Lançamentos financeiros"
+      >
         <table>
           <caption>Lançamentos financeiros</caption>
           <thead>

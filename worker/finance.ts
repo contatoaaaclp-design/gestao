@@ -20,7 +20,7 @@ export async function financeRoute(
       throw new HttpError(400, "Cursor inválido.");
     const items = await db.scan<any>(collection, 100, after);
     return Response.json(
-      { items, next: items.length === 100 ? items.at(-1)!.id : "" },
+      { items: items.filter(entry => !entry.deleted), next: items.length === 100 ? items.at(-1)!.id : "" },
       { headers: { "Cache-Control": "no-store" } },
     );
   }

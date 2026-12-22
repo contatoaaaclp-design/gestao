@@ -1,54 +1,66 @@
-import { MarineItemTools } from "./Marine";
-import { departments, marine } from "../shared/marine";
-import { useEffect, useState } from "react";
+import { ColumnValue } from "./ColumnValue";
 import {
-  Send,
-  Clock,
-  Paperclip,
-  Plus,
-  Trash2,
   Archive,
+  Clock,
   Copy,
   ExternalLink,
-  Play,
-  Square,
   FileText,
+  Paperclip,
+  Play,
+  Plus,
+  Send,
+  Square,
+  Trash2,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { departments, marine } from "../shared/marine";
 import {
-  type Item,
   type Board,
-  type Status,
+  type Item,
   type Priority,
-  statuses,
-  priorities,
-  newItem,
-  dependsOnCycle,
-  overdue,
+  type Status,
   canEditItem,
+  dependsOnCycle,
+  newItem,
+  priorities,
+  statuses,
 } from "../shared/model";
-import { useData } from "./data";
-import { RelationCell } from "./RelationCell";
 import { ContactCommunication } from "./ContactCommunication";
-import { Modal, Avatar, act, emit, download, money } from "./ui";
+import { useData } from "./data";
+import { draftKey, draftStorage, readDraft, writeDraft } from "./drafts";
+import { itemLink } from "./item-link";
+import { MarineItemTools } from "./Marine";
+import { RelationCell } from "./RelationCell";
+import { Avatar, Modal, act, download, emit, money } from "./ui";
+import { useItemHistory } from "./useItemHistory";
 export function ItemDetail({
   item,
   board,
   close,
+  returnFocus,
 }: {
   item: Item;
   board: Board;
   close: () => void;
+  returnFocus?: HTMLElement | null;
 }) {
   const { state, put, member, api, demo } = useData();
-  const [draft, setDraft] = useState(item),
-    [text, setText] = useState(""),
+  const storageKey = draftKey(demo ? "demo" : member!.id, item);
+  const [restored] = useState(() =>
+    readDraft(draftStorage(), storageKey, item),
+  );
+  const [draft, setDraft] = useState(restored?.dirty ? restored.draft : item),
+    [text, setText] = useState(restored?.text ?? ""),
     [tab, setTab] = useState("updates"),
     [busy, setBusy] = useState(false),
     [elapsed, setElapsed] = useState(0),
     [running, setRunning] = useState(false),
     [minutes, setMinutes] = useState(""),
     [subtask, setSubtask] = useState(""),
-    [dirty, setDirty] = useState(false);
+    [dirty, setDirty] = useState(restored?.dirty ?? false);
+  useEffect(() => {
+    writeDraft(draftStorage(), storageKey, { draft, dirty, text });
+  }, [storageKey, draft, dirty, text]);
   useEffect(() => {
     if (!dirty) setDraft(item);
   }, [item.updatedAt, dirty]);
@@ -63,13 +75,13 @@ export function ItemDetail({
   }, [running]);
   useEffect(() => {
     const before = (e: BeforeUnloadEvent) => {
-      if (running) {
+      if (running || dirty || text.trim()) {
         e.preventDefault();
       }
     };
     window.addEventListener("beforeunload", before);
     return () => window.removeEventListener("beforeunload", before);
-  }, [running]);
+  }, [running, dirty, text]);
   async function save() {
     if (dependsOnCycle(state.items, draft.id, draft.dependencies))
       throw Error("Estas dependências criam um ciclo.");
@@ -90,355 +102,443 @@ export function ItemDetail({
     setDirty(true);
     setDraft((d) => ({ ...d, ...p }));
   };
-  const activity = state.activities
-    .filter((a) => a.itemId === item.id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const comments = state.comments
-    .filter((c) => c.itemId === item.id)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const updates = useItemHistory("comments", item, tab === "updates");
+  const history = useItemHistory("activities", item, tab === "history");
+  const activity = history.rows,
+    comments = updates.rows;
   return (
-    <Modal title="Detalhes do item" close={close} wide>
+    <Modal
+      title="Detalhes do item"
+      close={close}
+      returnFocus={returnFocus}
+      wide
+    >
       <div className="detail-body">
-        {dirty && draft.updatedAt !== item.updatedAt && (
-          <p className="error-banner">
-            Outra pessoa alterou este item. Seu rascunho foi mantido; reabra o
-            item para revisar a versão atual antes de salvar.
+        <button
+          className="secondary small"
+          onClick={() =>
+            act(
+              () =>
+                navigator.clipboard.writeText(
+                  location.origin +
+                    itemLink(demo ? "/demo" : "/app", board.id, item.id),
+                ),
+              "Link do item copiado.",
+            )
+          }
+        >
+          Copiar link do item
+        </button>
+        {restored && (dirty || text.trim()) && (
+          <p className="info-banner" role="status">
+            Rascunho recuperado nesta aba. Revise antes de salvar.
           </p>
         )}
-        {!canEditItem(board,item,member!) && <p className="info-banner">Leitura: demanda de outra diretoria.</p>}
-        <fieldset className="marine-edit-fields" disabled={!canEditItem(board,item,member!)}>
-        <div className="detail-top">
-          <span className="tag">{board.name}</span>
-          <div>
+        {(dirty || text.trim()) && (
+          <p className="hint">
+            Seu rascunho fica nesta aba até salvar ou sair da conta.{" "}
             <button
-              className="icon"
-              title="Duplicar item"
-              onClick={() =>
-                act(async () => {
-                  const copy = {
-                    ...draft,
-                    id: crypto.randomUUID(),
-                    name: draft.name + " (cópia)",
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString(),
-                  };
-                  await put("items", copy);
-                }, "Item duplicado.")
-              }
+              type="button"
+              onClick={() => {
+                setDraft(item);
+                setDirty(false);
+                setText("");
+              }}
             >
-              <Copy size={17} />
+              Descartar rascunho
             </button>
-            <button
-              className="icon"
-              title="Arquivar item"
-              onClick={() =>
-                act(async () => {
-                  await put("items", {
-                    ...item,
-                    archived: true,
-                    updatedAt: new Date().toISOString(),
-                  });
-                  close();
-                }, "Item arquivado.")
-              }
-            >
-              <Archive size={17} />
-            </button>
-            <button
-              className="icon danger"
-              title="Mover para lixeira"
-              onClick={() =>
-                act(async () => {
-                  await put("items", {
-                    ...item,
-                    deleted: true,
-                    updatedAt: new Date().toISOString(),
-                  });
-                  close();
-                }, "Item movido para a lixeira.")
-              }
-            >
-              <Trash2 size={17} />
-            </button>
+          </p>
+        )}
+        {dirty && draft.updatedAt !== item.updatedAt && (
+          <p className="error-banner">
+            Outra pessoa alterou este item. Seu rascunho foi mantido. Copie as
+            alterações que deseja preservar ou descarte o rascunho para carregar
+            a versão atual.
+          </p>
+        )}
+        {!canEditItem(board, item, member!) && (
+          <p className="info-banner">Leitura: demanda de outra diretoria.</p>
+        )}
+        <fieldset
+          className="marine-edit-fields"
+          disabled={!canEditItem(board, item, member!)}
+        >
+          <div className="detail-top">
+            <span className="tag">{board.name}</span>
+            <div>
+              <button
+                className="icon"
+                title="Duplicar item"
+                onClick={() =>
+                  act(async () => {
+                    const copy = {
+                      ...draft,
+                      id: crypto.randomUUID(),
+                      name: draft.name + " (cópia)",
+                      createdAt: new Date().toISOString(),
+                      updatedAt: new Date().toISOString(),
+                    };
+                    await put("items", copy);
+                  }, "Item duplicado.")
+                }
+              >
+                <Copy size={17} />
+              </button>
+              <button
+                className="icon"
+                title="Arquivar item"
+                onClick={() =>
+                  act(async () => {
+                    await put("items", {
+                      ...item,
+                      archived: true,
+                      updatedAt: new Date().toISOString(),
+                    });
+                    close();
+                  }, "Item arquivado.")
+                }
+              >
+                <Archive size={17} />
+              </button>
+              <button
+                className="icon danger"
+                title="Mover para lixeira"
+                onClick={() =>
+                  act(async () => {
+                    await put("items", {
+                      ...item,
+                      deleted: true,
+                      updatedAt: new Date().toISOString(),
+                    });
+                    close();
+                  }, "Item movido para a lixeira.")
+                }
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
           </div>
-        </div>
-        <input
-          className="detail-title"
-          aria-label="Nome do item"
-          value={draft.name}
-          onChange={(e) => patch({ name: e.target.value })}
-          maxLength={240}
-        />
-        {board.accessPolicy && <label>Pessoa responsável (sem criar conta)<input list="marine-people" value={draft.responsiblePerson ?? ""} placeholder="a confirmar" onChange={e=>patch({responsiblePerson:e.target.value})}/><datalist id="marine-people">{marine.officers.map(([role,name])=><option key={name} value={name}>{role}</option>)}</datalist></label>}
-        {board.accessPolicy && <label>Diretoria<select aria-label="Diretoria" value={draft.department ?? ""} onChange={e=>patch({department:e.target.value})}><option value="">a confirmar</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label>}
-        {board.id === "marine-2027-atas" && <label>Data da reunião (opcional)<input type="date" value={draft.meetingDate ?? ""} onChange={e=>patch({meetingDate:e.target.value})}/></label>}
-        <div className="form-grid">
-          <label>
-            Status
-            <select
-              value={draft.status}
-              onChange={(e) => patch({ status: e.target.value as Status })}
-            >
-              {statuses.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Responsável
-            <select
-              value={draft.owner}
-              onChange={(e) => patch({ owner: e.target.value })}
-            >
-              <option value="">Não atribuído</option>
-              {state.members
-                .filter((m) => m.active)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
+          <input
+            className="detail-title"
+            aria-label="Nome do item"
+            value={draft.name}
+            onChange={(e) => patch({ name: e.target.value })}
+            maxLength={240}
+          />
+          {board.accessPolicy && (
+            <label>
+              Pessoa responsável (sem criar conta)
+              <input
+                list="marine-people"
+                value={draft.responsiblePerson ?? ""}
+                placeholder="a confirmar"
+                onChange={(e) => patch({ responsiblePerson: e.target.value })}
+              />
+              <datalist id="marine-people">
+                {marine.officers.map(([role, name]) => (
+                  <option key={name} value={name}>
+                    {role}
                   </option>
                 ))}
-            </select>
-          </label>
-          <label>
-            Prioridade
-            <select
-              value={draft.priority}
-              onChange={(e) => patch({ priority: e.target.value as Priority })}
-            >
-              {priorities.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Grupo
-            <select
-              value={draft.group}
-              onChange={(e) => patch({ group: e.target.value })}
-            >
-              {board.groups.map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Início
-            <input
-              type="date"
-              value={draft.start}
-              onChange={(e) => patch({ start: e.target.value })}
-            />
-          </label>
-          <label>
-            Prazo
-            <input
-              type="date"
-              value={draft.due}
-              onChange={(e) => patch({ due: e.target.value })}
-            />
-          </label>
-          <label>
-            Estimativa (horas)
-            <input
-              type="number"
-              min="0"
-              step="0.5"
-              value={draft.estimate}
-              onChange={(e) => patch({ estimate: Number(e.target.value) })}
-            />
-          </label>
-          {board.module === "dev" && (
-            <>
-              <label>
-                Sprint
-                <input
-                  value={draft.sprint ?? ""}
-                  onChange={(e) => patch({ sprint: e.target.value })}
-                  placeholder="Sprint 01"
-                />
-              </label>
-              <label>
-                Tipo
-                <select
-                  value={draft.kind ?? "Tarefa"}
-                  onChange={(e) => patch({ kind: e.target.value })}
-                >
-                  {["Épico", "História", "Tarefa", "Bug", "Release"].map(
-                    (k) => (
-                      <option key={k}>{k}</option>
-                    ),
-                  )}
-                </select>
-              </label>
-              <label>
-                Issue / pull request
-                <input
-                  type="url"
-                  value={draft.githubUrl ?? ""}
-                  onChange={(e) => patch({ githubUrl: e.target.value })}
-                  placeholder="https://github.com/…"
-                />
-              </label>
-            </>
+              </datalist>
+            </label>
           )}
-          {board.module === "crm" && (
-            <>
-              <label>
-                Tipo de registro
-                <select
-                  value={draft.kind ?? "Oportunidade"}
-                  onChange={(e) => patch({ kind: e.target.value })}
-                >
-                  {[
-                    "Lead",
-                    "Contato",
-                    "Empresa",
-                    "Oportunidade",
-                    "Atividade",
-                  ].map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                E-mail do contato
-                <input
-                  type="email"
-                  value={String(draft.values.email ?? "")}
-                  onChange={(e) =>
-                    patch({
-                      values: { ...draft.values, email: e.target.value },
-                    })
-                  }
-                />
-              </label>
-            </>
-          )}
-          {board.module === "service" && (
+          {board.accessPolicy && (
             <label>
-              SLA de resolução (horas de expediente)
+              Diretoria
+              <select
+                aria-label="Diretoria"
+                value={draft.department ?? ""}
+                onChange={(e) => patch({ department: e.target.value })}
+              >
+                <option value="">a confirmar</option>
+                {departments.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {board.id === "marine-2027-atas" && (
+            <label>
+              Data da reunião (opcional)
               <input
-                type="number"
-                min="1"
-                value={draft.slaHours ?? 24}
-                onChange={(e) => patch({ slaHours: Number(e.target.value) })}
+                type="date"
+                value={draft.meetingDate ?? ""}
+                onChange={(e) => patch({ meetingDate: e.target.value })}
               />
             </label>
           )}
-          {board.columns
-            .filter((c) => c.type !== "formula")
-            .map((c) => (
-              <label key={c.id}>
-                {c.name}
-                {c.type === "relation" || c.type === "mirror" ? (
-                  <RelationCell
-                    board={board}
-                    item={draft}
-                    column={c}
-                    change={(value) =>
-                      patch({ values: { ...draft.values, [c.id]: value } })
-                    }
-                  />
-                ) : c.type === "checkbox" ? (
+          <div className="form-grid">
+            <label>
+              Status
+              <select
+                value={draft.status}
+                onChange={(e) => patch({ status: e.target.value as Status })}
+              >
+                {statuses.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Responsável
+              <select
+                value={draft.owner}
+                onChange={(e) => patch({ owner: e.target.value })}
+              >
+                <option value="">Não atribuído</option>
+                {state.members
+                  .filter((m) => m.active)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Prioridade
+              <select
+                value={draft.priority}
+                onChange={(e) =>
+                  patch({ priority: e.target.value as Priority })
+                }
+              >
+                {priorities.map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Grupo
+              <select
+                value={draft.group}
+                onChange={(e) => patch({ group: e.target.value })}
+              >
+                {board.groups.map((g) => (
+                  <option key={g}>{g}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Início
+              <input
+                type="date"
+                value={draft.start}
+                onChange={(e) => patch({ start: e.target.value })}
+              />
+            </label>
+            <label>
+              Prazo
+              <input
+                type="date"
+                value={draft.due}
+                onChange={(e) => patch({ due: e.target.value })}
+              />
+            </label>
+            <label>
+              Estimativa (horas)
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={draft.estimate}
+                onChange={(e) => patch({ estimate: Number(e.target.value) })}
+              />
+            </label>
+            {board.module === "dev" && (
+              <>
+                <label>
+                  Sprint
                   <input
-                    type="checkbox"
-                    checked={!!draft.values[c.id]}
+                    value={draft.sprint ?? ""}
+                    onChange={(e) => patch({ sprint: e.target.value })}
+                    placeholder="Sprint 01"
+                  />
+                </label>
+                <label>
+                  Tipo
+                  <select
+                    value={draft.kind ?? "Tarefa"}
+                    onChange={(e) => patch({ kind: e.target.value })}
+                  >
+                    {["Épico", "História", "Tarefa", "Bug", "Release"].map(
+                      (k) => (
+                        <option key={k}>{k}</option>
+                      ),
+                    )}
+                  </select>
+                </label>
+                <label>
+                  Issue / pull request
+                  <input
+                    type="url"
+                    value={draft.githubUrl ?? ""}
+                    onChange={(e) => patch({ githubUrl: e.target.value })}
+                    placeholder="https://github.com/…"
+                  />
+                </label>
+              </>
+            )}
+            {board.module === "crm" && (
+              <>
+                <label>
+                  Tipo de registro
+                  <select
+                    value={draft.kind ?? "Oportunidade"}
+                    onChange={(e) => patch({ kind: e.target.value })}
+                  >
+                    {[
+                      "Lead",
+                      "Contato",
+                      "Empresa",
+                      "Oportunidade",
+                      "Atividade",
+                    ].map((k) => (
+                      <option key={k}>{k}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  E-mail do contato
+                  <input
+                    type="email"
+                    value={String(draft.values.email ?? "")}
                     onChange={(e) =>
                       patch({
-                        values: { ...draft.values, [c.id]: e.target.checked },
+                        values: { ...draft.values, email: e.target.value },
                       })
                     }
                   />
-                ) : (
-                  <input
-                    type={
-                      c.type === "number"
-                        ? "number"
-                        : c.type === "date"
-                          ? "date"
-                          : c.type === "link"
-                            ? "url"
-                            : "text"
-                    }
-                    value={String(draft.values[c.id] ?? "")}
-                    onChange={(e) =>
-                      patch({
-                        values: {
-                          ...draft.values,
-                          [c.id]:
-                            c.type === "number"
-                              ? Number(e.target.value)
-                              : e.target.value,
-                        },
-                      })
-                    }
-                  />
-                )}
+                </label>
+              </>
+            )}
+            {board.module === "service" && (
+              <label>
+                SLA de resolução (horas de expediente)
+                <input
+                  type="number"
+                  min="1"
+                  value={draft.slaHours ?? 24}
+                  onChange={(e) => patch({ slaHours: Number(e.target.value) })}
+                />
               </label>
-            ))}
-        </div>
-        {board.accessPolicy && <MarineItemTools board={board} item={item}/>}
-        <label>
-          Descrição
-          <textarea
-            rows={4}
-            value={draft.description}
-            onChange={(e) => patch({ description: e.target.value })}
-            placeholder="Contexto, links e tudo que sua equipe precisa saber…"
-          />
-        </label>
-        <label>
-          Dependências{" "}
-          <select
-            multiple
-            value={draft.dependencies}
-            onChange={(e) =>
-              patch({
-                dependencies: Array.from(
-                  e.target.selectedOptions,
-                  (o) => o.value,
-                ),
-              })
-            }
-          >
-            {state.items
-              .filter(
-                (i) => i.boardId === board.id && i.id !== item.id && !i.deleted,
-              )
-              .map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.name}
-                </option>
+            )}
+            {board.columns
+              .filter((c) => c.type !== "formula")
+              .map((c) => (
+                <label key={c.id}>
+                  {c.name}
+                  {["select", "tags", "currency"].includes(c.type) ? <ColumnValue board={board} column={c} value={draft.values[c.id]} disabled={!canEditItem(board, item, member!)} label={c.name} change={value => patch({ values: { ...draft.values, [c.id]: value } })} /> : c.type === "relation" || c.type === "mirror" ? (
+                    <RelationCell
+                      board={board}
+                      item={draft}
+                      column={c}
+                      change={(value) =>
+                        patch({ values: { ...draft.values, [c.id]: value } })
+                      }
+                    />
+                  ) : c.type === "checkbox" ? (
+                    <input
+                      type="checkbox"
+                      checked={!!draft.values[c.id]}
+                      onChange={(e) =>
+                        patch({
+                          values: { ...draft.values, [c.id]: e.target.checked },
+                        })
+                      }
+                    />
+                  ) : (
+                    <input
+                      type={
+                        c.type === "number"
+                          ? "number"
+                          : c.type === "date"
+                            ? "date"
+                            : c.type === "link"
+                              ? "url"
+                              : "text"
+                      }
+                      value={String(draft.values[c.id] ?? "")}
+                      onChange={(e) =>
+                        patch({
+                          values: {
+                            ...draft.values,
+                            [c.id]:
+                              c.type === "number"
+                                ? Number(e.target.value)
+                                : e.target.value,
+                          },
+                        })
+                      }
+                    />
+                  )}
+                </label>
               ))}
-          </select>
-          <small>
-            Selecione os itens que precisam ser entregues antes deste. Ctrl/Cmd
-            permite múltipla seleção.
-          </small>
-        </label>
-        <div className="detail-save">
-          <button
-            className="primary"
-            disabled={busy || !draft.name.trim()}
-            onClick={() => act(save)}
-          >
-            {busy ? "Salvando…" : "Salvar alterações"}
-          </button>
-          {board.module === "crm" && (
-            <button
-              className="secondary"
-              onClick={() =>
-                download(
-                  "proposta.txt",
-                  `PROPOSTA COMERCIAL\n\n${draft.name}\nEmpresa: ${draft.values.empresa ?? ""}\nValor: ${money(Number(draft.values.valor) || 0)}\n\n${draft.description}\n\nCondições: preencher antes do envio.\n`,
-                )
+          </div>
+          {board.accessPolicy && <MarineItemTools board={board} item={item} />}
+          {item.formResponse && <section aria-label="Resposta do formulário"><h3>Resposta do formulário</h3><dl>{Object.entries(item.formResponse.answers).map(([key, value]) => <div key={key}><dt>{item.formResponse!.labels[key] ?? key}</dt><dd>{String(value)}</dd></div>)}</dl></section>}
+          <label>
+            Descrição
+            <textarea
+              rows={4}
+              value={draft.description}
+              onChange={(e) => patch({ description: e.target.value })}
+              placeholder="Contexto, links e tudo que sua equipe precisa saber…"
+            />
+          </label>
+          <label>
+            Dependências{" "}
+            <select
+              multiple
+              value={draft.dependencies}
+              onChange={(e) =>
+                patch({
+                  dependencies: Array.from(
+                    e.target.selectedOptions,
+                    (o) => o.value,
+                  ),
+                })
               }
             >
-              <FileText size={16} /> Exportar proposta
+              {state.items
+                .filter(
+                  (i) =>
+                    i.boardId === board.id && i.id !== item.id && !i.deleted,
+                )
+                .map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name}
+                  </option>
+                ))}
+            </select>
+            <small>
+              Selecione os itens que precisam ser entregues antes deste.
+              Ctrl/Cmd permite múltipla seleção.
+            </small>
+          </label>
+          <div className="detail-save">
+            <button
+              className="primary"
+              disabled={busy || !draft.name.trim()}
+              onClick={() => act(save)}
+            >
+              {busy ? "Salvando…" : "Salvar alterações"}
             </button>
-          )}
-        </div>
+            {board.module === "crm" && (
+              <button
+                className="secondary"
+                onClick={() =>
+                  download(
+                    "proposta.txt",
+                    `PROPOSTA COMERCIAL\n\n${draft.name}\nEmpresa: ${draft.values.empresa ?? ""}\nValor: ${money(Number(draft.values.valor) || 0)}\n\n${draft.description}\n\nCondições: preencher antes do envio.\n`,
+                  )
+                }
+              >
+                <FileText size={16} /> Exportar proposta
+              </button>
+            )}
+          </div>
         </fieldset>
         <nav className="detail-tabs">
           {[
@@ -526,12 +626,17 @@ export function ItemDetail({
                 <Avatar name={c.author} />
                 <div>
                   <strong>{c.author}</strong>
-                  <small>{new Date(c.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</small>
+                  <small>
+                    {new Date(c.createdAt).toLocaleString("pt-BR", {
+                      timeZone: "America/Sao_Paulo",
+                    })}
+                  </small>
                   <p>{c.text}</p>
                 </div>
               </article>
             ))}
-            {!comments.length && (
+            <HistoryControls history={updates} />
+            {!comments.length && !updates.loading && !updates.error && (
               <p className="hint">
                 A conversa começa aqui. Compartilhe o próximo passo com a
                 equipe.
@@ -548,7 +653,11 @@ export function ItemDetail({
                   await put("items", {
                     ...newItem(board.id, subtask, item.group),
                     parentId: item.id,
-                    department: item.department ?? board.department ?? member?.department ?? "",
+                    department:
+                      item.department ??
+                      board.department ??
+                      member?.department ??
+                      "",
                   });
                   setSubtask("");
                 });
@@ -568,7 +677,8 @@ export function ItemDetail({
               .map((i) => (
                 <div className="restore-row" key={i.id}>
                   <span>{i.name}</span>
-                  <select disabled={!canEditItem(board,i,member!)}
+                  <select
+                    disabled={!canEditItem(board, i, member!)}
                     value={i.status}
                     onChange={(e) =>
                       act(() =>
@@ -664,11 +774,16 @@ export function ItemDetail({
                 <div>
                   <strong>{a.author}</strong>
                   <p>{a.text}</p>
-                  <small>{new Date(a.createdAt).toLocaleString("pt-BR", {timeZone:"America/Sao_Paulo"})}</small>
+                  <small>
+                    {new Date(a.createdAt).toLocaleString("pt-BR", {
+                      timeZone: "America/Sao_Paulo",
+                    })}
+                  </small>
                 </div>
               </article>
             ))}
-            {!activity.length && (
+            <HistoryControls history={history} />
+            {!activity.length && !history.loading && !history.error && (
               <p className="hint">
                 As próximas alterações serão registradas aqui.
               </p>
@@ -680,7 +795,8 @@ export function ItemDetail({
   );
 }
 function Files({ item }: { item: Item }) {
-  const { api, demo, state } = useData();
+  const { api, demo } = useData();
+  const history = useItemHistory("attachments", item);
   const [busy, setBusy] = useState(false);
   async function upload(f: File) {
     if (demo)
@@ -729,27 +845,55 @@ function Files({ item }: { item: Item }) {
           }}
         />
       </label>
-      {state.attachments
-        .filter((a) => a.itemId === item.id)
-        .map((a) => (
-          <button
-            className="attachment-row"
-            key={a.id}
-            onClick={() =>
-              act(async () => {
-                const r = await api<{ url: string }>(
-                  `/boards/${item.boardId}/items/${item.id}/files/${a.id}`,
-                );
-                window.location.assign(r.url);
-              })
-            }
-          >
-            <Paperclip size={17} />
-            <span>{a.name}</span>
-            <small>{Math.ceil(a.size / 1024)} KB</small>
-            <ExternalLink size={15} />
-          </button>
-        ))}
+      {history.rows.map((a) => (
+        <button
+          className="attachment-row"
+          key={a.id}
+          onClick={() =>
+            act(async () => {
+              const r = await api<{ url: string }>(
+                `/boards/${item.boardId}/items/${item.id}/files/${a.id}`,
+              );
+              window.location.assign(r.url);
+            })
+          }
+        >
+          <Paperclip size={17} />
+          <span>{a.name}</span>
+          <small>{Math.ceil(a.size / 1024)} KB</small>
+          <ExternalLink size={15} />
+        </button>
+      ))}
+      <HistoryControls history={history} />
+    </div>
+  );
+}
+function HistoryControls({
+  history,
+}: {
+  history: Pick<
+    ReturnType<typeof useItemHistory>,
+    "loading" | "error" | "hasMore" | "more" | "retry"
+  >;
+}) {
+  return (
+    <div className="history-controls">
+      {history.loading && <p role="status">Carregando registros…</p>}
+      {history.error && (
+        <p role="alert">
+          {history.error}{" "}
+          <button onClick={history.retry}>Tentar novamente</button>
+        </p>
+      )}
+      {history.hasMore && (
+        <button
+          className="secondary small"
+          disabled={history.loading}
+          onClick={history.more}
+        >
+          Carregar anteriores
+        </button>
+      )}
     </div>
   );
 }

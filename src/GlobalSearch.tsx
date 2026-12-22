@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { useData } from "./data";
 import { type Board } from "../shared/model";
 import type { SearchHit } from "../worker/discovery";
-export function GlobalSearch({ open }: { open: (board: Board) => void }) {
+export function GlobalSearch({
+  open,
+}: {
+  open: (board: Board, itemId?: string) => void;
+}) {
   const { api, state } = useData();
   const [query, setQuery] = useState(""),
     [items, setItems] = useState<SearchHit[]>([]),
@@ -10,6 +14,7 @@ export function GlobalSearch({ open }: { open: (board: Board) => void }) {
     [error, setError] = useState("");
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     setItems([]);
     setError("");
     if (query.trim().length < 2) {
@@ -24,6 +29,7 @@ export function GlobalSearch({ open }: { open: (board: Board) => void }) {
         do {
           const page: { items: SearchHit[]; next: string } = await api(
             `/search?q=${encodeURIComponent(query)}${cursor ? "&cursor=" + encodeURIComponent(cursor) : ""}`,
+            { signal: controller.signal },
           );
           if (cancelled) return;
           all.push(...page.items);
@@ -39,9 +45,10 @@ export function GlobalSearch({ open }: { open: (board: Board) => void }) {
     }, 300);
     return () => {
       cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, api]);
   return (
     <div className="modal-body">
       <label>
@@ -68,7 +75,7 @@ export function GlobalSearch({ open }: { open: (board: Board) => void }) {
           key={item.kind + item.boardId + item.id}
           onClick={() => {
             const board = state.boards.find((b) => b.id === item.boardId);
-            if (board) open(board);
+            if (board) open(board, item.kind === "item" ? item.id : undefined);
           }}
         >
           <span>

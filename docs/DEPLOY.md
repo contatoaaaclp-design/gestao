@@ -1,6 +1,6 @@
 # Deploy reproduzível
 
-O job `check` roda unitários, build, dry-run Worker, regras Firestore com emulador, e2e e PWA. Só após todos passarem, um push em `main` pode entrar no job `deploy`, vinculado ao ambiente GitHub `production`. PRs e branches diferentes não publicam. O frontend publicado é exatamente o artefato `dist` testado, não uma reconstrução posterior. Deploys são serializados e não são cancelados no meio.
+O job `check` roda unitários, build, dry-run Worker, regras Firestore com emulador, e2e, acessibilidade axe e PWA. Só após todos passarem, um push em `main` pode entrar no job `deploy`, vinculado ao ambiente GitHub `production`. PRs e branches diferentes não publicam. O frontend publicado é exatamente o artefato `dist` testado, não uma reconstrução posterior. Deploys são serializados e não são cancelados no meio.
 
 ## Preparação institucional (manual)
 
@@ -20,7 +20,7 @@ O horário público de `Sobre` é fornecido por `/api/v1/version`, com o commit 
 
 ## Comando exato de publicação manual
 
-Em checkout limpo do commit aprovado, com Node 24.12 ou superior e os segredos Cloudflare no ambiente seguro:
+Em checkout limpo do commit aprovado, com Node 24.12 ou superior, Java 21 para o emulador, configuração pública Firebase disponível para o build e os segredos Cloudflare no ambiente seguro:
 
 ```powershell
 npm ci --legacy-peer-deps
@@ -30,6 +30,7 @@ npm run check:worker
 npx --yes firebase-tools@14.22.0 emulators:exec --project demo-gestao --only firestore "npm run test:rules"
 npx playwright install chromium
 npm run test:e2e
+npm run test:a11y
 npm run test:pwa
 $farolCommit = git rev-parse HEAD
 $farolDate = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')

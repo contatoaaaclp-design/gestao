@@ -66,15 +66,15 @@ npm run import:marine -- 'C:\caminho\gestao-import-monday-73-itens.json' --apply
 
 ## Pendências e limites reais
 
-- A etapa Agenda no encaminhamento é uma conferência manual. Criar eventos pela integração Google existente exige credenciais OAuth e confirmação de título/horários; ela ainda não foi validada com a conta da mesa. Não há evento automático para prazo desconhecido.
+- A etapa Agenda no encaminhamento é uma conferência manual. Consultas autenticadas Gmail/Agenda foram registradas em 21/12/2026 no [guia de uso](GUIA-DO-GESTAO.md); envio e criação de eventos ainda exigem validação real e confirmação de conteúdo/horários. Não há evento automático para prazo desconhecido.
 - Muse precisa ser cadastrado e testado na conta real. Instagram `@aaa_clp` deve ser conectado externamente somente ao Muse da mesa; o Gestão não implementa publicação no Instagram nem disponibiliza essa integração para diretorias.
-- Supabase gratuito ainda precisa de projeto, bucket privado e segredos para anexos. Links já existentes na origem são preservados, inclusive os do monday. Migrá-los para pastas reais do Drive depende dos arquivos e URLs corretos; não são fabricados links.
+- Supabase configurado em 21/12/2026, com bucket privado e segredos no Worker; o [guia de uso](GUIA-DO-GESTAO.md) registra a verificação do Storage e a pendência de upload pela sessão real. Links já existentes na origem são preservados, inclusive os do monday. Migrá-los para pastas reais do Drive depende dos arquivos e URLs corretos; não são fabricados links.
 - Monitoramento automático das cotas totais dos provedores não está conectado. As medições do painel são manuais e podem ficar desatualizadas; o alerta depende da última leitura registrada.
 - Consultas do resumo diário limitam-se a 1.000 itens por quadro e mostram aviso ao atingir o limite. Detalhes do conector retornam até 100 comentários e 100 subtarefas por item. Listagens de itens devem seguir `nextPageToken`, mesmo quando uma página filtrada vier vazia.
 - A instalação física do PWA e o login nas contas reais precisam de confirmação por seus titulares. Testes de navegador usam Chromium em desktop e celular, não instalação nativa em um aparelho.
 - Backup não inclui senhas, tokens OAuth ou arquivos binários. Firebase Authentication e anexos precisam ser restabelecidos separadamente. Atas em Drive continuam no Drive.
 
-Nada nesta entrega contrata planos pagos. Produção usa Firebase Spark e Cloudflare; Supabase é a opção gratuita prevista para anexos. Os limites reais dos provedores continuam se aplicando.
+Nada nesta entrega contrata planos pagos. Produção usa Firebase Spark, Cloudflare Workers e Supabase privado para anexos. Os limites reais dos provedores continuam se aplicando.
 
 ## Continuidade e operação — itens 4 a 14
 
@@ -103,3 +103,32 @@ Item 14: revisar semanalmente os PRs Dependabot de pacotes e Actions. Conferir c
 ## Publicação de 21/12/2026
 
 Versão disponível em https://farol.aaaclp.com, commit `abae537c8e9d9b110805c69d298f744fd7ec4f289a43effc592cee8bd55c937a`. Cloudflare/Firebase publicados com a conta institucional; backup de 12 quadros/73 itens preservado e Web Push configurado como opção voluntária. A conferência no domínio real cobriu página pública, demonstração, calendário, Sobre, OpenAPI e proteção anônima. Login/fluxos reais da mesa e diretorias continuam pendentes, conforme [VALIDACAO.md](VALIDACAO.md).
+
+
+## Formulários configuráveis — 22/12/2026
+
+Implementado localmente: editor de campos extras e mapeamento de colunas, ordem, ajuda, obrigatoriedade, grupo, confirmação, abertura/encerramento, e-mail válido opcional, link revogável/regenerável, contagem e CSV de respostas. Cada envio guarda respostas e rótulos no item. Anexo de até 10 MB é enviado pelo servidor ao bucket privado; download continua exigindo acesso ao quadro. Honeypot, limite por IP (independente de regeneração do link), 50.000 caracteres e limite de 11 MB no corpo protegem a coleta sem serviços pagos. Um anexo por resposta.
+
+Arquivos principais: `shared/forms.ts`, `shared/model.ts`, `worker/forms.ts`, `worker/index.ts`, `src/PublicFormSettings.tsx`, `src/BoardView.tsx`, `src/ItemDetail.tsx`, `tests/forms.test.ts`, `e2e/public-form.spec.ts`.
+
+Verificação local do item 1: 90 testes unitários, 12 de regras Firestore em emulador isolado na porta 18089, 32 e2e existentes mais 2 do formulário (desktop/celular), 36 de acessibilidade e 12 PWA aprovados (3 cenários PWA ignorados conforme perfil); build aprovado. O e2e usa handlers reais com banco e transporte Supabase simulados; não comprova infraestrutura remota. A primeira execução axe perdeu o servidor compartilhado; repetição isolada aprovou 36/36. A porta 8080 não atendia ao emulador; usada instância na 18089.
+
+Pendente com contas institucionais reais: mesa e Produtos configurarem e enviarem o formulário; comprovar upload/download privado no Supabase, bloqueio de Eventos e demais diretorias sem acesso, exportação, limites por IP e encerramento. Sem publicação ou validação em produção nesta execução.
+
+
+## Uso de categorias na Marine — 22/12/2026
+
+Implementação local disponível para configurar **Modalidade** como seleção na Copa UNESP 2027, **Etiquetas** para organização dos pedidos de Produtos e **Moeda** para valores operacionais. Nenhuma coluna foi criada automaticamente nos 12 quadros reais. A mesa ou a diretoria que edita o quadro define as opções e cores; usuários sem essa permissão continuam sem alterar a estrutura. Financeiro permanece restrito à mesa e conserva o livro de lançamentos.
+
+As opções podem ser filtradas e a seleção pode organizar tabela/Kanban. Renomear atualiza itens e modelos de recorrência; excluir mostra quantos registros serão afetados, remove apenas o valor escolhido e registra o histórico de cada item. Os formulários públicos também podem mapear seleção, etiquetas e moeda para essas colunas. Anexos e respostas não ficam acessíveis por links públicos de leitura.
+
+Testado localmente no item 2: 97 unitários, 13 regras, 36 e2e, 36 acessibilidade e 12 PWA aprovados (3 PWA ignorados por perfil), build e dry-run do Worker. Arquivos de implementação e testes relacionados estão listados em STATUS. Validar com as contas institucionais da mesa, Produtos, Esportes e uma diretoria sem acesso: edição de opções, contagem na exclusão, histórico, formulário com colunas, recorrência, CSV, restauração e proposta Muse com revisão. Não validado em produção.
+
+
+## Credenciais institucionais do Muse — 22/12/2026
+
+Implementado localmente o alcance **Todos os quadros acessíveis, inclusive futuros**, validade **Sem expiração** e perfil **Acesso completo: execução direta e exclusão**. Para a mesa, esse conjunto permite criar novos quadros e operar seus dados sem propostas intermediárias. Para uma diretoria, o acesso permanece limitado aos seus quadros/demandas e não permite criar quadros nem acessar Financeiro. O modo de consulta e o modo de propostas continuam disponíveis separadamente.
+
+Usar conta institucional da mesa/diretoria. Credencial sem prazo não ignora revogação, suspensão, perda de permissões ou troca de gestão. Chaves antigas não são ampliadas automaticamente; gerar outra com as opções desejadas e substituir no armazenamento seguro do Muse. Reimportar o OpenAPI publicado para descobrir os novos métodos.
+
+Validação local: 110 unitários, 13 regras, 38 e2e, 36 acessibilidade e 12 PWA aprovados (3 PWA ignorados conforme perfil), build e dry-run do Worker. A criação/edição/exclusão pelo Muse real e o bloqueio entre contas institucionais ainda precisam de teste após publicação. Dados reais e produção não foram modificados nesta entrega.

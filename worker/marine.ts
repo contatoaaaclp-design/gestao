@@ -1,3 +1,4 @@
+import { validateColumnValues } from "../shared/columns";
 import { z } from "zod";
 import { DB, HttpError, now } from "./db";
 import { type Actor, admin, boardAccess, boardWrite, itemWrite } from "./auth";
@@ -263,6 +264,7 @@ export async function marineRoute(
       );
       if (!item || item.deleted || item.archived)
         throw new HttpError(404, "Item não encontrado.");
+      try { validateColumnValues(board, item.values); } catch (e) { throw new HttpError(400, (e as Error).message); }
       const template: ItemTemplate = {
         id: templates[2],
         boardId: board.id,
@@ -273,7 +275,12 @@ export async function marineRoute(
         values: item.values,
         updatedAt: now(),
       };
-      await db.set(`boards/${board.id}/templates/${template.id}`, template);
+      const boardVersion = await db.versioned<Board>(`boards/${board.id}`);
+      if (boardVersion && boardVersion.data.updatedAt !== board.updatedAt) throw new HttpError(409, "As colunas mudaram; reabra o quadro.");
+      await db.commit([
+        ...(boardVersion ? [{ path: `boards/${board.id}`, data: boardVersion.data, updateTime: boardVersion.updateTime }] : []),
+        { path: `boards/${board.id}/templates/${template.id}`, data: template },
+      ]);
       return json(template, 201);
     }
     if (method === "POST" && templates[2] && templates[3]) {

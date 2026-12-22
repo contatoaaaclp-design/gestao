@@ -23,6 +23,7 @@ it("mantém o dia âncora mensal em fevereiro e meses de 30 dias", () => {
 it("uma repetição do job não duplica ocorrência e avança o modelo atomicamente", async () => {
   const db = new DB({} as Env),
     board = marineBoards("2027-01-01")[0];
+  board.columns.push({ id: "modalidade", name: "Modalidade", type: "select", options: [{ id: "swim", name: "Natação", color: "#176b83" }] }, { id: "etiquetas", name: "Etiquetas", type: "tags", options: [{ id: "paid", name: "Pago", color: "#287747" }] }, { id: "preco", name: "Preço", type: "currency" });
   const initial = {
     id: "t",
     name: "Rotina",
@@ -30,7 +31,7 @@ it("uma repetição do job não duplica ocorrência e avança o modelo atomicame
     department: "Mesa",
     description: "",
     priority: "Média",
-    values: {},
+    values: { modalidade: "Natação", etiquetas: '["Pago"]', preco: 12.34 },
     recurrence: {
       enabled: true,
       frequency: "weekly",
@@ -58,6 +59,7 @@ it("uma repetição do job não duplica ocorrência e avança o modelo atomicame
   await generateOccurrence(db, board, "t");
   const occurrence = [...records].find(([k]) => k.includes("/items/"))!;
   expect(occurrence[1].due).toBe("2026-01-01");
+  expect(occurrence[1].values).toEqual(initial.values);
   // Simulate a restored old checkpoint with its occurrence already present.
   records.set(`boards/${board.id}/templates/t`, initial);
   await generateOccurrence(db, board, "t");

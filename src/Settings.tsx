@@ -34,7 +34,9 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
     [tokens, setTokens] = useState<any[]>([]),
     [secret, setSecret] = useState(""),
     [boardIds, setBoardIds] = useState<string[]>([]),
-    [write, setWrite] = useState(false),
+    [authorization, setAuthorization] = useState("read"),
+    [boardScope, setBoardScope] = useState("selected"),
+    [validity, setValidity] = useState("30"),
     [connections, setConnections] = useState<Record<string, any>>({}),
     [repo, setRepo] = useState(""),
     [boardId, setBoardId] = useState(""),
@@ -378,15 +380,14 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
           <span className="tag purple">MUSE · CUSTOM CONNECTOR</span>
           <h2>Converse no Muse. Execute no Farol.</h2>
           <p>
-            Seu conector pode consultar os quadros selecionados e propor
-            alterações. Você confirma cada mudança na caixa de entrada do
-            Farol.
+            Escolha consulta, propostas com confirmação ou execução direta.
+            O Muse sempre respeita as permissões atuais da sua conta no Farol.
           </p>
           <div className="muse-flow">
             <span>Pedido no Muse</span>
             <span>Consulta autorizada</span>
-            <span>Proposta no Farol</span>
-            <span>Sua confirmação</span>
+            <span>{authorization === "full" ? "Execução direta autorizada" : "Proposta no Farol"}</span>
+            <span>{authorization === "full" ? "Histórico no Farol" : "Sua confirmação"}</span>
           </div>
           <form
             className="token-form"
@@ -398,7 +399,9 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                   body: JSON.stringify({
                     name: "Muse",
                     boardIds,
-                    scopes: write ? ["read", "propose"] : ["read"],
+                    boardScope,
+                    scopes: authorization === "full" ? ["read", "propose", "write", "delete"] : authorization === "propose" ? ["read", "propose"] : ["read"],
+                    expiresInDays: validity === "never" ? null : Number(validity),
                   }),
                 });
                 setSecret(r.token);
@@ -407,7 +410,9 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
             }}
           >
             <h3>Criar credencial individual</h3>
-            <fieldset>
+            <label>Alcance da credencial<select value={boardScope} onChange={e => setBoardScope(e.target.value)}><option value="selected">Somente os quadros selecionados</option><option value="all">Todos os quadros acessíveis, inclusive futuros</option></select></label>
+            <p>{boardScope === "all" ? "Novos quadros entram automaticamente quando sua conta tiver acesso. Só a mesa pode criar quadros pela API." : "Novos quadros não entram automaticamente nesta credencial."}</p>
+            {boardScope === "selected" && <fieldset>
               <legend>Quadros autorizados</legend>
               {state.boards
                 .filter((b) => !b.archived)
@@ -427,24 +432,19 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                     {b.name}
                   </label>
                 ))}
-            </fieldset>
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={write}
-                onChange={(e) => setWrite(e.target.checked)}
-              />
-              Permitir propostas de criação, atualização e comentário
-            </label>
-            <button className="primary" disabled={demo || !boardIds.length}>
-              <KeyRound size={17} /> Gerar credencial · 30 dias
+            </fieldset>}
+            <label>Autorização da API<select value={authorization} onChange={e => setAuthorization(e.target.value)}><option value="read">Somente consulta</option><option value="propose">Consulta e propostas com confirmação</option><option value="full">Acesso completo: execução direta e exclusão</option></select></label>
+            <p>{authorization === "full" ? "O Muse poderá criar, editar e excluir dados dos quadros sem confirmação na caixa de entrada. A mesa pode administrar quadros; diretorias continuam limitadas às suas permissões. Itens vão à lixeira e quadros são arquivados." : authorization === "propose" ? "Alterações são propostas para revisão no Farol." : "Esta credencial não permite alterações."}</p>
+            <label>Validade da credencial<select value={validity} onChange={e => setValidity(e.target.value)}><option value="30">30 dias</option><option value="90">90 dias</option><option value="365">1 ano</option><option value="never">Sem expiração, até revogar</option></select></label>
+            <p>Revogar a credencial, suspender a conta ou perder acesso ao quadro interrompe o acesso correspondente, mesmo sem expiração.</p>
+            <button className="primary" disabled={demo || (boardScope === "selected" && !boardIds.length)}>
+              <KeyRound size={17} /> Gerar credencial · {validity === "never" ? "sem expiração" : validity + " dias"}
             </button>
           </form>
           {tokens.map((t) => (
             <div className="restore-row" key={t.id}>
               <span>
-                {t.name} · expira em{" "}
-                {new Date(t.expiresAt).toLocaleDateString("pt-BR")}{" "}
+                {t.name} · {t.expiresAt === null ? "sem expiração" : "expira em " + new Date(t.expiresAt).toLocaleDateString("pt-BR")} · {t.boardScope === "all" ? "todos os quadros acessíveis e futuros" : "quadros selecionados"} · {t.scopes.includes("write") ? "execução direta" + (t.scopes.includes("delete") ? " e exclusão" : "") : t.scopes.includes("propose") ? "propostas com confirmação" : "consulta"}{" "}
                 {t.revoked ? "· revogada" : ""}
               </span>
               <button
@@ -480,7 +480,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                 act(
                   () =>
                     navigator.clipboard.writeText(
-                      `Crie um conector personalizado para o Farol usando a documentação OpenAPI em ${location.origin}/api/v1/openapi.json. Use autenticação Bearer com a credencial que vou cadastrar no armazenamento seguro. Primeiro liste os quadros autorizados. Alterações devem ser propostas e confirmadas no Farol.`,
+                      `Crie um conector personalizado para o Farol usando a documentação OpenAPI em ${location.origin}/api/v1/openapi.json. Use autenticação Bearer com a credencial que vou cadastrar no armazenamento seguro. Primeiro consulte GET /connector/permissions e liste os quadros autorizados, seguindo a paginação. Use a execução direta somente se o escopo write estiver autorizado; sem ele, alterações devem ser propostas e confirmadas no Farol. Exclusões exigem o escopo delete. Respeite as permissões retornadas pelo servidor.`,
                     ),
                   "Instrução copiada.",
                 )

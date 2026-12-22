@@ -152,3 +152,71 @@ Após o usuário salvar a permissão no GitHub, a execução [50767209858](https
 ## Hospedagem exclusiva na Cloudflare — 21/12/2026
 
 Removidos adaptador, configuração, testes e guia de hospedagem obsoletos; removidos também os metadados locais e a exigência de segredo do agendador externo. O cron usa o evento scheduled do Worker. A configuração institucional permanece documentada no guia Cloudflare/Firebase. Conferência local: 79 testes unitários aprovados, configuração básica válida, TypeScript, build e dry-run do Worker aprovados. A validação funcional com contas reais continua pendente.
+
+
+## Formulários configuráveis — 22/12/2026
+
+Implementado localmente: editor de campos extras e mapeamento de colunas, ordem, ajuda, obrigatoriedade, grupo, confirmação, abertura/encerramento, e-mail válido opcional, link revogável/regenerável, contagem e CSV de respostas. Cada envio guarda respostas e rótulos no item. Anexo de até 10 MB é enviado pelo servidor ao bucket privado; download continua exigindo acesso ao quadro. Honeypot, limite por IP (independente de regeneração do link), 50.000 caracteres e limite de 11 MB no corpo protegem a coleta sem serviços pagos. Um anexo por resposta.
+
+Arquivos principais: `shared/forms.ts`, `shared/model.ts`, `worker/forms.ts`, `worker/index.ts`, `src/PublicFormSettings.tsx`, `src/BoardView.tsx`, `src/ItemDetail.tsx`, `tests/forms.test.ts`, `e2e/public-form.spec.ts`.
+
+Verificação local do item 1: 90 testes unitários, 12 de regras Firestore em emulador isolado na porta 18089, 32 e2e existentes mais 2 do formulário (desktop/celular), 36 de acessibilidade e 12 PWA aprovados (3 cenários PWA ignorados conforme perfil); build aprovado. O e2e usa handlers reais com banco e transporte Supabase simulados; não comprova infraestrutura remota. A primeira execução axe perdeu o servidor compartilhado; repetição isolada aprovou 36/36. A porta 8080 não atendia ao emulador; usada instância na 18089.
+
+Pendente com contas institucionais reais: mesa e Produtos configurarem e enviarem o formulário; comprovar upload/download privado no Supabase, bloqueio de Eventos e demais diretorias sem acesso, exportação, limites por IP e encerramento. Sem publicação ou validação em produção nesta execução.
+
+
+## Item 2 — categorias, etiquetas e moeda — execução local em 22/12/2026
+
+Resultado final das verificações executadas:
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 22 arquivos, 97 testes aprovados |
+| `npm run test:rules` com `FIRESTORE_EMULATOR_HOST=127.0.0.1:18089` | 13 aprovados |
+| `npm run test:e2e` | 36 aprovados em desktop/celular |
+| E2E direcionado após ajustes finais: `categories.spec.ts` e `public-form.spec.ts` | 4 aprovados |
+| `npm run test:a11y` | 36 aprovados |
+| `npm run test:pwa` | 12 aprovados, 3 ignorados por perfil |
+| `npm run build` | TypeScript e Vite aprovados |
+| `npm run check:worker` | Empacotamento dry-run aprovado; nenhuma publicação |
+
+Os novos e2e também executam axe na página pública e na tabela com categorias. Foi encontrado e corrigido contraste insuficiente de etiquetas/botões. As falhas iniciais de seletores dos novos testes foram corrigidas para os nomes acessíveis existentes. Os testes unitários cobrem tipos/limite de colunas, opções inválidas, moeda, contagem de exclusão e conflitos, renomeação/exclusão em itens e modelos com histórico, CSV, propostas Muse e restauração de backups antigos/novos. O teste de recorrência também verifica preservação dos novos valores. As regras existentes negam todas as escritas diretas; o novo cenário confirma leitura de resposta/anexo apenas por membro autorizado e bloqueia acesso direto às configurações/estatísticas públicas. O servidor revalida valores, opções e permissões.
+
+Arquivos principais do item 2: `shared/columns.ts`, `shared/muse.ts`, `shared/model.ts`, `worker/columns.ts`, `worker/operations.ts`, `worker/db.ts`, `worker/discovery.ts`, `worker/marine.ts`, `worker/recurrence.ts`, `worker/openapi.ts`, `worker/index.ts`, `src/ColumnValue.tsx`, `src/ColumnOptions.tsx`, `src/BoardView.tsx`, `src/board/Table.tsx`, `src/board/Kanban.tsx`, `src/ItemDetail.tsx`, `src/App.tsx`, `src/style.css`, `tests/columns.test.ts`, `tests/recurrence.test.ts`, `e2e/categories.spec.ts` e `rules-tests/access.test.ts`; ajustes de integração em formulário e seus testes.
+
+### Pendências de validação institucional real dos dois itens
+
+1. Mesa/Produtos: montar formulário no editor conectado, abrir o link sem login, enviar dados e comprovante ao Supabase privado, conferir item/grupo/colunas e baixar o anexo por sessão autorizada; testar revogação, regeneração, CSV, e-mail, horário de encerramento e limite por IP. O e2e monta a configuração pelo handler e usa transporte Supabase/banco simulados; não substitui esse teste real do editor e da infraestrutura.
+2. Eventos e demais diretorias sem acesso: confirmar que não leem resposta, item ou anexo de quadro restrito. Verificar também Financeiro com mesa versus diretorias.
+3. Esportes: criar Modalidade, filtrar/agrupar em tabela e Kanban; renomear e excluir opção em uso, conferir confirmação com contagens, outros valores intactos e histórico.
+4. Produtos: criar etiquetas/cor e moeda, conferir valores e somas pt-BR, importar/exportar CSV, aplicar modelo e executar recorrência com as novas colunas.
+5. Mesa: restaurar backup antigo e novo em projeto institucional vazio, conferir categorias/valores/modelos e copiar os binários conforme o procedimento de backup; testar um volume representativo para as alterações atômicas de opções dentro dos limites gratuitos.
+6. Muse: com token institucional limitado ao quadro, consultar opções, propor novos valores, confirmar/rejeitar pela revisão existente e provar bloqueio de outro quadro. Testar proposta antiga após exclusão de opção. Validar PWA/Safari em dispositivo real.
+
+Contagem/CSV do formulário usam metadados dos novos envios; itens legados continuam no quadro sem inferência de origem. Nenhuma conta real foi usada, nenhum recurso pago foi adicionado e nada foi marcado como validado em produção.
+
+
+## Ampliação da API Muse — 22/12/2026, ambiente local
+
+| Verificação executada | Resultado |
+| --- | --- |
+| `npm test` | 23 arquivos, 110 testes aprovados |
+| `npm run test:rules`, emulador isolado `127.0.0.1:18089` | 13 aprovados; inclui exclusão + auditoria em commit REST real |
+| `npm run test:e2e` | 38 aprovados (desktop/celular) |
+| `npm run test:a11y` | 36 aprovados |
+| `npm run test:pwa` | 12 aprovados, 3 ignorados conforme perfil |
+| `npm run build` | TypeScript e bundle aprovados |
+| `npm run check:worker` | Empacotamento dry-run aprovado, sem publicação |
+
+`tests/connector-access.test.ts` cobre credencial permanente e padrão legado de 30 dias, armazenamento sem chave em texto, revogação, suspensão, rebaixamento de papel, alcance dinâmico/fixo, novos quadros, permissões de diretoria/Financeiro, bloqueio de escrita em consulta/propostas, bloqueio de exclusão por método alternativo, criação/edição/exclusão direta, auditoria, exclusão financeira, propostas com token permanente, bloqueio de criação de outras credenciais/autoaprovação e compatibilidade do OpenAPI. O transporte do banco é simulado nesses testes. `e2e/muse-access.spec.ts` exercita as novas opções da tela, textos de autorização e axe; a demonstração não gera credenciais reais. A suíte de regras mantém o transporte REST do emulador para exclusão/auditoria.
+
+Pendências com contas institucionais reais, após publicação:
+
+1. Mesa: gerar credencial sem expiração, com todos os quadros acessíveis e execução direta/exclusão; cadastrar no Muse e atualizar o OpenAPI. Não reutilizar automaticamente as permissões da chave antiga.
+2. Muse: consultar `/connector/permissions`, listar quadros seguindo paginação, criar quadro de teste e operar novo item. Editar e excluir o item, conferir lixeira/histórico; excluir quadro e conferir arquivo/restauração.
+3. Diretoria: operar sua demanda e confirmar bloqueio de outras diretorias e Financeiro. Confirmar que só a mesa com alcance all pode criar quadros.
+4. Criar outro quadro depois da emissão: comprovar acesso com all e ausência de acesso com selected. Revogar chave, suspender conta e remover acesso ao quadro: chamadas seguintes devem falhar nos respectivos casos.
+5. Conferir anexos privados, formulários, modelos/recorrência e lançamentos financeiros de teste; confirmar que uma exclusão financeira não compõe mais listas/somas e conserva auditoria/backup. Testar download e exclusão de arquivo no Supabase real.
+6. Credencial só de propostas: confirmar que continua sem executar diretamente e que aprovação/rejeição humana permanece funcionando. Troca de gestão deve revogar também credenciais sem expiração.
+
+Sem validação no Muse real, sem deploy e sem alteração de dados de produção nesta execução. As credenciais existentes mantêm o comportamento anterior.

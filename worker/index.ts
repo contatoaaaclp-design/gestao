@@ -1,4 +1,10 @@
+import { connectorOperations } from "./connector-operations";
+import { createCredential } from "./credentials";
+import { museInputForBoard } from "../shared/muse";
+import { categoryRoute } from "./columns";
+import { publicForm as servePublicForm, manageForm, formCsv } from "./forms";
 import { z } from "zod";
+import { boardReadRoute } from "./board-read";
 import { DB, HttpError, digest, id, now, type Env } from "./db";
 import {
   authenticate,
@@ -19,10 +25,7 @@ import {
   canEditItem,
   canReviewProposal,
   localDate,
-  itemInput,
-  museItemInput,
   overdue,
-  newItem,
 } from "../shared/model";
 import {
   saveBoard,
@@ -128,7 +131,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
   const callback = path.match(/^\/integrations\/(google|github)\/callback$/);
   if (callback && method === "GET") return oauthCallback(db, callback[1], url);
   const publicForm = url.pathname.match(/^\/forms\/([\w-]+)$/);
-  if (publicForm) return form(request, db, publicForm[1]);
+  if (publicForm) return servePublicForm(request, db, publicForm[1], () => rateLimit(db, "form-" + (request.headers.get("CF-Connecting-IP") ?? "local"), 5));
   if (path === "/session" && method === "POST") {
     const identity = await firebaseIdentity(request, env);
     const memberVersion = await db.versioned<Member>(`members/${identity.uid}`);
@@ -179,6 +182,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return connector(request, db, actor, path, url);
   }
   interactive(actor);
+  const boardReadResponse = await boardReadRoute(request, db, actor, path);
+  if (boardReadResponse) return boardReadResponse;
   const backupResponse = await backupRoute(request, db, actor, path);
   if (backupResponse) return backupResponse;
   const handoverResponse = await handoverRoute(request, db, actor, path);
@@ -331,37 +336,18 @@ export async function route(request: Request, env: Env): Promise<Response> {
             [{ field: "userId", value: actor.uid }],
             100,
           )
-        ).map(({ id, name, scopes, boardIds, expiresAt, revoked }) => ({
+        ).map(({ id, name, scopes, boardIds, boardScope, expiresAt, revoked }) => ({
           id,
           name,
           scopes,
           boardIds,
+          boardScope: boardScope ?? "selected",
           expiresAt,
           revoked,
         })),
       );
     if (method === "POST") {
-      if ((await db.get<any>("scheduler/handover"))?.active) throw new HttpError(409, "Aguarde a conclusão da troca de gestão para criar tokens.");
-      const input = z
-        .object({
-          name: z.string().min(1).max(120),
-          boardIds: z.array(z.string()).min(1).max(20),
-          scopes: z.array(z.enum(["read", "propose"])).min(1),
-        })
-        .parse(await body(request));
-      for (const b of input.boardIds) await boardAccess(db, actor, safeId(b));
-      const token =
-        "gst_" + id().replaceAll("-", "") + id().replaceAll("-", "");
-      const tokenId = await digest(token);
-      await db.set(`connectorTokens/${tokenId}`, {
-        ...input,
-        id: tokenId,
-        userId: actor.uid,
-        expiresAt: new Date(Date.now() + 30 * 86400000).toISOString(),
-        revoked: false,
-        createdAt: now(),
-      });
-      return json({ token }, 201);
+      return json(await createCredential(db, actor, await body(request)), 201);
     }
   }
   const revoke = path.match(/^\/connector\/tokens\/([\w-]+)$/);
@@ -515,33 +501,17 @@ export async function route(request: Request, env: Env): Promise<Response> {
     if (method === "GET" && files[3])
       return json(await downloadFile(db, files[1], files[2], files[3]));
   }
+  const category = await categoryRoute(request, db, actor, path);
+  if (category) return category;
   const formRoute = path.match(/^\/boards\/([\w-]+)\/form$/);
   if (formRoute) {
     const board = await boardAccess(db, actor, formRoute[1]);
     boardWrite(actor, board);
     if (board.accessPolicy === "mesa") throw new HttpError(403, "O financeiro não permite formulários públicos.");
-    if (method === "POST") {
-      const formKey = board.formKey ?? id();
-      await db.set(`boards/${board.id}`, {
-        ...board,
-        formEnabled: true,
-        formKey,
-      });
-      await db.set(`forms/${formKey}`, {
-        boardId: board.id,
-        name: board.name,
-        enabled: true,
-      });
-      return json({
-        url: (env.APP_ORIGIN || url.origin) + "/forms/" + formKey,
-      });
-    }
-    if (method === "DELETE") {
-      await db.set(`boards/${board.id}`, { ...board, formEnabled: false });
-      if (board.formKey) await db.remove(`forms/${board.formKey}`);
-      return json({ ok: true });
-    }
+    if (method === "GET" && url.searchParams.get("export") === "csv") return json({ csv: await (await formCsv(db, board)).text() });
+    if (["GET", "POST", "DELETE"].includes(method)) return json(await manageForm(db, board, method, method === "POST" ? await body(request) : {}, env.APP_ORIGIN || url.origin));
   }
+
   if (path === "/export") {
     const boardId = url.searchParams.get("boardId");
     if (!boardId) {
@@ -636,6 +606,10 @@ async function connector(
   if (!actor.scopes.includes("read"))
     throw new HttpError(403, "Credencial sem permissão de leitura.");
   if (request.method === "GET" && path === "/connector/boards") {
+    if (actor.boardScope === "all") {
+      const page = await db.page<Board>("boards", 100, url.searchParams.get("pageToken") ?? "");
+      return json({ boards: page.items.filter(board => canAccess(board, actor.uid, actor.member.role, actor.member.teamIds)), nextPageToken: page.nextPageToken });
+    }
     const boards: Board[] = [];
     for (const bid of actor.boardIds) {
       try {
@@ -702,6 +676,7 @@ async function connector(
       (!original || original.deleted || original.archived)
     )
       throw new HttpError(404, "Item não encontrado ou arquivado.");
+    const museSchema = museInputForBoard(targetBoard);
     const payload: Record<string, unknown> =
       input.action === "comment"
         ? z
@@ -709,10 +684,8 @@ async function connector(
             .strict()
             .parse(input.payload)
         : input.action === "create"
-          ? museItemInput.parse(input.payload)
-          : museItemInput
-              .partial()
-              .refine((v) => Object.keys(v).length > 0)
+          ? museSchema.parse(input.payload)
+          : museInputForBoard(targetBoard, true)
               .parse(input.payload);
     itemWrite(actor, targetBoard, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? targetBoard.department ?? "") });
     if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department)
@@ -765,70 +738,9 @@ async function connector(
     await boardAccess(db, actor, proposal.boardId);
     return json(proposal);
   }
+  const operation = await connectorOperations(request, db, actor, path);
+  if (operation) return operation;
   throw new HttpError(404, "Rota do conector não encontrada.");
-}
-function escapeHtml(text: string) {
-  return text.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
-}
-async function form(request: Request, db: DB, key: string) {
-  const config = await db.get<any>(`forms/${key}`);
-  if (!config?.enabled) throw new HttpError(404, "Formulário indisponível.");
-  if (request.method === "POST") {
-    const values = await request.formData();
-    if (values.get("website")) return new Response("Recebido.");
-    await rateLimit(
-      db,
-      "form-" +
-        key +
-        "-" +
-        (request.headers.get("CF-Connecting-IP") ?? "local"),
-      5,
-    );
-    const input = z
-      .object({
-        name: z.string().trim().min(1).max(240),
-        description: z.string().max(10000),
-      })
-      .parse({
-        name: values.get("name"),
-        description: values.get("description") ?? "",
-      });
-    const board = await db.get<Board>(`boards/${config.boardId}`);
-    if (!board?.formEnabled)
-      throw new HttpError(404, "Formulário indisponível.");
-    const item = newItem(board.id, input.name, board.groups[0]);
-    item.description = input.description;
-    if (board.module === "service") item.slaHours = 24;
-    await db.set(`boards/${board.id}/items/${item.id}`, item);
-    return new Response(
-      '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Recebido — Farol</title><body><h1>Recebemos sua solicitação.</h1><p>Obrigado! A equipe vai acompanhar por aqui.</p></body></html>',
-      {
-        headers: {
-          "Content-Type": "text/html;charset=utf-8",
-          "X-Frame-Options": "DENY",
-        },
-      },
-    );
-  }
-  if (request.method !== "GET")
-    throw new HttpError(405, "Método não permitido.");
-  return new Response(
-    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(config.name)} — Farol</title><style>body{font:16px system-ui;background:#f7f6fc;color:#31354c;padding:40px 20px}main{max-width:500px;margin:5vh auto;background:white;padding:35px;border:1px solid #e4e0f0;border-radius:12px}label{display:block;margin:20px 0}input,textarea{box-sizing:border-box;width:100%;padding:12px;margin-top:8px;border:1px solid #ddd9e9;border-radius:6px;font:inherit}button{background:#7464ed;color:white;border:0;border-radius:6px;padding:12px 22px;font:inherit}.trap{display:none}</style></head><body><main><p>FAROL · FORMULÁRIO</p><h1>${escapeHtml(config.name)}</h1><p>Envie uma solicitação para nossa equipe.</p><form method="POST"><label>Assunto<input required name="name" maxlength="240"></label><label>Descrição<textarea name="description" rows="6" maxlength="10000"></textarea></label><label class="trap">Website<input name="website" tabindex="-1" autocomplete="off"></label><button>Enviar solicitação</button></form></main></body></html>`,
-    {
-      headers: {
-        "Content-Type": "text/html;charset=utf-8",
-        "X-Frame-Options": "DENY",
-        "Content-Security-Policy":
-          "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
-      },
-    },
-  );
 }
 export default {
   async fetch(request: Request, env: Env) {

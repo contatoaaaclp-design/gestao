@@ -1,6 +1,8 @@
+import { credentialActive } from "../shared/connector";
+import { optionsSchema, validateColumnValues } from "../shared/columns";
 import * as Y from "yjs";
 import { z } from "zod";
-import { type Actor, boardAccess, boardWrite, itemWrite, interactive } from "./auth";
+import { type Actor, boardAccess, boardWrite, itemWrite, interactive, operational } from "./auth";
 import { DB, HttpError, id, now } from "./db";
 import {
   type Item,
@@ -17,7 +19,7 @@ import {
   canReviewProposal,
 } from "../shared/model";
 import { expireProposal, proposalExpired } from "./proposal-notifications";
-const boardInput = z.object({
+export const boardInput = z.object({
   accessPolicy: z.enum(["shared", "department", "mesa"]).optional(),
   department: z.string().max(50).optional(),
   driveUrl: z.union([z.literal(""), z.url().startsWith("https://drive.google.com/")]).optional(),
@@ -54,8 +56,9 @@ const boardInput = z.object({
           "formula",
           "link",
           "relation",
-          "mirror",
+          "mirror", "select", "tags", "currency",
         ]),
+        options: optionsSchema.optional(),
         formula: z.string().max(500).optional(),
         targetBoardId: z
           .string()
@@ -83,7 +86,7 @@ export async function saveBoard(
   boardId: string,
   body: unknown,
 ) {
-  interactive(actor);
+  operational(actor);
   const input = boardInput.parse(body);
   if (input.columns.filter((c) => c.type === "relation").length > 5)
     throw new HttpError(400, "Use até cinco relações por quadro nesta versão.");
@@ -101,10 +104,17 @@ export async function saveBoard(
     )
       throw new HttpError(400, "O espelho precisa de uma coluna de relação.");
   }
-  const previous = await db.get<Board>(`boards/${boardId}`);
+  const previousVersion = await db.versioned<Board>(`boards/${boardId}`);
+  const previous = previousVersion?.data;
   if (previous) {
     await boardAccess(db, actor, boardId);
     boardWrite(actor, previous);
+    for (const old of previous.columns.filter(c => ["select", "tags"].includes(c.type))) {
+      const next = input.columns.find(c => c.id === old.id);
+      if (!next || next.type !== old.type || (old.options ?? []).some(o => !next.options?.some(n => n.id === o.id && n.name === o.name)))
+        throw new HttpError(400, "Use o editor de opções para renomear ou excluir valores em uso.");
+    }
+
     if (
       actor.member.role !== "admin" &&
       (input.accessPolicy !== previous.accessPolicy || input.department !== previous.department || input.visibility !== previous.visibility ||
@@ -115,6 +125,7 @@ export async function saveBoard(
     )
       throw new HttpError(403, "Apenas administradores alteram permissões.");
   }
+  if (!previous && actor.connector && actor.boardScope !== "all") throw new HttpError(403, "Criar quadros exige escopo de todos os quadros acessíveis.");
   if (!previous && actor.member.role !== "admin") throw new HttpError(403, "A mesa cria novos quadros.");
   if (!previous && !input.accessPolicy) input.accessPolicy=input.visibility==="private"?"mesa":"shared";
   if (input.accessPolicy === "mesa") { input.visibility = "private"; input.memberIds = []; input.teamIds = []; }
@@ -127,7 +138,11 @@ export async function saveBoard(
     createdAt: previous?.createdAt ?? now(),
     updatedAt: now(),
   };
-  await db.set(`boards/${boardId}`, board);
+  if (board.publicForm) board.publicForm = { ...board.publicForm, fields: board.publicForm.fields.map(f => {
+    const column = board.columns.find(c => c.id === f.target && ["select", "tags"].includes(c.type));
+    return column ? { ...f, options: (column.options ?? []).map(o => o.name) } : f;
+  }) };
+  await db.commit([{ path: `boards/${boardId}`, data: board, ...(previousVersion ? { updateTime: previousVersion.updateTime } : { create: true }) }]);
   return board;
 }
 export async function saveItem(
@@ -139,7 +154,11 @@ export async function saveItem(
   runAutomations = true,
   expectedUpdatedAt?: string,
 ) {
+  operational(actor);
   const input = itemInput.parse(body);
+  const boardVersion = await db.versioned<Board>(`boards/${board.id}`);
+  if (boardVersion && JSON.stringify(boardVersion.data) !== JSON.stringify(board)) throw new HttpError(409, "As colunas mudaram; reabra o quadro.");
+
   const path = `boards/${board.id}/items/${itemId}`;
   const version = await db.versioned<Item>(path);
   const previous = version?.data;
@@ -169,6 +188,7 @@ export async function saveItem(
   };
   if (!board.groups.includes(item.group))
     throw new HttpError(400, "Grupo inválido.");
+  try { validateColumnValues(board, item.values); } catch (e) { throw new HttpError(400, (e as Error).message); }
   if (item.start && item.due && item.start > item.due)
     throw new HttpError(400, "O prazo deve ser igual ou posterior ao início.");
   if (item.owner) {
@@ -237,6 +257,7 @@ export async function saveItem(
     create?: boolean;
     updateTime?: string;
   }[] = [
+    ...(boardVersion ? [{ path: `boards/${board.id}`, data: boardVersion.data, updateTime: boardVersion.updateTime }] : []),
     {
       path,
       data: item,
@@ -298,6 +319,7 @@ export async function comment(
   text: string,
   commentId = id(),
 ) {
+  operational(actor);
   if (!/^[\w-]{1,180}$/.test(itemId))
     throw new HttpError(400, "Item inválido.");
   if (!text.trim() || text.length > 10000)
@@ -485,7 +507,7 @@ export async function saveChild(
   body: any,
   expectedUpdatedAt?: string,
 ) {
-  interactive(actor);
+  operational(actor);
   const path = `boards/${board.id}/${kind}/${childId}`;
   if (kind === "items")
     return saveItem(db, actor, board, childId, body, true, expectedUpdatedAt);
@@ -594,7 +616,7 @@ export async function approveProposal(
   const token = tokenId
     ? await db.get<any>(`connectorTokens/${tokenId}`)
     : null;
-  if (approve && (!token || token.revoked || token.expiresAt < now() || !token.scopes?.includes("propose")))
+  if (approve && (!token || !credentialActive(token) || !token.scopes?.includes("propose")))
     throw new HttpError(
       403,
       "A credencial que criou esta proposta foi revogada ou expirou.",
@@ -602,7 +624,7 @@ export async function approveProposal(
   if (approve) {
     const proposer = await db.get<Member>(`members/${p.data.userId}`);
     if (!proposer?.active) throw new HttpError(403, "Acesso de origem revogado.");
-    const originActor: Actor = { uid: proposer.id, member: proposer, connector: true, scopes: token.scopes ?? [], boardIds: token.boardIds ?? [], tokenId };
+    const originActor: Actor = { uid: proposer.id, member: proposer, connector: true, scopes: token.scopes ?? [], boardIds: token.boardIds ?? [], boardScope: token.boardScope ?? "selected", tokenId };
     const sourceBoard = await boardAccess(db, originActor, p.data.boardId);
     const sourceItem = p.data.action === "create" ? { owner: String(p.data.payload.owner ?? ""), department: String(p.data.payload.department ?? sourceBoard.department ?? "") } : await db.get<Item>(`boards/${sourceBoard.id}/items/${p.data.itemId}`);
     if (!sourceItem) throw new HttpError(404, "Item de origem não encontrado.");

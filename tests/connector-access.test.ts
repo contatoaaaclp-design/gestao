@@ -125,6 +125,7 @@ it("exclui automação com auditoria atômica e bloqueia credenciais/autoaprova�
   expect(db.removeWithAudit).toHaveBeenCalled();
   await expect(call("/connector/tokens", "POST", { name: "Escapar" })).rejects.toMatchObject({ status: 403 });
   await expect(call("/proposals/test/approve", "POST", {})).rejects.toMatchObject({ status: 403 });
+  await expect(call("/inbox")).rejects.toMatchObject({ status: 403 });
 });
 it("OpenAPI mantém endpoints/operações legados e documenta a execução direta", () => {
   const spec = openapi("https://farol.test");
@@ -165,6 +166,7 @@ it.each(["original", "reordered", "changed"])("aprova atualização de status vi
   const proposal = await created.json() as any;
   expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
   expect(records.get(itemPath)).toEqual(original);
+  const signalBefore = records.get("inboxSignals/mesa").revision;
 
   const versioned = vi.mocked(db.versioned).getMockImplementation()!;
   vi.spyOn(DB.prototype, "versioned").mockImplementation(async path => {
@@ -186,6 +188,7 @@ it.each(["original", "reordered", "changed"])("aprova atualização de status vi
     await expect(approve()).rejects.toMatchObject({ status: 409, message: "As colunas mudaram; reabra o quadro." });
     expect(records.get(itemPath)).toEqual(original);
     expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
+    expect(records.get("inboxSignals/mesa").revision).toBe(signalBefore);
     return;
   }
   const approved = await approve();
@@ -193,6 +196,7 @@ it.each(["original", "reordered", "changed"])("aprova atualização de status vi
   expect(await approved.json()).toEqual({ state: "approved" });
   expect(records.get(`proposals/${proposal.id}`)).toMatchObject({ state: "approved", reviewedBy: "mesa" });
   expect(records.get(itemPath)).toMatchObject({ status: "Feito", completedAt: expect.any(String) });
+  expect(records.get("inboxSignals/mesa").revision).not.toBe(signalBefore);
   expect(db.commit).toHaveBeenCalledWith(expect.arrayContaining([
     expect.objectContaining({ path: `boards/${board.id}`, updateTime: "v1" }),
   ]));

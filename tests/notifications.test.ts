@@ -51,7 +51,8 @@ it("notifica mesa e diretoria dona, sem expor propostas a outra diretoria", asyn
     id: "p",
     userId: "sports",
   });
-  expect(writes.map((w) => w.data.userId)).toEqual(["mesa", "sports"]);
+  expect(writes.flatMap(w => "userId" in w.data ? [w.data.userId] : [])).toEqual(["mesa", "sports"]);
+  expect(writes.filter(w => w.path.startsWith("inboxSignals/")).map(w => w.path)).toEqual(["inboxSignals/mesa", "inboxSignals/sports"]);
   expect(canReviewProposal(board, events, "events")).toBe(false);
   const shared = marineBoards("2027-01-01")[0];
   expect(canReviewProposal(shared, sports, "sports")).toBe(false);
@@ -114,6 +115,9 @@ it.each([3, 0, -1])(
     );
     vi.spyOn(db, "set").mockImplementation(async (p, v) => {
       records.set(p, v);
+    });
+    vi.spyOn(db, "commit").mockImplementation(async writes => {
+      for (const write of writes) records.set(write.path, structuredClone(write.data));
     });
     vi.spyOn(db, "scan").mockImplementation(async (path, _n, after) =>
       path === "boards" ? (after ? [] : [board]) : [item],

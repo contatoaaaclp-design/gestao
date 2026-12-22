@@ -104,6 +104,7 @@ beforeAll(async () => {
       "connectorTokens/hash": { userId: "ana", revoked: false },
       "invitations/hash": { email: "pessoa@example.test" },
       "notifications/ana": { userId: "ana", text: "Notificação" },
+      "inboxSignals/ana": { revision: "test-revision" },
       "proposals/ana": { userId: "ana", boardId:"private",state: "pending" },
     };
     for (const [path, data] of Object.entries(records))
@@ -112,6 +113,17 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => {
   await env?.cleanup();
+});
+it("permite só o sinal pessoal, sem listar sinais ou gravar pelo cliente", async () => {
+  const ana = env.authenticatedContext("ana").firestore();
+  const admin = env.authenticatedContext("admin").firestore();
+  const suspended = env.authenticatedContext("suspended").firestore();
+  await assertSucceeds(getDoc(doc(ana, "inboxSignals/ana")));
+  await assertFails(getDoc(doc(admin, "inboxSignals/ana")));
+  await assertFails(getDoc(doc(suspended, "inboxSignals/suspended")));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "inboxSignals/ana")));
+  await assertFails(getDocs(collection(ana, "inboxSignals")));
+  await assertFails(setDoc(doc(ana, "inboxSignals/ana"), { revision: "forged" }));
 });
 it("protege respostas, anexos e categorias em todas as camadas de leitura direta", async () => {
   await env.withSecurityRulesDisabled(async context => {

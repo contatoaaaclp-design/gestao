@@ -1,4 +1,5 @@
 import { DB, now } from "./db";
+import { inboxSignal } from "./inbox-signals";
 import {
   canReviewProposal,
   type Board,
@@ -16,9 +17,9 @@ export async function proposalNoticeWrites(
   const members = await db.list<Member>("members", 100);
   return members
     .filter((member) => canReviewProposal(board, member, p.userId))
-    .map((member) => {
+    .flatMap((member) => {
       const id = `proposal-${p.id}-${expired ? "expired-" : ""}${member.id}`;
-      return {
+      return [{
         path: `notifications/${id}`,
         data: {
           id,
@@ -33,7 +34,7 @@ export async function proposalNoticeWrites(
           createdAt: now(),
           pushState: "pending",
         },
-      };
+      }, inboxSignal(member.id)];
     });
 }
 export async function expireProposal(db: DB, p: Proposal) {

@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase/app";
-import { databaseQuotaMessage, dataErrorMessage } from "../shared/errors";
+import { dataErrorMessage } from "../shared/errors";
+import { visibleRefresh } from "./visible-refresh";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -124,6 +125,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [loading, setLoading] = useState(configured),
     [error, setError] = useState(""),
     [activeBoard, setActiveBoard] = useState(""),
+    [inboxRevision, setInboxRevision] = useState(0),
     [revision, setRevision] = useState(0);
   const [boardsLoading, setBoardsLoading] = useState(true);
   const [online, setOnline] = useState(navigator.onLine);
@@ -229,21 +231,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ];
     let disposed = false;
     const boardOffs: (() => void)[] = [];
-    const loadProposals = async () => {
-      try {
-        const [proposals, notifications] = await Promise.all([
-          api<Proposal[]>("/proposals"),
-          api<Notification[]>("/notifications"),
-        ]);
-        if (!disposed)
-          setState((old) => ({ ...old, proposals, notifications }));
-      } catch (e) {
-        if (dataErrorMessage(e, "") === databaseQuotaMessage) {
-          clearInterval(timer);
-          if (!disposed) setError(databaseQuotaMessage);
-        }
-      }
-    };
     setBoardsLoading(true);
     api<Board[]>("/boards")
       .then((boards) => {
@@ -290,11 +277,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           fail(e);
         }
       });
-    void loadProposals();
-    const timer = setInterval(loadProposals, 60000);
     return () => {
       disposed = true;
-      clearInterval(timer);
       offs.forEach((off) => off());
       boardOffs.forEach((off) => off());
     };
@@ -306,6 +290,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
     user?.uid,
     JSON.stringify(member?.teamIds ?? []),
   ]);
+  const inboxAccess = JSON.stringify(state.boards.map(b => [b.id, b.updatedAt]));
+  useEffect(() => {
+    if (demo || !db || !member?.active || !user) return;
+    let disposed = false;
+    const refresh = visibleRefresh(async () => {
+      const inbox = await api<{ proposals: Proposal[]; notifications: Notification[] }>("/inbox");
+      if (!disposed) setState(old => ({ ...old, ...inbox }));
+    }, error => {
+      if (!disposed) setError(dataErrorMessage(error, "Não foi possível atualizar a caixa de entrada."));
+    });
+    const off = onSnapshot(doc(db, "inboxSignals", user.uid), () => refresh.invalidate(), error => {
+      // The periodic fallback remains active if a signal cannot be subscribed.
+      if (!disposed) setError(dataErrorMessage(error, "Não foi possível acompanhar a caixa de entrada em tempo real."));
+    });
+    return () => { disposed = true; off(); refresh.stop(); };
+  }, [demo, user?.uid, member?.active, member?.role, member?.department, JSON.stringify(member?.teamIds ?? []), inboxAccess, revision, inboxRevision]);
   useEffect(() => {
     if (demo || !db || !activeBoard || !member?.active) return;
     const kinds = ["automations", "documents"] as const;
@@ -450,8 +450,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         options.method &&
         options.method !== "GET" &&
         (path.startsWith("/proposals/") ||
-          path.startsWith("/notifications/") ||
-          /^\/boards\/[^/]+$/.test(path))
+          path.startsWith("/notifications/"))
+      )
+        setInboxRevision((n) => n + 1);
+      if (
+        options.method && options.method !== "GET" && /^\/boards\/[^/]+$/.test(path)
       )
         setRevision((n) => n + 1);
       return body as T;

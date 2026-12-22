@@ -1,4 +1,6 @@
 import { connectorOperations } from "./connector-operations";
+import { readInbox } from "./inbox";
+import { inboxSignal } from "./inbox-signals";
 import { createCredential } from "./credentials";
 import { museInputForBoard } from "../shared/muse";
 import { categoryRoute } from "./columns";
@@ -201,19 +203,9 @@ export async function route(request: Request, env: Env): Promise<Response> {
   const marineResponse = await marineRoute(request, db, actor, path);
   if (marineResponse) return marineResponse;
   if (path === "/boards" && method === "GET") return json((await db.list<Board>("boards", 1000)).filter(b => canAccess(b, actor.uid, actor.member.role, actor.member.teamIds)));
-  if (path === "/proposals" && method === "GET") {
-    const pending = await db.query<Proposal>("proposals", [{ field:"state",value:"pending" }], 100);
-    const boards = new Map((await db.list<Board>("boards", 1000)).map(b => [b.id, b]));
-    const result = pending.filter(p => { const board = boards.get(p.boardId); return board && canReviewProposal(board,actor.member,p.userId) && !proposalExpired(p); });
-    return json(result);
-  }
-  if (path === "/notifications" && method === "GET") {
-    const records=await db.query<any>("notifications",[{field:"userId",value:actor.uid}],100);
-    const boards = new Map((await db.list<Board>("boards", 1000)).map(b => [b.id, b]));
-    const pending = new Set((await db.query<Proposal>("proposals", [{field:"state",value:"pending"}], 100)).filter(p => !proposalExpired(p)).map(p => p.id));
-    const result=records.filter(n => { const board=boards.get(n.boardId); return board && canAccess(board, actor.uid, actor.member.role, actor.member.teamIds) && (n.proposalEvent !== "pending" || pending.has(n.proposalId)); });
-    return json(result.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,50));
-  }
+  if (path === "/inbox" && method === "GET") return json(await readInbox(db, actor));
+  if (path === "/proposals" && method === "GET") return json((await readInbox(db, actor, "proposals")).proposals);
+  if (path === "/notifications" && method === "GET") return json((await readInbox(db, actor, "notifications")).notifications);
   if (path === "/health")
     return json({
       firebase: !!env.FIREBASE_CLIENT_EMAIL,
@@ -404,7 +396,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
     const n = await db.get<any>(`notifications/${notification[1]}`);
     if (n?.userId !== actor.uid)
       throw new HttpError(404, "Notificação não encontrada.");
-    await db.set(`notifications/${notification[1]}`, { ...n, read: true });
+    await db.commit([{ path: `notifications/${notification[1]}`, data: { ...n, read: true } }, inboxSignal(actor.uid)]);
     return json({ ok: true });
   }
   const boardRoute = path.match(/^\/boards\/([\w-]+)$/);

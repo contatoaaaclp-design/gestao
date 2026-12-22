@@ -10,6 +10,7 @@ service cloud.firestore {
          (board.get('accessPolicy','') != 'department' && (board.visibility == 'team' || request.auth.uid in board.memberIds || board.get('teamIds',[]).hasAny(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get('teamIds',[])))))));
     }
     match /teams/{id} { allow read: if active(); allow write: if false; }
+    match /inboxSignals/{uid} { allow get: if active() && request.auth.uid == uid; allow list, write: if false; }
     match /members/{uid} { allow get: if active() || (signedIn() && request.auth.uid == uid); allow list: if active(); allow write: if false; }
     match /boards/{boardId} {
       allow get: if canReadBoard(resource.data);

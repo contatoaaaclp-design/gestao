@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { visibleRefresh } from "./visible-refresh";
 import { useData } from "./data";
 import { act, download } from "./ui";
 import { backupOverdue } from "../shared/backup";
@@ -13,19 +14,15 @@ export function BackupReminder() {
   useEffect(() => {
     if (demo || !allowed) return;
     let disposed = false;
-    const load = async () => {
-      try {
-        const status = await api<{ copies: BackupInfo[] }>("/backups");
-        if (!disposed) setOverdue(backupOverdue(status.copies[0]?.createdAt));
-      } catch {
-        /* Configurações mostra erros da rotina. */
-      }
-    };
-    void load();
-    const timer = setInterval(load, 1800000);
+    const refresh = visibleRefresh(async () => {
+      const status = await api<{ copies: BackupInfo[] }>("/backups");
+      if (!disposed) setOverdue(backupOverdue(status.copies[0]?.createdAt));
+    }, () => {
+      /* Configurações mostra erros da rotina. */
+    }, 30 * 60_000);
     return () => {
       disposed = true;
-      clearInterval(timer);
+      refresh.stop();
     };
   }, [demo, allowed, member?.id]);
   return !demo && allowed && overdue ? (
@@ -52,10 +49,9 @@ export function BackupSettings() {
   }
   useEffect(() => {
     if (demo || !allowed) return;
-    act(refresh);
-    const interval = setInterval(() => act(refresh), 60000);
-    return () => clearInterval(interval);
-  }, [demo, allowed]);
+    const watcher = visibleRefresh(refresh, error => { void act(async () => { throw error; }); }, status?.running ? 60_000 : 30 * 60_000);
+    return () => watcher.stop();
+  }, [demo, allowed, status?.running]);
   if (demo || !allowed) return null;
   return (
     <section aria-label="Backup mensal">

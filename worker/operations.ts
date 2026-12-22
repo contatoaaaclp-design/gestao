@@ -1,4 +1,5 @@
 import { credentialActive } from "../shared/connector";
+import { inboxSignal, proposalSignals } from "./inbox-signals";
 import { optionsSchema, validateColumnValues } from "../shared/columns";
 import * as Y from "yjs";
 import { z } from "zod";
@@ -368,7 +369,7 @@ export async function notify(
   text: string,
   key = id(),
 ) {
-  await db.set(`notifications/${key}`, {
+  await db.commit([{ path: `notifications/${key}`, data: {
     pushState: "pending",
     id: key,
     userId,
@@ -376,7 +377,7 @@ export async function notify(
     text,
     read: false,
     createdAt: now(),
-  });
+  } }, inboxSignal(userId)]);
 }
 export async function automate(
   db: DB,
@@ -457,6 +458,7 @@ export async function automate(
       };
       await db.commit([
         { path: `notifications/${key}`, data: notification },
+        inboxSignal(owner.id),
         { path: `automationRuns/${key}`, data: run, create: true },
       ]);
     } else {
@@ -630,6 +632,7 @@ export async function approveProposal(
     if (!sourceItem) throw new HttpError(404, "Item de origem não encontrado.");
     itemWrite(originActor, sourceBoard, sourceItem);
   }
+  const signals = await proposalSignals(db, reviewBoard, p.data.userId);
   if (!approve) {
     await db.commit([
       {
@@ -637,6 +640,7 @@ export async function approveProposal(
         data: { ...p.data, state: "rejected", reviewedBy: actor.uid, reviewedAt: now() },
         updateTime: p.updateTime,
       },
+      ...signals,
     ]);
     return { state: "rejected" };
   }
@@ -681,13 +685,13 @@ export async function approveProposal(
         proposal.sourceUpdatedAt,
       );
     }
-    await db.set(`proposals/${proposalId}`, {
+    await db.commit([{ path: `proposals/${proposalId}`, data: {
       ...proposal,
       state: "approved",
       executedAt: now(),
       reviewedBy: actor.uid,
       reviewedAt: now(),
-    });
+    } }, ...signals]);
     return { state: "approved" };
   } catch (e) {
     await db.set(`proposals/${proposalId}`, { ...p.data, state: "pending" });

@@ -19,6 +19,7 @@ Sistema interno em português para projetos, CRM, desenvolvimento e atendimento.
 | [Status](docs/STATUS.md) e [validação](docs/VALIDACAO.md) | Recursos, limites, histórico de verificações e pendências reais |
 | [Marine 2027](docs/MARINE-2027.md) | Importação e permissões da operação AAACLP |
 | [Backup e restauração](docs/BACKUP-E-RESTAURACAO.md) | Cópias agendadas, retenção e recuperação |
+| [Consumo e cotas](docs/QUOTAS.md) | Atualização da caixa de entrada, economia de leituras e limites gratuitos |
 | [Troca de gestão](docs/TROCA-DE-GESTAO.md) | Passagem administrativa e arquivo anual |
 | [Notificações](docs/NOTIFICACOES.md) | Propostas, prazos e Web Push |
 | [Acessibilidade](docs/ACESSIBILIDADE.md) | Auditoria automática e conferência manual |

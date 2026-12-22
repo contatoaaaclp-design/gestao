@@ -139,3 +139,7 @@ Implementados os seis itens da Fase 1: painel configurável por conta, receitas 
 Verificação local: 140 testes unitários e 14 regras Firestore em emulador aprovados; 36 acessibilidade aprovados; 15 PWA aprovados e 3 ignorados conforme perfil. A suíte de 50 e2e teve 49 aprovações e um bloqueio visual no botão Sair em celular; após corrigir o aviso duplicado, os dois cenários offline desktop/celular foram repetidos e aprovados. A CI repetirá a suíte completa no commit publicado. Build/TypeScript e dry-run aprovados antes da publicação; resultados finais do pipeline serão registrados separadamente. As falhas iniciais de seletores, ordem dos registros, contraste e avisos sobrepostos foram corrigidas, sem esconder as falhas originais.
 
 Publicação desta fase ainda pendente neste registro local. Validação com sessões reais de mesa/diretorias, dados da Copa, um novo link externo institucional, extrato/Pix real, aprovação Muse e Safari físico não executada. Fases 2–4 ainda pendentes; não declarar o prompt integralmente concluído.
+
+## Publicação registrada
+
+Commit: `89d9084b44bc835ad802979beb25eefd233edce01b7f906ddd708deb4bbe318e` · publicação: 2026-12-22T21:07:24Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

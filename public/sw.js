@@ -3,6 +3,7 @@ const CACHE_PREFIX = "gestao-pwa-";
 const CACHE_NAME = CACHE_PREFIX + "__GESTAO_PWA_BUILD__";
 const PUBLIC_FILES = [
   "/offline.html",
+  "/offline-boards.js",
   "/manifest.webmanifest",
   "/icons/farol-logo.png",
   "/icons/icon-192.png",
@@ -53,6 +54,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/api/") ||
     url.pathname === "/forms" ||
     url.pathname.startsWith("/forms/")
+    || url.pathname.startsWith("/guest/")
   )
     return;
   if (PUBLIC_FILES.includes(url.pathname) && !url.search) {

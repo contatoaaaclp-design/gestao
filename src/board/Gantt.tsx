@@ -37,7 +37,7 @@ export function Gantt({
       </header>
       {dated.map((i) => (
         <div className="gantt-row" key={i.id}>
-          <button onClick={() => open(i.id)}>{i.name}</button>
+          <button onClick={() => open(i.id)}>{i.name}{i.dependencies.length > 0 && <small> · Depende de: {i.dependencies.map(id => items.find(item => item.id === id)?.name ?? "item indisponível").join(", ")}</small>}</button>
           <div className="gantt-track">
             <button
               title={`${i.start} a ${i.due}`}

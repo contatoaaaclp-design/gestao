@@ -429,7 +429,7 @@ export function ItemDetail({
               .map((c) => (
                 <label key={c.id}>
                   {c.name}
-                  {["select", "tags", "currency"].includes(c.type) ? <ColumnValue board={board} column={c} value={draft.values[c.id]} disabled={!canEditItem(board, item, member!)} label={c.name} change={value => patch({ values: { ...draft.values, [c.id]: value } })} /> : c.type === "relation" || c.type === "mirror" ? (
+                  {["select", "tags", "currency", "location"].includes(c.type) ? <ColumnValue board={board} column={c} value={draft.values[c.id]} disabled={!canEditItem(board, item, member!)} label={c.name} change={value => patch({ values: { ...draft.values, [c.id]: value } })} /> : c.type === "relation" || c.type === "mirror" ? (
                     <RelationCell
                       board={board}
                       item={draft}

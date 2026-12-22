@@ -6,6 +6,8 @@ A configuração de produção atual da AAACLP está em [Gestão Marine 2027](MA
 
 Código implementado não significa integração de produção validada. O projeto inicial é uma implementação própria; nenhuma parte do código privado ou da identidade do monday foi obtida.
 
+Evolução em execução: [melhorias de 22/12/2026](PLANO-FASES-2026-12-22.md). A Fase 1 acrescenta painel pessoal, receitas de até três ações, reprogramação revisada, localização, links de leitura e cache offline. Os limites da tabela inicial abaixo descrevem a versão anterior; a especificação e as evidências novas estão no registro da Fase 1 ao final deste documento.
+
 | Área             | Implementado                                                                                                                                                        | Limite / validação necessária                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Página pública   | Identidade Farol, apresentação, quatro produtos e entrada | Produção usa `farol.aaaclp.com`; Worker mantém o nome técnico `gestao` |
@@ -129,3 +131,11 @@ Verificação local: 110 unitários, 13 regras Firestore, 38 e2e, 36 acessibilid
 ## Publicação registrada
 
 Commit: `4b57bcea5f1a1cd17efb63134129c0d9237f688678d05be578bdf91a9cd4ed8d` · publicação: 2026-12-22T16:30:33Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Melhorias completas — Fase 1, 22/12/2026 (implementação local)
+
+Implementados os seis itens da Fase 1: painel configurável por conta, receitas de até três etapas, prévia de reprogramação de dependências, coluna de localização, convidado somente leitura e leitura offline. Detalhes, limites e pendências em [PLANO-FASES-2026-12-22.md](PLANO-FASES-2026-12-22.md). Nenhuma alteração de escopos, endpoints operacionais ou confirmação de propostas Muse; localização aparece nos metadados/valores autorizados. Financeiro continua exclusivo da mesa e não admite link externo. Sem migração ou escrita de dados de negócio em produção.
+
+Verificação local: 140 testes unitários e 14 regras Firestore em emulador aprovados; 36 acessibilidade aprovados; 15 PWA aprovados e 3 ignorados conforme perfil. A suíte de 50 e2e teve 49 aprovações e um bloqueio visual no botão Sair em celular; após corrigir o aviso duplicado, os dois cenários offline desktop/celular foram repetidos e aprovados. A CI repetirá a suíte completa no commit publicado. Build/TypeScript e dry-run aprovados antes da publicação; resultados finais do pipeline serão registrados separadamente. As falhas iniciais de seletores, ordem dos registros, contraste e avisos sobrepostos foram corrigidas, sem esconder as falhas originais.
+
+Publicação desta fase ainda pendente neste registro local. Validação com sessões reais de mesa/diretorias, dados da Copa, um novo link externo institucional, extrato/Pix real, aprovação Muse e Safari físico não executada. Fases 2–4 ainda pendentes; não declarar o prompt integralmente concluído.

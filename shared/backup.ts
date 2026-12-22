@@ -8,6 +8,8 @@ export const boardBackupKinds = [
   "attachments",
   "templates",
   "finance",
+  "financeSnapshots",
+  "guestViews",
 ] as const;
 export const protectedBackupKinds = [
   "proposals",
@@ -15,6 +17,7 @@ export const protectedBackupKinds = [
   "migrationReports",
   "organization",
   "handovers",
+  "dashboardPreferences",
 ] as const;
 export function backupSafe(value: any): any {
   if (Array.isArray(value)) return value.map(backupSafe);

@@ -25,7 +25,7 @@
           sans-serif;
       }
       main {
-        max-width: 440px;
+        max-width: 900px;
         text-align: center;
         background: white;
         padding: 40px 30px;
@@ -44,7 +44,7 @@
         margin: 0 0 18px;
       }
       p {
-        color: #747e94;
+        color: #525b71;
         margin: 0 0 22px;
       }
       button {
@@ -63,7 +63,7 @@
       small {
         display: block;
         margin-top: 22px;
-        color: #929bad;
+        color: #525b71;
         font-size: 13px;
       }
     </style>
@@ -78,8 +78,8 @@
       </p>
       <button type="button" id="retry">Tentar novamente</button>
       <small
-        >Os dados da empresa não ficam disponíveis nesta tela sem
-        conexão.</small
+        >Quadros já abertos podem estar disponíveis em leitura neste dispositivo.
+        Anexos privados não são guardados.</small
       >
     </main>
     <script>
@@ -94,5 +94,6 @@
       window.addEventListener("online", updateConnection);
       window.addEventListener("offline", updateConnection);
     </script>
+    <script src="/offline-boards.js" defer></script>
   </body>
 </html>

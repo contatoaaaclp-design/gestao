@@ -130,10 +130,25 @@ test("não armazena páginas de conta, respostas de API nem formulários no cach
     keys.every(
       (path) =>
         path === "/offline.html" ||
+        path === "/offline-boards.js" ||
         path === "/manifest.webmanifest" ||
         path.startsWith("/icons/"),
     ),
   ).toBe(true);
+});
+
+test("quadro previamente salvo pode ser lido após recarregar offline sem edição", async ({page,context}) => {
+  await ready(page);
+  await page.evaluate(() => localStorage.setItem("farol-offline-v1",JSON.stringify({userId:"fixture-mesa",boards:[{board:{id:"copa",name:"Copa de teste",columns:[]},savedAt:"2026-12-22T20:00:00Z",items:[{id:"quadra",name:"Conferir quadra",status:"Em andamento",due:"",description:"Endereço a confirmar"}]}]})));
+  await context.setOffline(true);
+  await page.goto("/app");
+  await page.getByText("Copa de teste",{exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Conferir quadra",exact:true})).toBeVisible();
+  await expect(page.getByText("offline — dados de",{exact:false})).toBeVisible();
+  await expect(page.getByText("prazo a definir",{exact:false})).toBeVisible();
+  await page.getByRole("button",{name:"Apagar dados offline deste dispositivo"}).click();
+  expect(await page.evaluate(()=>localStorage.getItem("farol-offline-v1"))).toBeNull();
+  await context.setOffline(false);
 });
 test("o instalador só é acionado pelo clique e desaparece após a instalação", async ({
   page,

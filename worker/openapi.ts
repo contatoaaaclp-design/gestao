@@ -64,7 +64,7 @@ export function openapi(origin: string) {
           },
           owner: { type: "string" },
           responsiblePerson: { type:"string",description:"Nome da pessoa; não cria outra conta de login" },
-          values: { type:"object",description:"Além de notes/link, aceita IDs de colunas select (nome), tags (string JSON de nomes) e currency (número BRL) do quadro autorizado. Opções são validadas e a escrita continua como proposta.",additionalProperties:{oneOf:[{type:"string"},{type:"number"}]},properties:{notes:{type:"string"},link:{type:"string",description:"URL HTTP/HTTPS ou vazio"}} },
+          values: { type:"object",description:"Além de notes/link, aceita IDs de colunas select (nome), tags (string JSON de nomes) e currency (número BRL) e location (string JSON com name, address, latitude/longitude opcionais) do quadro autorizado. Opções são validadas e a escrita continua como proposta.",additionalProperties:{oneOf:[{type:"string"},{type:"number"}]},properties:{notes:{type:"string"},link:{type:"string",description:"URL HTTP/HTTPS ou vazio"}} },
           department: { type:"string",enum:["", "Mesa","Esportes","Eventos","Marketing","Sociocultural","Produtos"] },
           due: { type: "string", description: "AAAA-MM-DD" },
           text: { type: "string", description: "Texto do comentário" },

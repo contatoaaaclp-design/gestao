@@ -35,7 +35,8 @@ export type Column = {
     | "mirror"
     | "select"
     | "tags"
-    | "currency";
+    | "currency"
+    | "location";
   options?: { id: string; name: string; color: string }[];
   formula?: string;
   targetBoardId?: string;
@@ -134,6 +135,8 @@ export type Activity = {
   createdAt: string;
 };
 export type Automation = {
+  actions?: import("./automations").AutomationAction[];
+  createdBy?: string;
   id: string;
   boardId: string;
   name: string;

@@ -30,3 +30,21 @@ Os lotes e cursores do agendador, as precondições de gravação, a confirmaç�
 ## Operação
 
 Após publicar, salvar o trabalho e atualizar as abas abertas para encerrar o código antigo que consultava a cada minuto. Acompanhar a aba de uso do Firestore durante um dia representativo. Se a cota já tiver acabado, o código novo não a recupera; conferir a volta do acesso após liberação. Se houver crescimento relevante de usuários/dados, medir novamente antes de ampliar limites ou contratar planos. Não habilitar faturamento automaticamente.
+
+## Melhorias — Fase 1, 22/12/2026
+
+Estimativas por ação, além da autenticação de sessão existente. Leituras cobradas contam documentos, não apenas requisições REST; consultas vazias e regras também podem consumir leituras. Não são medições de produção.
+
+| Funcionalidade | Leituras estimadas e limite | Gravações/atualização |
+| --- | --- | --- |
+| Preferências do painel | Uma leitura da preferência + metadados de até 1.000 quadros ao abrir/configurar; conteúdo somente no botão Atualizar | Uma gravação ao alterar configuração; zero polling |
+| Widgets de conteúdo | Uma paginação de 100 por quadro selecionado, reutilizada por todos os seus widgets; até 1.000 itens, sem exibir agregação incompleta. Cada página revalida o quadro | Nenhuma escrita; zero listeners ou polling novos |
+| Widget financeiro | Quadro + extrato; sem extrato, para. Com extrato, páginas de 100 lançamentos até 1.000, revalidação da mesa/quadro a cada página | Extrato manual grava versão latest e uma versão de histórico. Recebimento do Pix não é inferido |
+| Receita de até três etapas | Leitura existente do item/regras/run; até quatro versões (item, criador, quadro, receita), até dois destinos/revisões e consulta de membros quando há aviso à mesa. Máximo de uma criação; dez regras por quadro. Ao atingir orçamento, evento/cursor fica para a próxima rodada | Um commit por receita com run, efeitos, histórico por etapa e sinais por destinatário. Sem cascata. O catálogo serializa configuração concorrente |
+| Prévia de reprogramação | Quadro/revisão + menos de 1.000 itens versionados, somente ao mudar prazo. Confirmação relê e compara revisão | Um commit com predecessor, até 100 sucessores, históricos e revisão. Cancelamento: zero escritas |
+| Localização | Zero consultas novas; usa valores e metadados já carregados | Salvamento normal de item/estrutura; mapa por link externo sem API |
+| Link externo | Emissão: quadro. Listagem: quadro + página de até 100 configurações. Visita: lookup + visão + quadro + criador + até 100 itens/página; filtragem antes de responder | Emissão grava dois documentos; visita grava somente lastAccess com precondição; revogação grava a visão. Nenhuma consulta periódica. Não compartilha Financeiro |
+| Offline | Zero leituras Firestore adicionais; reutiliza o resultado completo da assinatura existente do quadro aberto | Cache local de até cinco quadros, sem fila/escrita remota. Último acesso conhecido; limpar ao sair ou revogar acesso online |
+| Backup | Listas existentes acrescentam guestViews, financeSnapshots e dashboardPreferences; páginas de 100 como no job atual | Sem segredos de links nem credenciais; sem migração de dados existentes |
+
+Não houve sondagem de dados de produção durante a implementação para não pressionar a cota já esgotada. Regras server-only existentes cobrem as novas coleções; sem novos índices, listeners globais ou cron adicional. O intervalo de segurança da caixa de entrada continua em 15 minutos. Limites de tamanho do commit/Worker e de armazenamento local podem interromper a operação sem escrita parcial; isso deve ser medido com volume institucional antes de ampliar os tetos.

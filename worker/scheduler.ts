@@ -40,7 +40,7 @@ export async function scanDeadlines(db: DB) {
         if (overdue(item)) {
           rules ??= await db.list<Automation>(`boards/${board.id}/automations`, 10);
           if (rules.some(rule => rule.enabled && rule.trigger === "overdue"))
-            await automate(db, board, item, undefined, true, rules);
+            if (await automate(db, board, item, undefined, true, rules) === false) break;
         }
         if (item.owner && slaBreached(item, board)) {
           const runId = `sla-${item.id}-${item.slaHours}`;

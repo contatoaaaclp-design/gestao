@@ -6,6 +6,7 @@ import { validateColumnValues } from "./columns";
 export function museInputForBoard(board: Board, partial = false) {
   const fields: Record<string, z.ZodType> = { notes: z.string().max(10000).optional(), link: z.union([z.literal(""), z.url().refine(v => ["http:", "https:"].includes(new URL(v).protocol))]).optional() };
   for (const c of board.columns) {
+    if (c.type === "location") fields[c.id] = z.string().max(10000).optional();
     if (c.type === "select" || c.type === "tags") fields[c.id] = z.string().max(10000).optional();
     if (c.type === "currency") fields[c.id] = z.union([z.literal(""), z.number().finite()]).optional();
   }

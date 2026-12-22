@@ -1,5 +1,8 @@
 import { choices, columnText, parseColumnCsv, validateColumnValues } from "../shared/columns";
 import { PublicFormSettings } from "./PublicFormSettings";
+import { AutomationRecipe } from "./AutomationRecipe";
+import { GuestViews } from "./GuestViews";
+import { automationActionLabels, automationTriggerLabels } from "../shared/automations";
 import {
   Archive,
   ArrowDownUp,
@@ -86,7 +89,7 @@ const tabs: { id: View; name: string; icon: typeof Table2 }[] = [
 ];
 
 export function BoardView({
-  board,
+  board: currentBoard,
   favorite,
   toggleFavorite,
   itemId,
@@ -100,6 +103,7 @@ export function BoardView({
 }) {
   const { state, put, member, itemsLoading, itemsError, refresh, demo, api } =
     useData();
+  const board = navigator.onLine ? currentBoard : { ...currentBoard, readOnly: true };
   const detail = itemId || null,
     setDetail = openItem;
   const [view, setView] = useState<View>("table"),
@@ -142,6 +146,8 @@ export function BoardView({
     } catch {}
   }, [board.id]);
   const file = useRef<HTMLInputElement>(null);
+  const [guestViews, setGuestViews] = useState(false);
+  useEffect(() => { if (navigator.onLine) import("./ItemDetail").catch(() => {}); }, []);
   const all = state.items.filter((i) => i.boardId === board.id);
   let items = (
     trash ? all.filter((i) => i.deleted || i.archived) : visibleItems(all)
@@ -316,8 +322,7 @@ export function BoardView({
       <div hidden={itemsLoading || !!itemsError}>
         {board.readOnly && (
           <p className="info-banner" role="status">
-            Quadro da gestão anterior: somente leitura. Consulte os registros
-            sem alterá-los.
+            {navigator.onLine ? "Quadro da gestão anterior: somente leitura. Consulte os registros sem alterá-los." : "Offline: somente leitura. Reconecte-se para editar."}
           </p>
         )}
         {board.dateNote && (
@@ -462,6 +467,7 @@ export function BoardView({
             >
               <Zap size={17} /> Automatizar
             </button>
+            {member?.role === "admin" && board.accessPolicy !== "mesa" && <button className="toolbar-button" onClick={() => setGuestViews(true)}>Compartilhar leitura</button>}
             <button
               className="secondary small"
               onClick={() =>
@@ -771,6 +777,7 @@ export function BoardView({
           </form>
         </Modal>
       )}
+      {guestViews && <GuestViews board={board} close={() => setGuestViews(false)} />}
       {formUrl && <PublicFormSettings board={board} close={() => setFormUrl("")} />}
     </>
   );
@@ -877,7 +884,7 @@ function NewColumn({ board, close }: { board: Board; close: () => void }) {
           >
             <option value="text">Texto</option>
             <option value="number">Número</option>
-            <option value="select">Seleção</option><option value="tags">Etiquetas</option><option value="currency">Moeda (R$)</option>
+            <option value="select">Seleção</option><option value="tags">Etiquetas</option><option value="currency">Moeda (R$)</option><option value="location">Localização</option>
             <option value="date">Data</option>
             <option value="checkbox">Checkbox</option>
             <option value="link">Link</option>
@@ -1004,7 +1011,8 @@ function Automations({ board, close }: { board: Board; close: () => void }) {
   return (
     <Modal title="Automações do quadro" close={close} wide>
       <div className="modal-body">
-        <p>Quando algo mudar, dê o próximo passo automaticamente.</p>
+        <p>Limite de 10 regras por quadro, com até 3 ações por receita. Sem repetição ao reabrir a aba.</p>
+        <AutomationRecipe board={board} />
         {state.automations
           .filter((a) => a.boardId === board.id)
           .map((a) => (
@@ -1013,7 +1021,7 @@ function Automations({ board, close }: { board: Board; close: () => void }) {
               <div>
                 <strong>{a.name}</strong>
                 <small>
-                  {a.trigger} · {a.action}: {a.value}
+                  {automationTriggerLabels[a.trigger]} · {a.actions?.map(s => automationActionLabels[s.type]).join(" → ") || `${automationActionLabels[a.action]}: ${a.value}`}
                 </small>
               </div>
               <label className="switch">

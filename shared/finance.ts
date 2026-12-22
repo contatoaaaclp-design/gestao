@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const financeInput = z.object({
+  receivedAt: z.iso.datetime().optional(),
   date: z.iso.date(),
   description: z.string().trim().min(1).max(500),
   direction: z.enum(["entrada", "saida"]),
@@ -27,6 +28,14 @@ export function financeTotals(entries: FinanceEntry[]) {
 }
 export const reais = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const snapshotInput = z.object({ asOf: z.iso.datetime(), balanceCents: z.number().int().min(-100000000000).max(100000000000) }).strict();
+export type FinanceSnapshot = z.infer<typeof snapshotInput>;
+export function statementBalance(snapshot: FinanceSnapshot | null, entries: FinanceEntry[]) {
+  if (!snapshot) return { balance: null, note: "Último extrato a confirmar." };
+  const pix = entries.filter(e => e.direction === "entrada" && e.payment === "Pix");
+  if (pix.some(e => !e.receivedAt && e.date >= snapshot.asOf.slice(0,10))) return { balance: null, note: "Confirme o horário de recebimento dos Pix posteriores ao extrato." };
+  return {balance:snapshot.balanceCents+pix.filter(e=>e.receivedAt && e.receivedAt>snapshot.asOf).reduce((total,e)=>total+e.amountCents,0),note:"Último extrato + Pix recebidos depois dele. Não é saldo em tempo real."};
+}
 export function parseReais(value: string) {
   if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(value.trim()))
     throw Error("Use reais no formato 1.234,56.");

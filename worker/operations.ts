@@ -1,10 +1,12 @@
 import { credentialActive } from "../shared/connector";
+import { automationActionsSchema } from "../shared/automations";
+import { runAutomationChain } from "./automation-chain";
 import { inboxSignal, proposalSignals } from "./inbox-signals";
 import { optionsSchema, validateColumnValues } from "../shared/columns";
 import * as Y from "yjs";
 import { z } from "zod";
 import { type Actor, boardAccess, boardWrite, itemWrite, interactive, operational } from "./auth";
-import { DB, HttpError, id, now } from "./db";
+import { DB, HttpError, id, now, digest } from "./db";
 import {
   type Item,
   type Board,
@@ -57,7 +59,7 @@ export const boardInput = z.object({
           "formula",
           "link",
           "relation",
-          "mirror", "select", "tags", "currency",
+          "mirror", "select", "tags", "currency", "location",
         ]),
         options: optionsSchema.optional(),
         formula: z.string().max(500).optional(),
@@ -154,6 +156,7 @@ export async function saveItem(
   body: unknown,
   runAutomations = true,
   expectedUpdatedAt?: string,
+  chain?: { revision: number; writes: { path: string; data: object; updateTime?: string; create?: boolean }[] },
 ) {
   operational(actor);
   const input = itemInput.parse(body);
@@ -177,6 +180,7 @@ export async function saveItem(
     );
   const graphPath = `boardRevisions/${board.id}`;
   const graph = await db.versioned<{ revision: number }>(graphPath);
+  if (chain && chain.revision !== (graph?.data.revision ?? 0)) throw new HttpError(409, "A cadeia mudou. Gere outra prévia.");
   const item: Item = {
     ...newItem(board.id, input.name, board.groups[0]),
     ...previous,
@@ -258,6 +262,7 @@ export async function saveItem(
     create?: boolean;
     updateTime?: string;
   }[] = [
+    ...(chain?.writes ?? []),
     ...(boardVersion ? [{ path: `boards/${board.id}`, data: boardVersion.data, updateTime: boardVersion.updateTime }] : []),
     {
       path,
@@ -407,8 +412,14 @@ export async function automate(
             previous?.status !== item.status &&
             ruleStatus(r, item))),
   )) {
+    if (db.requestCount >= 32) return false;
     const key = `${rule.id}-${item.id}-${overdue ? item.due : item.updatedAt}`;
     if (await db.get(`automationRuns/${key}`)) continue;
+    if (rule.actions?.length) {
+      if (db.requestCount >= 23) return false;
+      await runAutomationChain(db, board, item, rule, key);
+      continue;
+    }
     const run = {
       id: key,
       boardId: board.id,
@@ -435,7 +446,11 @@ export async function automate(
       };
       if (updated.status === "Feito") updated.completedAt = now();
       else delete updated.completedAt;
+      const graph = await db.versioned<{revision:number}>(`boardRevisions/${board.id}`);
+      const activityId = id();
       await db.commit([
+        {path:`boardRevisions/${board.id}`,data:{revision:(graph?.data.revision ?? 0)+1},...(graph?{updateTime:graph.updateTime}:{create:true})},
+        {path:`boards/${board.id}/activities/${activityId}`,data:{id:activityId,boardId:board.id,itemId:item.id,text:`Automação ${rule.name}: status → ${updated.status}`,author:"Automação",createdAt:now()},create:true},
         {
           path: `boards/${board.id}/items/${item.id}`,
           data: updated,
@@ -449,15 +464,17 @@ export async function automate(
       canAccess(board, owner.id, owner.role, owner.teamIds)
     ) {
       const notification = {
-        id: key,
+        id: await digest(key),
         userId: owner.id,
         boardId: board.id,
         text: rule.value,
         read: false,
         createdAt: now(),
       };
+      const notificationActivity = id();
       await db.commit([
-        { path: `notifications/${key}`, data: notification },
+        {path:`boards/${board.id}/activities/${notificationActivity}`,data:{id:notificationActivity,boardId:board.id,itemId:item.id,text:`Automação ${rule.name}: notificação ao responsável`,author:"Automação",createdAt:now()},create:true},
+        { path: `notifications/${notification.id}`, data: notification },
         inboxSignal(owner.id),
         { path: `automationRuns/${key}`, data: run, create: true },
       ]);
@@ -478,7 +495,7 @@ export async function processAutomationEvent(db: DB, batchSize = 1) {
     try {
       const board = await db.get<Board>(`boards/${event.boardId}`);
       if (board && !board.archived)
-        await automate(db, board, event.item, event.previous);
+        if (await automate(db, board, event.item, event.previous) === false) break;
       await db.remove(`automationEvents/${event.id}`);
     } catch (e) {
       if (event.attempts >= 3) {
@@ -524,6 +541,8 @@ export async function saveChild(
     );
   boardWrite(actor, board);
   if (kind === "automations") {
+    const catalogPath = `automationCatalogs/${board.id}`;
+    const catalog = await db.versioned<{revision:number}>(catalogPath);
     const rules = await db.list<Automation>(
       `boards/${board.id}/automations`,
       11,
@@ -541,10 +560,16 @@ export async function saveChild(
         action: z.enum(["notify", "status"]),
         value: z.string().min(1).max(500),
         enabled: z.boolean(),
+        actions: automationActionsSchema.optional(),
       })
       .parse(body);
-    const value = { ...data, id: childId, boardId: board.id };
-    await db.set(path, value);
+    const priorRule = await db.versioned<Automation>(path);
+    if (data.actions) {
+      interactive(actor);
+      for (const action of data.actions) if (action.type === "create") boardWrite(actor, await boardAccess(db, actor, action.boardId));
+    }
+    const value = { ...data, id: childId, boardId: board.id, createdBy: actor.uid };
+    await db.commit([{path,data:value,...(priorRule?{updateTime:priorRule.updateTime}:{create:true})},{path:catalogPath,data:{revision:(catalog?.data.revision ?? 0)+1},...(catalog?{updateTime:catalog.updateTime}:{create:true})}]);
     return value;
   }
   if (kind === "documents") {

@@ -41,6 +41,7 @@ import { itemLink, readItemLink } from "./item-link";
 import { MarineHub } from "./Marine";
 import { useNavigationModules } from "./NavigationSettings";
 import { Portfolio } from "./Portfolio";
+import { PersonalDashboard } from "./PersonalDashboard";
 import { PwaInstallButton } from "./PwaControls";
 import { Avatar, Empty, Modal, Toast, act, dateLabel } from "./ui";
 const BoardView = lazy(() =>
@@ -905,6 +906,7 @@ function Overview({ open }: { open: (b: Board) => void }) {
             </button>
           ))}
       </div>
+      <PersonalDashboard />
       <Portfolio />
     </>
   );

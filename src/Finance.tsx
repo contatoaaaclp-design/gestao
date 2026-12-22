@@ -64,7 +64,7 @@ export function Finance({ board }: { board: Board }) {
       )}
       <div className="form-grid">
         <p>
-          Saldo atual
+          Saldo dos lançamentos
           <strong>
             {" "}
             {loaded ? reais(totals.balance) : "Aguardando dados"}
@@ -79,6 +79,8 @@ export function Finance({ board }: { board: Board }) {
           <strong> {loaded ? reais(month.expense) : "Aguardando dados"}</strong>
         </p>
       </div>
+      <p className="hint">O total dos lançamentos não é saldo bancário em tempo real. O widget usa o último extrato informado + Pix recebidos depois dele.</p>
+      {!board.readOnly && !demo && <StatementConfig board={board} />}
       <div className="form-grid">
         <label>
           De
@@ -240,6 +242,7 @@ export function Finance({ board }: { board: Board }) {
                       ...input,
                       amountCents: parseReais(String(input.amount)),
                       amount: undefined,
+                      receivedAt: input.receivedAt ? new Date(String(input.receivedAt)).toISOString() : undefined,
                     }),
                   },
                 );
@@ -311,6 +314,7 @@ export function Finance({ board }: { board: Board }) {
               Link do comprovante
               <input name="receipt" type="url" placeholder="https://" />
             </label>
+            <label>Horário de recebimento (Pix, quando conhecido)<input name="receivedAt" type="datetime-local" /></label>
           </div>
           <button className="primary" disabled={busy}>
             Registrar lançamento
@@ -319,4 +323,10 @@ export function Finance({ board }: { board: Board }) {
       )}
     </section>
   );
+}
+
+function StatementConfig({board}:{board:Board}) {
+  const {api} = useData();
+  const [asOf,setAsOf]=useState(""),[balance,setBalance]=useState(""),[busy,setBusy]=useState(false);
+  return <details><summary>Informar saldo do último extrato para o painel</summary><form onSubmit={e=>{e.preventDefault();act(async()=>{setBusy(true);try{const negative=balance.trim().startsWith("-");await api(`/boards/${board.id}/finance-snapshot`,{method:"PUT",body:JSON.stringify({asOf:new Date(asOf).toISOString(),balanceCents:parseReais(negative?balance.trim().slice(1):balance)*(negative?-1:1)})});}finally{setBusy(false);}},"Extrato registrado com histórico.");}}><label>Data e horário do extrato (local)<input required type="datetime-local" value={asOf} onChange={e=>setAsOf(e.target.value)}/></label><label>Saldo do extrato (R$)<input required inputMode="decimal" placeholder="Valor confirmado no extrato" value={balance} onChange={e=>setBalance(e.target.value)}/></label><button disabled={busy}>Registrar extrato confirmado</button></form></details>;
 }

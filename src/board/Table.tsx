@@ -332,7 +332,7 @@ export function Table({
                             )}
                             {board.columns.map((c) => (
                               <td key={c.id}>
-                                {["select", "tags", "currency"].includes(c.type) ? <ColumnValue board={board} column={c} value={i.values[c.id]} disabled={!canEditItem(board, i, member!)} label={c.name + " de " + i.name} change={value => act(() => update(i, { values: { ...i.values, [c.id]: value } }))} /> : c.type === "relation" ||
+                                {["select", "tags", "currency", "location"].includes(c.type) ? <ColumnValue board={board} column={c} value={i.values[c.id]} disabled={!canEditItem(board, i, member!)} label={c.name + " de " + i.name} change={value => act(() => update(i, { values: { ...i.values, [c.id]: value } }))} /> : c.type === "relation" ||
                                 c.type === "mirror" ? (
                                   <RelationCell
                                     board={board}

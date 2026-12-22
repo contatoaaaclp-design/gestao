@@ -14,6 +14,7 @@ export function pwaBuild(): Plugin {
     async writeBundle(_options, bundle) {
       const files = [
         "offline.html",
+        "offline-boards.js",
         "manifest.webmanifest",
         "icons/farol-logo.png",
         "icons/icon-192.png",

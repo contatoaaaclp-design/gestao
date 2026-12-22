@@ -2216,7 +2216,7 @@ pre {
   flex-direction: row;
   align-items: center;
   font-size: 0.75rem;
-  color: #a3a9ba;
+  color: #525b71;
 }
 .automation-form {
   border-top: 1px solid var(--border);
@@ -3501,3 +3501,7 @@ legend {
 
 .category-cell{display:flex;gap:4px;flex-wrap:wrap;align-items:center;min-width:130px}.category-cell select{max-width:200px}.category-cell select[multiple]{max-height:72px}.tag-list{display:flex;gap:3px;flex-wrap:wrap}.category-tag{font-size:12px;border:2px solid;border-radius:12px;padding:2px 6px;max-width:160px;overflow:hidden;text-overflow:ellipsis}.category-swatch{display:inline-block;width:12px;height:12px;border-radius:50%}
 .category-cell,.category-cell button,.category-tag{color:#26364b}.category-cell button{min-height:28px}.item-table td:has(.cell-input[type=number]) small{color:#46556b}
+
+.widget-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:16px}.widget-grid article{min-width:0;overflow-wrap:anywhere}.widget-grid dl>div{display:flex;justify-content:space-between;gap:12px}.location-cell{min-width:180px;display:grid;gap:5px}.offline-banner{position:fixed;bottom:0;left:0;right:0;z-index:10000;background:#fff2cc;color:#4c3700;padding:10px;text-align:center;border-top:2px solid #806000}
+
+.offline-banner{pointer-events:none}

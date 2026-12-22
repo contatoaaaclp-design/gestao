@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, RefreshCw, Smartphone, WifiOff } from "lucide-react";
 import { Modal, act } from "./ui";
+import { useData } from "./data";
 interface InstallPrompt extends Event {
   prompt(): Promise<unknown>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
@@ -35,6 +36,7 @@ export function PwaInstallButton() {
   );
 }
 export function PwaControls() {
+  const { member } = useData();
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null),
     [help, setHelp] = useState(false),
     [offline, setOffline] = useState(!navigator.onLine),
@@ -145,12 +147,12 @@ export function PwaControls() {
   return (
     <>
       <aside className="pwa-controls" aria-label="Aplicativo Farol">
-        {offline && (
+        {offline && !member && (
           <div className="pwa-notice" role="status">
             <WifiOff size={18} />
             <span>
-              Sem conexão. Reconecte-se para acessar e salvar os dados da
-              empresa.
+              Sem conexão. Quadros já abertos podem ser consultados em leitura.
+              Reconecte-se para salvar alterações.
             </span>
           </div>
         )}
@@ -214,7 +216,7 @@ export function PwaControls() {
               </ol>
             )}
             <p>
-              Os quadros e as integrações precisam de conexão com a internet.
+              Quadros já abertos têm leitura offline. Edição e integrações precisam de internet.
             </p>
             {!import.meta.env.PROD && (
               <small>

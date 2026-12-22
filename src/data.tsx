@@ -48,6 +48,9 @@ import {
 import { clearDrafts, draftStorage } from "./drafts";
 import { subscribePages } from "./paged-subscription";
 import { demoMembers, seed } from "./seed";
+import { reschedulePlan, type DateChange } from "../shared/dependencies";
+import { Modal, dateLabel } from "./ui";
+import { clearOffline, saveOffline, pruneOffline, readOffline, offlineStorage } from "./offline-cache";
 type Collections = {
   boards: Board;
   items: Item;
@@ -107,6 +110,7 @@ type Context = {
   itemsLoading: boolean;
   boardsLoading: boolean;
   itemsError: string;
+  online: boolean;
   enterDemo: () => void;
   login: () => Promise<void>;
   logout: () => Promise<void>;
@@ -119,6 +123,7 @@ type Context = {
 };
 const DataContext = createContext<Context>(null!);
 export function DataProvider({ children }: { children: ReactNode }) {
+  const [scheduleReview, setScheduleReview] = useState<{ changes: DateChange[]; canApply: boolean; choose: (choice: "single" | "chain" | "cancel") => void } | null>(null);
   const [demo, setDemo] = useState(false),
     [state, setState] = useState<State>(empty),
     [user, setUser] = useState<User | null>(null),
@@ -158,7 +163,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (auth) {
       let priorUid = auth.currentUser?.uid;
       return onAuthStateChanged(auth, (u) => {
-        if (priorUid && priorUid !== u?.uid) clearDrafts(draftStorage());
+        if (priorUid && priorUid !== u?.uid) { clearDrafts(draftStorage()); clearOffline(offlineStorage()); }
         priorUid = u?.uid;
         setUser(u);
         setLoading(false);
@@ -177,6 +182,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       doc(db, "members", user.uid),
       (snapshot) => {
         if (!snapshot.exists() || !snapshot.data().active) {
+          clearOffline(offlineStorage());
           setState(empty);
           setError(
             "Seu acesso ainda não foi liberado. Peça um convite ao administrador.",
@@ -201,6 +207,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
     );
     return off;
   }, [user, demo, revision]);
+  useEffect(() => {
+    if (!demo || !online || !member || !activeBoard) return;
+    const board = state.boards.find(b=>b.id===activeBoard);
+    if (board) try { saveOffline(localStorage,member,board,state.items.filter(i=>i.boardId===board.id)); } catch { /* storage unavailable */ }
+  }, [demo,online,activeBoard,state.items]);
+  useEffect(() => {
+    if (demo || !online || !member?.active || boardsLoading) return;
+    try { pruneOffline(localStorage,member,state.boards); } catch { /* storage unavailable */ }
+  }, [demo,online,member?.id,member?.active,member?.role,JSON.stringify(member?.teamIds),boardsLoading,JSON.stringify(state.boards.map(b=>[b.id,b.updatedAt]))]);
   useEffect(() => {
     if (demo || !db || !member?.active || !user) return;
     const fail = (e: Error) =>
@@ -347,7 +362,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setItemLoad({
         boardId: activeBoard,
         loading: false,
-        error: "Sem conexão. Reconecte-se para consultar o quadro completo.",
+        error: state.items.some(i=>i.boardId===activeBoard) ? "" : "Sem conexão. Este quadro não está disponível offline.",
       });
       return;
     }
@@ -371,7 +386,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           fail,
         ),
       (rows, complete) => {
-        if (complete)
+        if (complete) {
+          const board = state.boards.find(b=>b.id===activeBoard);
+          if (board && member) try { saveOffline(localStorage,member,board,rows); } catch { /* storage unavailable */ }
           setState((old) => ({
             ...old,
             items: [
@@ -379,6 +396,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
               ...rows,
             ],
           }));
+        }
         setItemLoad({ boardId: activeBoard, loading: !complete, error: "" });
       },
       (e) =>
@@ -466,6 +484,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
     value: Collections[K],
   ) {
     if (!member) throw Error("Acesso não autorizado.");
+    if (!navigator.onLine) throw Error("Offline: a edição está bloqueada até reconectar.");
+    let schedule: DateChange[] = [];
+    if (kind === "items") {
+      const item = value as Item;
+      const previous = state.items.find(i => i.id === item.id && i.boardId === item.boardId);
+      if (previous?.due && item.due && previous.due !== item.due) {
+        const payload = { itemId: item.id, item, expectedUpdatedAt: item.expectedUpdatedAt ?? previous.updatedAt };
+        const preview = demo ? { changes: reschedulePlan(state.items.filter(i => i.boardId === item.boardId), item.id, item.due), revision: 0, canApply: true } : await api<{changes:DateChange[];revision:number;canApply:boolean}>(`/boards/${item.boardId}/reschedule`, { method: "POST", body: JSON.stringify(payload) });
+        if (preview.changes.length) {
+          const choice = await new Promise<"single" | "chain" | "cancel">(resolve => setScheduleReview({ changes: preview.changes, canApply: preview.canApply, choose: resolve }));
+          setScheduleReview(null);
+          if (choice === "cancel") throw Error("Reprogramação cancelada. Nenhuma data foi alterada.");
+          if (choice === "chain") {
+            if (!demo) { await api(`/boards/${item.boardId}/reschedule`, { method: "POST", body: JSON.stringify({ ...payload, apply: true, revision: preview.revision }) }); return; }
+            schedule = preview.changes;
+          }
+        }
+      }
+    }
     if (demo) {
       const v = value as unknown as { boardId?: string; id: string };
       const board =
@@ -489,11 +526,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
       setState((old) => ({
         ...old,
-        [kind]: [...old[kind].filter((x) => x.id !== value.id), value],
+        [kind]: [...old[kind].filter((x) => x.id !== value.id).map(x => {
+          const change = schedule.find(c => c.id === x.id);
+          return change ? { ...x, start: change.start, due: change.due, updatedAt: new Date().toISOString() } : x;
+        }), value],
         activities:
           kind === "items"
             ? [
                 ...old.activities,
+                ...schedule.map(c => ({ id: crypto.randomUUID(), boardId: v.boardId!, itemId: c.id, text: `Reprogramação confirmada: ${c.beforeDue || "a definir"} → ${c.due || "a definir"}`, author: member.name, createdAt: new Date().toISOString() })),
                 {
                   id: crypto.randomUUID(),
                   boardId: v.boardId!,
@@ -537,6 +578,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         demo,
         user,
         member,
+        online,
         loading,
         boardsLoading: !demo && boardsLoading,
         error,
@@ -569,8 +611,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
         },
         logout: async () => {
+          clearOffline(offlineStorage());
           if (auth) await signOut(auth);
           clearDrafts(draftStorage());
+          clearOffline(offlineStorage());
           setDemo(false);
           setState(empty);
           setError("");
@@ -585,6 +629,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      {member && !online && <div role="status" className="offline-banner">offline — dados de {(() => { const storage = offlineStorage(); const stamp = storage ? readOffline(storage,member.id).boards.find(e=>e.board.id===activeBoard)?.savedAt : ""; return stamp ? new Date(stamp).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "horário a confirmar"; })()} · edição bloqueada até reconectar</div>}
+      {scheduleReview && <Modal title="Revisar reprogramação dos sucessores" close={() => scheduleReview.choose("cancel")} wide><div className="modal-body"><p>As datas definidas serão deslocadas pelo mesmo intervalo. Datas ausentes continuam a definir.</p><ul>{scheduleReview.changes.map(c => <li key={c.id}>{c.name}: {c.beforeStart ? dateLabel(c.beforeStart) : "início a definir"} / {c.beforeDue ? dateLabel(c.beforeDue) : "prazo a definir"} → {c.start ? dateLabel(c.start) : "início a definir"} / {c.due ? dateLabel(c.due) : "prazo a definir"}</li>)}</ul><button onClick={() => scheduleReview.choose("cancel")}>Cancelar alteração</button><button onClick={() => scheduleReview.choose("single")}>Salvar só o predecessor</button><button className="primary" disabled={!scheduleReview.canApply} onClick={() => scheduleReview.choose("chain")}>Confirmar reprogramação</button></div></Modal>}
     </DataContext.Provider>
   );
 }

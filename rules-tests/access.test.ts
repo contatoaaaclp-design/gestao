@@ -411,6 +411,11 @@ describe("isolamento de dados Firestore", () => {
       "connectorTokens/hash",
       "integrations/ana-google",
       "invitations/hash",
+      "dashboardPreferences/admin",
+      "guestLinks/hash",
+      "boards/private/guestViews/view",
+      "boards/private/financeSnapshots/latest",
+      "automationCatalogs/private",
     ])
       await assertFails(getDoc(doc(db, path)));
   });

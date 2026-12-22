@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Board, Column, Item } from "./model";
+import { readLocation, locationText } from "./location";
 
 export const optionSchema = z.object({ id: z.string().regex(/^[\w-]{1,100}$/), name: z.string().trim().min(1).max(120), color: z.string().regex(/^#[\da-fA-F]{6}$/) });
 export const optionsSchema = z.array(optionSchema).max(100).superRefine((options, ctx) => {
@@ -14,6 +15,7 @@ export function choices(column: Column, value: unknown): string[] {
   return column.type === "tags" ? tags(value) : value ? [String(value)] : [];
 }
 export function columnText(column: Column, value: unknown) {
+  if (column.type === "location") return locationText(value);
   if (column.type === "tags") return tags(value).join(", ");
   if (column.type === "currency" && value !== "" && value != null) return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value));
   return String(value ?? "");
@@ -23,8 +25,9 @@ export function validateColumnValues(board: Board, values: Item["values"], conne
     const column = board.columns.find(c => c.id === key);
     if (connector && !["notes", "link"].includes(key) && !column) throw Error("Coluna fora do quadro.");
     if (!column) continue; // Preserve legacy built-in values.
-    if (connector && !["select", "tags", "currency"].includes(column.type) && !["notes", "link"].includes(key)) throw Error("Coluna não disponível para propostas.");
+    if (connector && !["select", "tags", "currency", "location"].includes(column.type) && !["notes", "link"].includes(key)) throw Error("Coluna não disponível para propostas.");
     if (value === "") continue;
+    if (column.type === "location" && (typeof value !== "string" || !readLocation(value))) throw Error("Localização inválida: " + column.name);
     if (column.type === "select" && (typeof value !== "string" || !column.options?.some(o => o.name === value))) throw Error("Opção inválida: " + column.name);
     if (column.type === "tags") {
       const selected = tags(value);

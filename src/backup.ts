@@ -5,12 +5,13 @@ export async function exportBackup(api: <T>(path: string) => Promise<T>, onlyBoa
     boards: Board[];
     members: Member[];
     teams: Team[];
+    exportKinds?: string[];
   }>("/export"+(onlyBoardId?"?metadataBoardId="+encodeURIComponent(onlyBoardId):""));
   if (onlyBoardId) header.boards=header.boards.filter(b=>b.id===onlyBoardId);
   const collections: Record<string, Record<string, unknown[]>> = {};
   for (const board of header.boards) {
     collections[board.id] = {};
-    for (const kind of boardBackupKinds) {
+    for (const kind of boardBackupKinds.filter(kind=>!header.exportKinds || header.exportKinds.includes(kind))) {
       const records: unknown[] = [];
       let pageToken = "";
       do {

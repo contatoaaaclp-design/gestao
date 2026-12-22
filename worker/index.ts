@@ -1,4 +1,8 @@
 import { connectorOperations } from "./connector-operations";
+import { dashboardRoute } from "./dashboard";
+import { dependenciesRoute } from "./dependencies";
+import { guestRoute, publicGuest } from "./guest";
+import { boardBackupKinds } from "../shared/backup";
 import { readInbox } from "./inbox";
 import { inboxSignal } from "./inbox-signals";
 import { createCredential } from "./credentials";
@@ -133,6 +137,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
   const callback = path.match(/^\/integrations\/(google|github)\/callback$/);
   if (callback && method === "GET") return oauthCallback(db, callback[1], url);
   const publicForm = url.pathname.match(/^\/forms\/([\w-]+)$/);
+  const guest = url.pathname.match(/^\/guest\/([\w-]+)$/);
+  if (guest) return publicGuest(request, db, guest[1]);
   if (publicForm) return servePublicForm(request, db, publicForm[1], () => rateLimit(db, "form-" + (request.headers.get("CF-Connecting-IP") ?? "local"), 5));
   if (path === "/session" && method === "POST") {
     const identity = await firebaseIdentity(request, env);
@@ -184,6 +190,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return connector(request, db, actor, path, url);
   }
   interactive(actor);
+  const dashboardResponse = await dashboardRoute(request, db, actor, path);
+  if (dashboardResponse) return dashboardResponse;
+  const dependenciesResponse = await dependenciesRoute(request, db, actor, path);
+  if (dependenciesResponse) return dependenciesResponse;
+  const guestResponse = await guestRoute(request, db, actor, path);
+  if (guestResponse) return guestResponse;
   const boardReadResponse = await boardReadRoute(request, db, actor, path);
   if (boardReadResponse) return boardReadResponse;
   const backupResponse = await backupRoute(request, db, actor, path);
@@ -518,6 +530,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
         }
       }
       return json({
+        exportKinds: boardBackupKinds.filter(kind => actor.member.role === "admin" || !["guestViews","financeSnapshots"].includes(kind)),
         protectedCollections,
         members: await db.list<Member>("members", 100),
         teams: await db.list("teams", 100),
@@ -529,18 +542,10 @@ export async function route(request: Request, env: Env): Promise<Response> {
     const board = await boardAccess(db, actor, safeId(boardId));
     const kind = url.searchParams.get("kind") ?? "items";
     if (
-      ![
-        "items",
-        "comments",
-        "automations",
-        "documents",
-        "activities",
-        "attachments",
-        "templates",
-        "finance",
-      ].includes(kind)
+      !(boardBackupKinds as readonly string[]).includes(kind)
     )
       throw new HttpError(400, "Coleção inválida.");
+    if (["guestViews","financeSnapshots"].includes(kind) && actor.member.role !== "admin") throw new HttpError(403,"Coleção restrita à mesa.");
     return json(
       await listPage(
         db,
@@ -746,7 +751,8 @@ export default {
       }
       if (
         !new URL(request.url).pathname.startsWith("/api/") &&
-        !new URL(request.url).pathname.startsWith("/forms/")
+        !new URL(request.url).pathname.startsWith("/forms/") &&
+        !new URL(request.url).pathname.startsWith("/guest/")
       )
         return env.ASSETS.fetch(request);
       return await route(request, env);

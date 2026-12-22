@@ -170,7 +170,7 @@ export class DB {
       nextPageToken: d?.nextPageToken ?? "",
     };
   }
-  async versionedPage<T>(path: string, n = 100, pageToken = "") {
+  async versionedPage<T>(path: string, n = 100, pageToken = ""): Promise<{ items: { data: T; updateTime: string }[]; nextPageToken: string }> {
     const d = await this.request("/" + path + `?pageSize=${n}` + (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : ""));
     return { items: (d?.documents ?? []).map((doc: any) => ({ data: object(doc.fields ?? {}) as T, updateTime: String(doc.updateTime) })), nextPageToken: String(d?.nextPageToken ?? "") };
   }

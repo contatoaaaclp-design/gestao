@@ -188,7 +188,7 @@ it.each(["original", "reordered", "changed"])("aprova atualização de status vi
     await expect(approve()).rejects.toMatchObject({ status: 409, message: "As colunas mudaram; reabra o quadro." });
     expect(records.get(itemPath)).toEqual(original);
     expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
-    expect(records.get("inboxSignals/mesa").revision).toBe(signalBefore);
+    expect(records.get("inboxSignals/mesa").revision).not.toBe(signalBefore);
     return;
   }
   const approved = await approve();

@@ -694,7 +694,8 @@ export async function approveProposal(
     } }, ...signals]);
     return { state: "approved" };
   } catch (e) {
-    await db.set(`proposals/${proposalId}`, { ...p.data, state: "pending" });
+    // A different tab may have observed "executing" before this failure.
+    await db.commit([{ path: `proposals/${proposalId}`, data: { ...p.data, state: "pending" } }, ...signals]);
     throw e;
   }
 }

@@ -1,4 +1,5 @@
 import { importPKCS8, SignJWT } from "jose";
+import { databaseQuotaMessage } from "../shared/errors";
 export interface Env {
   ASSETS: Pick<Fetcher, "fetch">;
   FIREBASE_PROJECT_ID: string;
@@ -127,6 +128,8 @@ export class DB {
     if (res.status === 404 && (!init.method || init.method === "GET"))
       return null;
     const data = (await res.json()) as any;
+    if (res.status === 429 || data?.error?.status === "RESOURCE_EXHAUSTED")
+      throw new HttpError(503, databaseQuotaMessage);
     const conflict =
       res.status === 409 ||
       res.status === 412 ||

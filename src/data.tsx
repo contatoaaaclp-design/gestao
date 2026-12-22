@@ -1,4 +1,5 @@
 import { initializeApp } from "firebase/app";
+import { databaseQuotaMessage, dataErrorMessage } from "../shared/errors";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -191,7 +192,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
       (e) => {
         setError(
-          "Não foi possível verificar seu acesso. Confira a conexão e a configuração do Firebase.",
+          dataErrorMessage(e, "Não foi possível verificar seu acesso. Confira a conexão e a configuração do Firebase."),
         );
         setLoading(false);
       },
@@ -202,7 +203,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (demo || !db || !member?.active || !user) return;
     const fail = (e: Error) =>
       setError(
-        "Não foi possível atualizar os dados. Confira a conexão e as permissões do projeto.",
+        dataErrorMessage(e, "Não foi possível atualizar os dados. Confira a conexão e as permissões do projeto."),
       );
     const offs = [
       onSnapshot(
@@ -236,8 +237,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ]);
         if (!disposed)
           setState((old) => ({ ...old, proposals, notifications }));
-      } catch {
-        /* access errors already surfaced by board subscriptions */
+      } catch (e) {
+        if (dataErrorMessage(e, "") === databaseQuotaMessage) {
+          clearInterval(timer);
+          if (!disposed) setError(databaseQuotaMessage);
+        }
       }
     };
     setBoardsLoading(true);
@@ -328,9 +332,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
               ...s.docs.map((d) => ({ ...d.data(), id: d.id })),
             ],
           })),
-        () =>
+        (e) =>
           setError(
-            "Não foi possível carregar o quadro. Confira a conexão e as permissões do projeto.",
+            dataErrorMessage(e, "Não foi possível carregar o quadro. Confira a conexão e as permissões do projeto."),
           ),
       );
     });
@@ -377,12 +381,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }));
         setItemLoad({ boardId: activeBoard, loading: !complete, error: "" });
       },
-      () =>
+      (e) =>
         setItemLoad({
           boardId: activeBoard,
           loading: false,
-          error:
-            "Não foi possível carregar todos os itens. Tente novamente para consultar o quadro completo.",
+          error: dataErrorMessage(e, "Não foi possível carregar todos os itens. Tente novamente para consultar o quadro completo."),
         }),
     );
   }, [demo, activeBoard, member?.active, user?.uid, revision, online]);

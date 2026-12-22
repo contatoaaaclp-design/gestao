@@ -220,3 +220,16 @@ Pendências com contas institucionais reais, após publicação:
 6. Credencial só de propostas: confirmar que continua sem executar diretamente e que aprovação/rejeição humana permanece funcionando. Troca de gestão deve revogar também credenciais sem expiração.
 
 Sem validação no Muse real, sem deploy e sem alteração de dados de produção nesta execução. As credenciais existentes mantêm o comportamento anterior.
+
+
+## Publicação integral — 22/12/2026, 13h30 (São Paulo)
+
+Publicados frontend e Worker do commit `4b57bcea5f1a1cd17efb63134129c0d9237f688678d05be578bdf91a9cd4ed8d` em https://farol.aaaclp.com pelo [pipeline institucional 51109392256](https://github.com/contatoaaaclp-design/gestao/actions/runs/51109392256), concluído com sucesso. Inclui todas as alterações locais pendentes de navegação/paginação/rascunhos, formulários, categorias e autorização Muse, integradas às dependências já atualizadas em main. A comparação do artefato enviado/baixado passou; o deploy usou o dist testado, sem reconstrução.
+
+CI com Node 24 e Java 21: 110 unitários, 13 regras, 38 e2e, 36 acessibilidade e 12 PWA aprovados (3 PWA ignorados por perfil). Build e empacotamento aprovados. Instalação, 110 unitários e build também conferidos localmente após integração das dependências.
+
+Antes da publicação: backup local sanitizado em `artifacts/predeploy-backup-2026-12-22T16-23-09.975Z.json` (ignorado pelo Git), 12 quadros e 73 itens; bucket gestao confirmado privado. Regras publicadas e dez índices do Firestore confirmados READY, incluindo os três índices novos de histórico. Sem ativar plano pago.
+
+Verificação pública após deploy: `/`, `/app`, status, OpenAPI 1.1.0, manifesto, service worker e assets retornaram 200; frontend `/version.json` e Worker `/api/v1/version` identificam o commit publicado. `/connector/permissions` sem credencial respondeu 401. O domínio antigo redireciona com 308 para o Farol. Na demonstração servida em produção, os seletores de alcance all, execução direta/full e validade sem expiração foram conferidos por navegador e captura visual, sem gerar credencial real. Evidências locais em `artifacts/release-verification-20261222.json` e `artifacts/published-muse-access-20261222.png`.
+
+O registro da publicação foi versionado pelo PR #17. A publicação e o smoke público estão comprovados; continuam pendentes os testes funcionais com sessão real da mesa/diretorias, nova credencial no Muse, upload real pelo formulário e operações autenticadas. Credenciais antigas não foram alteradas nem ampliadas; gerar uma nova e reimportar o OpenAPI no Muse para usar as novas permissões.

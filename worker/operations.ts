@@ -157,7 +157,7 @@ export async function saveItem(
   operational(actor);
   const input = itemInput.parse(body);
   const boardVersion = await db.versioned<Board>(`boards/${board.id}`);
-  if (boardVersion && JSON.stringify(boardVersion.data) !== JSON.stringify(board)) throw new HttpError(409, "As colunas mudaram; reabra o quadro.");
+  if (boardVersion && boardVersion.data.updatedAt !== board.updatedAt) throw new HttpError(409, "As colunas mudaram; reabra o quadro.");
 
   const path = `boards/${board.id}/items/${itemId}`;
   const version = await db.versioned<Item>(path);

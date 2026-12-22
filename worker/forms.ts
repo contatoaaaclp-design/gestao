@@ -13,7 +13,7 @@ const html = (title: string, content: string) => new Response(`<!doctype html><h
 
 export async function manageForm(db: DB, board: Board, method: string, input: any, origin: string) {
   const boardVersion = await db.versioned<Board>(`boards/${board.id}`);
-  if (boardVersion && JSON.stringify(boardVersion.data) !== JSON.stringify(board)) throw new HttpError(409, "O quadro mudou. Reabra o formulário.");
+  if (boardVersion && boardVersion.data.updatedAt !== board.updatedAt) throw new HttpError(409, "O quadro mudou. Reabra o formulário.");
   const responsePath = `formStats/${board.id}`;
   const stats = await db.get<{ count: number }>(responsePath);
   const config = board.publicForm ?? defaultForm(board);
@@ -73,7 +73,7 @@ export async function publicForm(request: Request, db: DB, key: string, limit: (
   const board = await db.get<Board>(`boards/${link.boardId}`);
   if (!board?.formEnabled || board.formKey !== key || board.accessPolicy === "mesa" || board.archived || board.readOnly) throw new HttpError(404, "Formulário indisponível.");
   const boardVersion = await db.versioned<Board>(`boards/${board.id}`);
-  if (boardVersion && JSON.stringify(boardVersion.data) !== JSON.stringify(board)) throw new HttpError(409, "O formulário mudou. Recarregue a página.");
+  if (boardVersion && boardVersion.data.updatedAt !== board.updatedAt) throw new HttpError(409, "O formulário mudou. Recarregue a página.");
   const config = board.publicForm ?? defaultForm(board);
   if (!config.open || (config.closesAt && Date.parse(config.closesAt) <= Date.now())) return html(config.title, "<p>O recebimento de respostas está encerrado.</p>");
   if (request.method === "GET") return html(config.title, `<p>${escape(config.description)}</p><form method="POST" enctype="multipart/form-data">${config.fields.map(f => {

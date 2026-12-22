@@ -8,6 +8,11 @@ import { DB, digest, type Env } from "../worker/db";
 import { openapi } from "../worker/openapi";
 import { approveProposal } from "../worker/operations";
 
+vi.mock("jose", async importOriginal => ({
+  ...await importOriginal<typeof import("jose")>(),
+  jwtVerify: vi.fn(async () => ({ payload: { sub: "mesa", email_verified: true } })),
+}));
+
 const board: Board = { id: "esportes", name: "Esportes", description: "", module: "work", color: "#176b83", workspace: "Marine", groups: ["Novos"], columns: [], visibility: "private", memberIds: [], teamIds: ["esportes"], accessPolicy: "department", department: "Esportes", createdAt: "2026-12-01", updatedAt: "2026-12-01" };
 const member: Member = { id: "mesa", name: "Mesa", email: "mesa@example.test", role: "admin", active: true, capacity: 40 };
 const session: Actor = { uid: member.id, member, connector: false, scopes: [], boardIds: [] };
@@ -145,4 +150,50 @@ it("exclusão financeira preserva auditoria e deixa de compor a listagem", async
   await call("/connector/boards/marine-financeiro/finance/entrada", "DELETE");
   expect(records.get("boards/marine-financeiro/finance/entrada")).toMatchObject({ amountCents: 1000, deleted: true });
   expect((await (await call("/connector/boards/marine-financeiro/finance")).json() as any).items).toEqual([]);
+});
+
+it.each(["original", "reordered", "changed"])("aprova atualização de status via caixa de entrada com versão do quadro %s", async version => {
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  const itemPath = `boards/${board.id}/items/importado`;
+  const original = { ...newItem(board.id, "Item importado", "Novos"), id: "importado", status: "Em andamento" };
+  records.set(itemPath, original);
+  const created = await call("/connector/proposals", "POST", {
+    boardId: board.id, itemId: original.id, action: "update",
+    idempotencyKey: "status-regression", payload: { status: "Feito" },
+  });
+  expect(created.status).toBe(201);
+  const proposal = await created.json() as any;
+  expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
+  expect(records.get(itemPath)).toEqual(original);
+
+  const versioned = vi.mocked(db.versioned).getMockImplementation()!;
+  vi.spyOn(DB.prototype, "versioned").mockImplementation(async path => {
+    const result = await versioned(path);
+    if (path !== `boards/${board.id}` || !result) return result;
+    if (version === "reordered") {
+      const reordered = Object.fromEntries(Object.entries(result.data as object).reverse());
+      expect(reordered).toEqual(records.get(path));
+      expect(JSON.stringify(reordered)).not.toBe(JSON.stringify(records.get(path)));
+      return { ...result, data: reordered } as any;
+    }
+    if (version === "changed") return { ...result, data: { ...result.data as object, updatedAt: "2026-12-22T20:00:00Z", columns: [{ id: "new", name: "Nova coluna", type: "text" }] } } as any;
+    return result;
+  });
+  const approve = () => route(new Request(`https://farol.test/api/v1/proposals/${proposal.id}/approve`, {
+    method: "POST", headers: { Authorization: "Bearer human-session" },
+  }), env);
+  if (version === "changed") {
+    await expect(approve()).rejects.toMatchObject({ status: 409, message: "As colunas mudaram; reabra o quadro." });
+    expect(records.get(itemPath)).toEqual(original);
+    expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
+    return;
+  }
+  const approved = await approve();
+  expect(approved.status).toBe(200);
+  expect(await approved.json()).toEqual({ state: "approved" });
+  expect(records.get(`proposals/${proposal.id}`)).toMatchObject({ state: "approved", reviewedBy: "mesa" });
+  expect(records.get(itemPath)).toMatchObject({ status: "Feito", completedAt: expect.any(String) });
+  expect(db.commit).toHaveBeenCalledWith(expect.arrayContaining([
+    expect.objectContaining({ path: `boards/${board.id}`, updateTime: "v1" }),
+  ]));
 });

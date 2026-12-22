@@ -22,6 +22,31 @@ async function configure() {
   const result = await manageForm(db, formBoard, "POST", { config }, "https://farol.test") as { url: string };
   return result.url.split("/").at(-1)!;
 }
+it.each(["reordered", "changed"])("valida versão estável na configuração e no envio do formulário: %s", async version => {
+  await manageForm(db, formBoard, "POST", { config: defaultForm(formBoard) }, "https://farol.test");
+  const board = structuredClone(records.get("boards/products"));
+  vi.mocked(db.versioned).mockImplementation(async path => {
+    if (!records.has(path)) return null;
+    const data = structuredClone(records.get(path));
+    return { data: path === "boards/products"
+      ? version === "changed" ? { ...data, updatedAt: "2099-01-01" } : Object.fromEntries(Object.entries(data).reverse())
+      : data, updateTime: "v1" };
+  });
+  const manage = () => manageForm(db, board, "POST", { config: defaultForm(board) }, "https://farol.test");
+  const submit = () => {
+    const data = new FormData(); data.set("name", "Solicitação");
+    return publicForm(new Request(`https://farol.test/forms/${board.formKey}`, { method: "POST", body: data }), db, board.formKey, async () => {});
+  };
+  if (version === "changed") {
+    await expect(manage()).rejects.toMatchObject({ status: 409 });
+    await expect(submit()).rejects.toMatchObject({ status: 409 });
+    expect([...records.keys()].some(path => path.includes("/items/"))).toBe(false);
+  } else {
+    await expect(manage()).resolves.toHaveProperty("url");
+    expect((await submit()).status).toBe(200);
+    expect([...records.values()].some(value => value.name === "Solicitação")).toBe(true);
+  }
+});
 it("configura, recebe anexo privado, mapeia colunas e preserva respostas após regenerar/revogar", async () => {
   const key = await configure();
   const upload = vi.fn().mockResolvedValue(Response.json({})); vi.stubGlobal("fetch", upload);

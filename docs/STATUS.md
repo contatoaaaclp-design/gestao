@@ -125,3 +125,7 @@ Arquivos desta alteração: `shared/connector.ts`, `worker/credentials.ts`, `wor
 
 Verificação local: 110 unitários, 13 regras Firestore, 38 e2e, 36 acessibilidade e 12 PWA aprovados; 3 PWA ignorados conforme perfil. Build e empacotamento dry-run aprovados. Nenhum deploy ou criação de credencial real. Atualizar/importar o OpenAPI e gerar uma nova credencial no ambiente publicado são passos pendentes para validação real no Muse.
 
+
+## Publicação registrada
+
+Commit: `4b57bcea5f1a1cd17efb63134129c0d9237f688678d05be578bdf91a9cd4ed8d` · publicação: 2026-12-22T16:30:33Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

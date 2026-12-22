@@ -129,3 +129,7 @@ Verificação local: 110 unitários, 13 regras Firestore, 38 e2e, 36 acessibilid
 ## Publicação registrada
 
 Commit: `4b57bcea5f1a1cd17efb63134129c0d9237f688678d05be578bdf91a9cd4ed8d` · publicação: 2026-12-22T16:30:33Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Publicação registrada
+
+Commit: `f7bd17fed58957812ec1e4c1c39b58e4213e13876af4b0819fb7a95dff5d3eb3` · publicação: 2026-12-22T19:56:53Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

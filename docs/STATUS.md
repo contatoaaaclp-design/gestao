@@ -151,3 +151,7 @@ Smoke público às 18h09 confirmou frontend/API no mesmo commit, status/OpenAPI/
 Ata com extração estrutural de texto colado/descrição, revisão da mesa, confirmação de Agenda e criação atômica/idempotente somente na diretoria dona. Resumo semanal sob demanda, histórico paginado por período, grupos sem movimentação, marcações de prazo/status ausentes, Markdown e fechamento revisado na sexta após 17h30, primeiro em 08/01/2027. Desenho e limites em PLANO-FASES-2026-12-22.md; leituras em QUOTAS.md. Sem IA paga, novo cron, migração, backfill ou mudança de contrato Muse.
 
 146 unitários, 14 regras no emulador isolado 18090 (inclui consulta REST real com intervalo e cursor), quatro e2e novos desktop/celular com axe, TypeScript/build e dry-run aprovados localmente. A porta 18089 estava ocupada; não foi encerrado o processo que a utilizava. Revisões e fechamentos continuam server-only. A CI fará a repetição integral antes da publicação. Anexos PDF/DOCX não são convertidos automaticamente: o desenho escolhido usa colagem explícita de seu texto. Nada foi gerado em produção ou enviado a pessoas. Fases 3 e 4 continuam pendentes; não declarar o prompt inteiro concluído.
+
+## Publicação registrada
+
+Commit: `2ed9422897569024a190b2b53e7df8f6e3315f194a50ea33a223c0d53c4dd253` · publicação: 2026-12-22T21:34:48Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

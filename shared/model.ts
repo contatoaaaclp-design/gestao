@@ -127,6 +127,9 @@ export type Attachment = {
   createdAt: string;
 };
 export type Activity = {
+  changeKind?: "created" | "updated";
+  before?: import("./weekly").ItemSnapshot;
+  after?: import("./weekly").ItemSnapshot;
   id: string;
   boardId: string;
   itemId: string;

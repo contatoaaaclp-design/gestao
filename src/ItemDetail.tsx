@@ -1,4 +1,5 @@
 import { ColumnValue } from "./ColumnValue";
+import { MeetingReview } from "./MeetingReview";
 import {
   Archive,
   Clock,
@@ -540,6 +541,7 @@ export function ItemDetail({
             )}
           </div>
         </fieldset>
+        <MeetingReview item={item} />
         <nav className="detail-tabs">
           {[
             ["updates", "Atualizações"],

@@ -3,6 +3,8 @@ import { dashboardRoute } from "./dashboard";
 import { dependenciesRoute } from "./dependencies";
 import { guestRoute, publicGuest } from "./guest";
 import { boardBackupKinds } from "../shared/backup";
+import { meetingsRoute } from "./meetings";
+import { weeklyRoute } from "./weekly";
 import { readInbox } from "./inbox";
 import { inboxSignal } from "./inbox-signals";
 import { createCredential } from "./credentials";
@@ -196,6 +198,10 @@ export async function route(request: Request, env: Env): Promise<Response> {
   if (dependenciesResponse) return dependenciesResponse;
   const guestResponse = await guestRoute(request, db, actor, path);
   if (guestResponse) return guestResponse;
+  const meetingsResponse = await meetingsRoute(request,db,actor,path);
+  if(meetingsResponse)return meetingsResponse;
+  const weeklyResponse = await weeklyRoute(request,db,actor,path);
+  if(weeklyResponse)return weeklyResponse;
   const boardReadResponse = await boardReadRoute(request, db, actor, path);
   if (boardReadResponse) return boardReadResponse;
   const backupResponse = await backupRoute(request, db, actor, path);
@@ -527,10 +533,11 @@ export async function route(request: Request, env: Env): Promise<Response> {
         if(!metadataBoardId) {
           protectedCollections.migrationReports=await allRows(db,"migrationReports");
           protectedCollections.organization=await allRows(db,"organization");
+          for(const kind of ["dashboardPreferences","weeklyClosures","meetingActions","handovers"])protectedCollections[kind]=await allRows(db,kind);
         }
       }
       return json({
-        exportKinds: boardBackupKinds.filter(kind => actor.member.role === "admin" || !["guestViews","financeSnapshots"].includes(kind)),
+        exportKinds: boardBackupKinds.filter(kind => actor.member.role === "admin" || !["guestViews","financeSnapshots","meetingReviews"].includes(kind)),
         protectedCollections,
         members: await db.list<Member>("members", 100),
         teams: await db.list("teams", 100),
@@ -545,7 +552,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
       !(boardBackupKinds as readonly string[]).includes(kind)
     )
       throw new HttpError(400, "Coleção inválida.");
-    if (["guestViews","financeSnapshots"].includes(kind) && actor.member.role !== "admin") throw new HttpError(403,"Coleção restrita à mesa.");
+    if (["guestViews","financeSnapshots","meetingReviews"].includes(kind) && actor.member.role !== "admin") throw new HttpError(403,"Coleção restrita à mesa.");
     return json(
       await listPage(
         db,

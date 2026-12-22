@@ -139,3 +139,15 @@ Implementados os seis itens da Fase 1: painel configurável por conta, receitas 
 Verificação local: 140 testes unitários e 14 regras Firestore em emulador aprovados; 36 acessibilidade aprovados; 15 PWA aprovados e 3 ignorados conforme perfil. A suíte de 50 e2e teve 49 aprovações e um bloqueio visual no botão Sair em celular; após corrigir o aviso duplicado, os dois cenários offline desktop/celular foram repetidos e aprovados. A CI repetirá a suíte completa no commit publicado. Build/TypeScript e dry-run aprovados antes da publicação; resultados finais do pipeline serão registrados separadamente. As falhas iniciais de seletores, ordem dos registros, contraste e avisos sobrepostos foram corrigidas, sem esconder as falhas originais.
 
 Publicação desta fase ainda pendente neste registro local. Validação com sessões reais de mesa/diretorias, dados da Copa, um novo link externo institucional, extrato/Pix real, aprovação Muse e Safari físico não executada. Fases 2–4 ainda pendentes; não declarar o prompt integralmente concluído.
+
+## Fase 1 publicada — 22/12/2026, 18h07 (São Paulo)
+
+Commit `89d9084b44bc835ad802979beb25eefd233edce01b7f906ddd708deb4bbe318e` publicado pelo [pipeline 51169398522](https://github.com/contatoaaaclp-design/gestao/actions/runs/51169398522), Worker `2813f5a8-3bd8-440d-b254-85bb78deaccb`. A CI aprovou 140 unitários, 14 regras, todos os 50 e2e, 36 acessibilidade e 15 PWA (3 ignorados por perfil), build e empacotamento. O painel está na Visão geral da sessão Marine e da demonstração. A execução anterior foi cancelada antes do deploy para incluir essa integração. Registro automático no PR #21.
+
+Smoke público às 18h09 confirmou frontend/API no mesmo commit, status/OpenAPI/manifesto/service worker/leitor offline 200, exclusão dos links externos do cache e 401 nas novas rotas sem autenticação. Evidência local: artifacts/phase-one-smoke-20261222.json. Não houve teste autenticado ou nova leitura de dados de negócio em produção; cota e contas reais continuam pendentes.
+
+## Melhorias — Fase 2, 22/12/2026 (implementação local)
+
+Ata com extração estrutural de texto colado/descrição, revisão da mesa, confirmação de Agenda e criação atômica/idempotente somente na diretoria dona. Resumo semanal sob demanda, histórico paginado por período, grupos sem movimentação, marcações de prazo/status ausentes, Markdown e fechamento revisado na sexta após 17h30, primeiro em 08/01/2027. Desenho e limites em PLANO-FASES-2026-12-22.md; leituras em QUOTAS.md. Sem IA paga, novo cron, migração, backfill ou mudança de contrato Muse.
+
+146 unitários, 14 regras no emulador isolado 18090 (inclui consulta REST real com intervalo e cursor), quatro e2e novos desktop/celular com axe, TypeScript/build e dry-run aprovados localmente. A porta 18089 estava ocupada; não foi encerrado o processo que a utilizava. Revisões e fechamentos continuam server-only. A CI fará a repetição integral antes da publicação. Anexos PDF/DOCX não são convertidos automaticamente: o desenho escolhido usa colagem explícita de seu texto. Nada foi gerado em produção ou enviado a pessoas. Fases 3 e 4 continuam pendentes; não declarar o prompt inteiro concluído.

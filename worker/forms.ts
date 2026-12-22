@@ -1,5 +1,6 @@
 import { validateColumnValues } from "../shared/columns";
 import { z } from "zod";
+import { itemSnapshot } from "../shared/weekly";
 import { defaultForm, publicFormSchema, validateFormMapping, type PublicForm } from "../shared/forms";
 import { csv, newItem, type Board, type Item } from "../shared/model";
 import { DB, HttpError, id, now } from "./db";
@@ -127,6 +128,8 @@ export async function publicForm(request: Request, db: DB, key: string, limit: (
   item.department = board.department ?? "";
   if (board.module === "service") item.slaHours = 24;
   const writes: { path: string; data: object; create?: boolean; updateTime?: string }[] = [{ path: `boards/${board.id}/items/${item.id}`, data: item, create: true }];
+  const eventId=id();
+  writes.push({path:`boards/${board.id}/activities/${eventId}`,data:{id:eventId,boardId:board.id,itemId:item.id,changeKind:"created",after:itemSnapshot(item),text:"Item criado por formulário público",author:"Formulário público",createdAt:now()},create:true},{path:`automationEvents/${eventId}`,data:{id:eventId,boardId:board.id,item,previous:null,attempts:0,createdAt:now()},create:true});
   if (boardVersion) writes.push({ path: `boards/${board.id}`, data: boardVersion.data, updateTime: boardVersion.updateTime });
   let uploadedPath = "";
   try {

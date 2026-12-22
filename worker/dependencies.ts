@@ -4,6 +4,7 @@ import { itemInput, canEditItem, type Item } from "../shared/model";
 import { boardAccess, interactive, itemWrite, type Actor } from "./auth";
 import { DB, HttpError, id, now } from "./db";
 import { saveItem } from "./operations";
+import { itemSnapshot } from "../shared/weekly";
 
 export async function dependenciesRoute(request: Request, db: DB, actor: Actor, path: string) {
   const match = path.match(/^\/boards\/([\w-]+)\/reschedule$/);
@@ -30,9 +31,10 @@ export async function dependenciesRoute(request: Request, db: DB, actor: Actor, 
   const writes = changes.flatMap(change => {
     const row = rows.items.find(i => i.data.id === change.id)!;
     const activityId = id();
+    const updated={...row.data,start:change.start,due:change.due,updatedAt:now()};
     return [
-      { path: `boards/${board.id}/items/${change.id}`, data: { ...row.data, start: change.start, due: change.due, updatedAt: now() }, updateTime: row.updateTime },
-      { path: `boards/${board.id}/activities/${activityId}`, data: { id: activityId, boardId: board.id, itemId: change.id, text: `Reprogramação confirmada: ${change.beforeStart || "a definir"} / ${change.beforeDue || "a definir"} → ${change.start || "a definir"} / ${change.due || "a definir"}. Predecessor: ${input.itemId}`, author: actor.member.name, createdAt: now() }, create: true },
+      { path: `boards/${board.id}/items/${change.id}`, data: updated, updateTime: row.updateTime },
+      { path: `boards/${board.id}/activities/${activityId}`, data: { id: activityId, boardId: board.id, itemId: change.id, changeKind:"updated",before:itemSnapshot(row.data),after:itemSnapshot(updated),text: `Reprogramação confirmada: ${change.beforeStart || "a definir"} / ${change.beforeDue || "a definir"} → ${change.start || "a definir"} / ${change.due || "a definir"}. Predecessor: ${input.itemId}`, author: actor.member.name, createdAt: now() }, create: true },
     ];
   });
   return Response.json(await saveItem(db, actor, board, input.itemId, input.item, true, input.expectedUpdatedAt, { revision, writes }), { headers: { "Cache-Control": "no-store" } });

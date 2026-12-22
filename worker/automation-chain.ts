@@ -2,6 +2,7 @@ import { automationActionsSchema, automationActionLabels } from "../shared/autom
 import { canAccess, canEditBoard, canEditItem, localDate, newItem, type Automation, type Board, type Item, type Member } from "../shared/model";
 import { DB, now, digest } from "./db";
 import { inboxSignal } from "./inbox-signals";
+import { itemSnapshot } from "../shared/weekly";
 
 // All steps + dedup marker + history commit together. Never creates Muse proposals.
 export async function runAutomationChain(db: DB, board: Board, item: Item, rule: Automation, key: string) {
@@ -25,6 +26,7 @@ export async function runAutomationChain(db: DB, board: Board, item: Item, rule:
   let target = {...source.data}, targetBoard = boardVersion.data, targetVersion = source.updateTime, created = false, dirty = false;
   const graphs = new Set<string>();
   for (const [index, action] of actions.entries()) {
+    const before = itemSnapshot(target);
     if (action.type === "create") {
       const destination = action.boardId === board.id ? boardVersion : await db.versioned<Board>(`boards/${action.boardId}`);
       if (!destination || destination.data.archived || !canEditBoard(destination.data, creator.data)) return skip("Sem permissão atual para criar no quadro de destino.");
@@ -51,7 +53,7 @@ export async function runAutomationChain(db: DB, board: Board, item: Item, rule:
       target.updatedAt = now(); dirty = true;
     }
     const activityId = `${executionId}-${index}`;
-    writes.push({path:`boards/${targetBoard.id}/activities/${activityId}`,data:{id:activityId,boardId:targetBoard.id,itemId:target.id,text:`Automação ${rule.name} · etapa ${index+1}: ${automationActionLabels[action.type]}${action.type === "due" ? ` → ${target.due}` : ""}`,author:"Automação",createdAt:now()},create:true});
+    writes.push({path:`boards/${targetBoard.id}/activities/${activityId}`,data:{id:activityId,boardId:targetBoard.id,itemId:target.id,changeKind:action.type==="create"?"created":"updated",...(action.type!=="create"?{before}:{}),after:itemSnapshot(target),text:`Automação ${rule.name} · etapa ${index+1}: ${automationActionLabels[action.type]}${action.type === "due" ? ` → ${target.due}` : ""}`,author:"Automação",createdAt:now()},create:true});
     if (action.type === "create" && dirty && writes.some(w => w.path === `boards/${board.id}/items/${item.id}`)) graphs.add(board.id);
     // Preserve source edits made before a create step.
     const next = actions[index+1];

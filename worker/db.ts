@@ -229,7 +229,7 @@ export class DB {
   }
   async queryPage<T>(
     path: string,
-    filters: { field: string; value: unknown }[],
+    filters: { field: string; value: unknown; op?: string }[],
     n = 30,
     cursor = "",
   ): Promise<{ items: T[]; next: string }> {
@@ -243,7 +243,7 @@ export class DB {
     }
     const segments = path.split("/"), collectionId = segments.pop()!;
     const fieldFilters = filters.map(f => ({ fieldFilter: {
-      field: { fieldPath: f.field }, op: "EQUAL", value: encode(f.value),
+      field: { fieldPath: f.field }, op: f.op ?? "EQUAL", value: encode(f.value),
     } }));
     const data = await this.request("/" + segments.join("/") + ":runQuery", {
       method: "POST",

@@ -310,8 +310,8 @@ export function MarineItemTools({ board, item }: { board: Board; item: Item }) {
   const targetBoards = state.boards.filter(
     (b) =>
       b.id !== board.id &&
-      b.accessPolicy !== "mesa" &&
-      (!b.department || b.department === department),
+      b.accessPolicy === "department" &&
+      b.department === department,
   );
   return (
     <section className="marine-tools">

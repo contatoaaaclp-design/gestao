@@ -262,6 +262,12 @@ it("executa gravação, precondições e agregação usando o transporte REST re
     expect(second.next).toBe("");
     expect(new Set([...first.items, ...second.items].map(row => row.id)).size).toBe(45);
     expect(second.items.at(-1)?.id).toBe("c-000");
+    const periodFilters=[{field:"createdAt",op:"GREATER_THAN",value:"2026-12-21T00:00:00.000Z"},{field:"createdAt",op:"LESS_THAN_OR_EQUAL",value:date}];
+    const periodFirst=await db.queryPage<{id:string}>("boards/wire/comments",periodFilters,30);
+    const periodSecond=await db.queryPage<{id:string}>("boards/wire/comments",periodFilters,30,periodFirst.next);
+    expect(periodFirst.items).toHaveLength(30);
+    expect(periodSecond.items).toHaveLength(16);
+    expect(new Set([...periodFirst.items,...periodSecond.items].map(row=>row.id)).size).toBe(46);
     await db.removeWithAudit("boards/wire/comments/unrelated", "boards/wire/activities/api-delete", { id: "api-delete", itemId: "other-item", text: "Comentário excluído pela API", author: member.name });
     expect(await db.get("boards/wire/comments/unrelated")).toBeNull();
     expect((await db.get<any>("boards/wire/activities/api-delete"))?.author).toBe(member.name);
@@ -416,6 +422,8 @@ describe("isolamento de dados Firestore", () => {
       "boards/private/guestViews/view",
       "boards/private/financeSnapshots/latest",
       "automationCatalogs/private",
+      "boards/private/meetingReviews/review",
+      "weeklyClosures/latest",
     ])
       await assertFails(getDoc(doc(db, path)));
   });

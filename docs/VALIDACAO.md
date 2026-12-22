@@ -280,3 +280,19 @@ Implementação e limites em PLANO-FASES-2026-12-22.md; estimativa de consumo em
 - TypeScript/build e dry-run do Worker aprovados; o pipeline institucional repetirá as verificações antes de publicar seu artefato testado.
 
 Pendências reais: mesa e diretoria montarem widgets sem vazamento; mesa confirmar extrato e horário dos Pix; receita executar pelo cron real uma única vez; duas contas disputarem reprogramação; mesa preencher/conferir os 25 locais; gerar/revogar link institucional e comprovar ausência de anexos/outros quadros; desligar rede num aparelho com sessão real e depois sair; conferir aprovação de localização pelo Muse e instalação/leitura no Safari físico. Nenhuma dessas verificações foi marcada como realizada. Não foi feita nova varredura de produção, cuja última evidência indicava bloqueio por cota. Nenhum recurso pago foi adicionado.
+
+## Fase 1 publicada — 22/12/2026, 18h07 (São Paulo)
+
+Commit `89d9084b44bc835ad802979beb25eefd233edce01b7f906ddd708deb4bbe318e` publicado pelo [pipeline 51169398522](https://github.com/contatoaaaclp-design/gestao/actions/runs/51169398522), Worker `2813f5a8-3bd8-440d-b254-85bb78deaccb`. A CI aprovou 140 unitários, 14 regras, todos os 50 e2e, 36 acessibilidade e 15 PWA (3 ignorados por perfil), build e empacotamento. O painel está na Visão geral da sessão Marine e da demonstração. A execução anterior foi cancelada antes do deploy para incluir essa integração. Registro automático no PR #21.
+
+Smoke público às 18h09 confirmou frontend/API no mesmo commit, status/OpenAPI/manifesto/service worker/leitor offline 200, exclusão dos links externos do cache e 401 nas novas rotas sem autenticação. Evidência local: artifacts/phase-one-smoke-20261222.json. Não houve teste autenticado ou nova leitura de dados de negócio em produção; cota e contas reais continuam pendentes.
+
+## Verificação local da Fase 2 — 22/12/2026
+
+146 unitários em 28 arquivos aprovados; os seis casos novos cobrem extração sem inferências, lote idempotente e atômico, rejeição de destino/fonte/revisão/conector, diff por histórico e estados atuais, data/fuso/feriados e conflito do fechamento, período paginado e negação de Financeiro para diretoria. Banco simulado nos unitários.
+
+14 testes de regras aprovados no emulador 18090: deny dos caminhos novos, além de transporte REST real com filtros de data e duas páginas de 30+16 documentos, sem lacunas/repetição. O emulador anterior na porta 18089 estava ocupado; a nova instância foi isolada e encerrada após o teste. Nenhuma regra ou índice novo precisa ser publicado.
+
+Quatro e2e novos (dois em cada perfil): ata de teste mantém prazo/responsável vazios, não cria nada na extração, exige conferência da Agenda e só cria em Esportes após confirmação; resumo sintético conta conclusão explícita, marca diretoria sem movimento e baixa Markdown. Os quatro incluem axe sem violação grave/crítica. A confirmação UI usa demonstração; os testes de servidor verificam a transação real de domínio com transporte DB simulado. Build e dry-run aprovados. A suíte integral e publicação serão registradas após a CI.
+
+Pendências institucionais: sessão real da mesa revisar texto de ata e encaminhar a cada diretoria; comparar resumo contra histórico de uma semana controlada; provar bloqueio com outras contas; testar disputa de fechamento e execução de receita a partir dos novos itens; fechar o primeiro período oficial em 08/01/2027 após 17h30. Dados atuais são lidos em páginas, sem snapshot global transacional. História legada incompleta não é reconstruída. Sem migração, backfill, envio externo ou recurso pago.

@@ -42,6 +42,7 @@ import { MarineHub } from "./Marine";
 import { useNavigationModules } from "./NavigationSettings";
 import { Portfolio } from "./Portfolio";
 import { PersonalDashboard } from "./PersonalDashboard";
+import { WeeklySummary } from "./WeeklySummary";
 import { PwaInstallButton } from "./PwaControls";
 import { Avatar, Empty, Modal, Toast, act, dateLabel } from "./ui";
 const BoardView = lazy(() =>
@@ -834,7 +835,7 @@ function PageTitle({
 }
 function Overview({ open }: { open: (b: Board) => void }) {
   const { state, demo } = useData();
-  if (!demo) return <><MarineHub open={open} /><PersonalDashboard /></>;
+  if (!demo) return <><MarineHub open={open} /><PersonalDashboard /><WeeklySummary /></>;
   const items = visibleItems(state.items);
   return (
     <>
@@ -907,6 +908,7 @@ function Overview({ open }: { open: (b: Board) => void }) {
           ))}
       </div>
       <PersonalDashboard />
+      <WeeklySummary />
       <Portfolio />
     </>
   );

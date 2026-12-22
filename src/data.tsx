@@ -51,6 +51,7 @@ import { demoMembers, seed } from "./seed";
 import { reschedulePlan, type DateChange } from "../shared/dependencies";
 import { Modal, dateLabel } from "./ui";
 import { clearOffline, saveOffline, pruneOffline, readOffline, offlineStorage } from "./offline-cache";
+import { itemSnapshot } from "../shared/weekly";
 type Collections = {
   boards: Board;
   items: Item;
@@ -540,6 +541,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
                   boardId: v.boardId!,
                   itemId: v.id,
                   text: "Item atualizado",
+                  changeKind: old.items.some(i=>i.id===v.id) ? "updated" : "created",
+                  ...(old.items.find(i=>i.id===v.id) ? {before:itemSnapshot(old.items.find(i=>i.id===v.id)!)} : {}),
+                  after:itemSnapshot(value as Item),
                   author: member.name,
                   createdAt: new Date().toISOString(),
                 },

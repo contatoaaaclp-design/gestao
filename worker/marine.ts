@@ -19,6 +19,7 @@ import {
   type ItemTemplate,
 } from "../shared/marine";
 import { saveItem } from "./operations";
+import { itemSnapshot } from "../shared/weekly";
 const json = (value: unknown, status = 200) =>
   Response.json(value, {
     status,
@@ -38,6 +39,7 @@ export async function recordMeetingAction(
   body: unknown,
 ) {
   admin(actor);
+  boardWrite(actor,board);
   const input = z
     .object({
       name: z.string().trim().min(1).max(240),
@@ -69,14 +71,15 @@ export async function recordMeetingAction(
     );
   }
   const target = await boardAccess(db, actor, input.targetBoardId);
+  boardWrite(actor,target);
   if (
-    target.accessPolicy === "mesa" ||
+    target.accessPolicy !== "department" ||
     target.id === board.id ||
-    (target.department && target.department !== input.department)
+    target.department !== input.department
   )
     throw new HttpError(
       400,
-      "Escolha o quadro da diretoria responsável ou um quadro compartilhado.",
+      "Escolha somente o quadro da diretoria responsável.",
     );
   if (input.owner) {
     const owner = await db.get<Member>(`members/${input.owner}`);
@@ -114,6 +117,7 @@ export async function recordMeetingAction(
     sourceBoardId: target.id,
   };
   await db.commit([
+    {path:`boards/${target.id}/activities/${key}`,data:{id:key,boardId:target.id,itemId:key,changeKind:"created",after:itemSnapshot(linked),text:"Encaminhamento de ata criado após conferência da Agenda",author:actor.member.name,createdAt:now()},create:true},
     { path: `boards/${target.id}/items/${key}`, data: linked, create: true },
     { path: `boards/${board.id}/items/${key}`, data: subtask, create: true },
     {

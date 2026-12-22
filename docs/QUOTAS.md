@@ -48,3 +48,15 @@ Estimativas por ação, além da autenticação de sessão existente. Leituras c
 | Backup | Listas existentes acrescentam guestViews, financeSnapshots e dashboardPreferences; páginas de 100 como no job atual | Sem segredos de links nem credenciais; sem migração de dados existentes |
 
 Não houve sondagem de dados de produção durante a implementação para não pressionar a cota já esgotada. Regras server-only existentes cobrem as novas coleções; sem novos índices, listeners globais ou cron adicional. O intervalo de segurança da caixa de entrada continua em 15 minutos. Limites de tamanho do commit/Worker e de armazenamento local podem interromper a operação sem escrita parcial; isso deve ser medido com volume institucional antes de ampliar os tetos.
+
+## Melhorias — Fase 2, 22/12/2026
+
+| Funcionalidade | Leituras estimadas/limite | Escritas |
+| --- | --- | --- |
+| Extração da ata | Zero: texto analisado no navegador a partir da descrição já carregada ou colagem explícita. Não processa anexos por serviço externo | Zero até confirmar |
+| Confirmar encaminhamentos | Ata/quadro/revisão + até cinco destinos/revisões e responsáveis distintos em cache durante a requisição. Até 30 ações e cinco quadros; menos de 50 chamadas REST no limite institucional de 20 membros | Um commit com itens, históricos, eventos de automação, revisão idempotente e revisões de quadros; nunca parcial |
+| Resumo semanal | Abrir lê só um documento de último fechamento. Gerar pagina itens e histórico autorizado com 100 registros/página, no máximo 30 páginas no total (até 3.000 itens/eventos mais o registro adicional por página de histórico usado para detectar continuação). Cada página revalida quadro e sessão. Período do histórico: desde o corte escolhido ou sete dias atrás, o que for anterior | Nenhuma escrita para gerar/exportar. Fechar grava latest + um registro imutável com precondição. Zero polling/cron novo |
+| Histórico mínimo | Sem leituras extras na edição, reprogramação ou receita; snapshots reutilizam dados existentes | Antes/depois mínimo no histórico que já seria gravado. Comentário acrescenta um histórico ao mesmo commit; formulário público acrescenta histórico e evento de automação no commit do envio. Não replica o conteúdo do comentário/ata nos outros quadros |
+| Backup | Coleções por quadro meetingReviews e globais weeklyClosures/meetingActions incluídas no job paginado existente | Sem credenciais/lookup de links. Sem varrer ou reescrever atividades legadas |
+
+Gerações do resumo são explícitas, não repetidas ao abrir a Visão geral, filtrar widgets ou alternar abas. Uma mudança durante a paginação pode exigir geração nova; nenhum resultado é anunciado como snapshot transacional global. O teto interrompe sem exibir resumo incompleto. A franquia já bloqueada não é renovada por este deploy e não foi sondada durante esses testes.

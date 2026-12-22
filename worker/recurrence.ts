@@ -1,5 +1,6 @@
 import { validateColumnValues } from "../shared/columns";
 import { z } from "zod";
+import { itemSnapshot } from "../shared/weekly";
 import { DB, HttpError, digest, now } from "./db";
 import { boardAccess, boardWrite, type Actor } from "./auth";
 import {
@@ -132,6 +133,8 @@ export async function generateOccurrence(
               id: eventId,
               boardId: board.id,
               itemId,
+              changeKind:"created",
+              after:itemSnapshot(item),
               text: "Demanda recorrente gerada a partir de modelo.",
               author: "Farol",
               createdAt: now(),

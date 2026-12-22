@@ -1,4 +1,5 @@
 import { credentialActive } from "../shared/connector";
+import { itemSnapshot } from "../shared/weekly";
 import { automationActionsSchema } from "../shared/automations";
 import { runAutomationChain } from "./automation-chain";
 import { inboxSignal, proposalSignals } from "./inbox-signals";
@@ -247,6 +248,9 @@ export async function saveItem(
     item.completedAt = now();
   if (item.status !== "Feito") delete item.completedAt;
   const activity = {
+    changeKind: previous ? "updated" : "created",
+    ...(previous ? {before:itemSnapshot(previous)} : {}),
+    after:itemSnapshot(item),
     id: id(),
     boardId: board.id,
     itemId,
@@ -341,7 +345,8 @@ export async function comment(
     author: actor.member.name,
     createdAt: now(),
   };
-  await db.set(`boards/${boardId}/comments/${commentId}`, c);
+  const activityId=id();
+  await db.commit([{path:`boards/${boardId}/comments/${commentId}`,data:c},{path:`boards/${boardId}/activities/${activityId}`,data:{id:activityId,boardId,itemId,changeKind:"updated",before:itemSnapshot(item),after:itemSnapshot(item),text:"Comentário registrado",author:actor.member.name,createdAt:now()},create:true}]);
   const members = await db.list<Member>("members", 100);
   for (const member of members.filter(
     (m) => m.active && text.toLowerCase().includes("@" + m.name.toLowerCase()),
@@ -450,7 +455,7 @@ export async function automate(
       const activityId = id();
       await db.commit([
         {path:`boardRevisions/${board.id}`,data:{revision:(graph?.data.revision ?? 0)+1},...(graph?{updateTime:graph.updateTime}:{create:true})},
-        {path:`boards/${board.id}/activities/${activityId}`,data:{id:activityId,boardId:board.id,itemId:item.id,text:`Automação ${rule.name}: status → ${updated.status}`,author:"Automação",createdAt:now()},create:true},
+        {path:`boards/${board.id}/activities/${activityId}`,data:{id:activityId,boardId:board.id,itemId:item.id,changeKind:"updated",before:itemSnapshot(latest.data),after:itemSnapshot(updated),text:`Automação ${rule.name}: status → ${updated.status}`,author:"Automação",createdAt:now()},create:true},
         {
           path: `boards/${board.id}/items/${item.id}`,
           data: updated,

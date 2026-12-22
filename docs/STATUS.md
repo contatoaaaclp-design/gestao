@@ -84,4 +84,8 @@ Verificação pós-publicação: versão do Worker `6f97d021-43f3-42f4-8a05-4376
 
 ## Publicação registrada
 
+Commit: `8054c9148056a57c22c4501ec326551440e769482fb8ea061f3c7e1a7e906fd1` · publicação: 2026-12-21T09:14:14Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Publicação registrada
+
 Commit: `12066fc229fb1281baa1f373b4672aa4deec95933c2e01f8c2e5b8fe929590f5` · publicação: 2026-12-21T09:22:38Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

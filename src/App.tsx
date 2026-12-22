@@ -834,7 +834,7 @@ function PageTitle({
 }
 function Overview({ open }: { open: (b: Board) => void }) {
   const { state, demo } = useData();
-  if (!demo) return <MarineHub open={open} />;
+  if (!demo) return <><MarineHub open={open} /><PersonalDashboard /></>;
   const items = visibleItems(state.items);
   return (
     <>

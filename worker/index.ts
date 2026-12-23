@@ -1,3 +1,5 @@
+import { renameGroupInput, validateGroupRename } from "./connector-groups";
+import { connectorOverview, rebuildOverview } from "./connector-overview";
 import { connectorOperations } from "./connector-operations";
 import { dashboardRoute } from "./dashboard";
 import { dependenciesRoute } from "./dependencies";
@@ -196,6 +198,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return connector(request, db, actor, path, url);
   }
   interactive(actor);
+  const overviewPreparation = await rebuildOverview(request, db, actor, path);
+  if (overviewPreparation) return overviewPreparation;
   const dashboardResponse = await dashboardRoute(request, db, actor, path);
   if (dashboardResponse) return dashboardResponse;
   const dependenciesResponse = await dependenciesRoute(request, db, actor, path);
@@ -618,6 +622,7 @@ async function connector(
 ) {
   if (!actor.scopes.includes("read"))
     throw new HttpError(403, "Credencial sem permissão de leitura.");
+  if (request.method === "GET" && path === "/connector/overview") return connectorOverview(db, actor, url.searchParams.get("pageToken") ?? "");
   if (request.method === "GET" && path === "/connector/boards") {
     if (actor.boardScope === "all") {
       const page = await db.page<Board>("boards", 100, url.searchParams.get("pageToken") ?? "");
@@ -667,13 +672,16 @@ async function connector(
       .object({
         boardId: z.string(),
         itemId: z.string().optional(),
-        action: z.enum(["create", "update", "comment"]),
+        action: z.enum(["create", "update", "comment", "rename_group"]),
         idempotencyKey: z.string().min(8).max(100),
         payload: z.record(z.string(), z.unknown()),
       })
       .parse(await body(request));
     const targetBoard = await boardAccess(db, actor, safeId(input.boardId));
-    if (input.action !== "create" && !input.itemId)
+    const proposalId = await digest(actor.tokenId! + input.idempotencyKey);
+    const prior = await db.get<Proposal>(`proposals/${proposalId}`);
+    if (prior) { await boardAccess(db, actor, prior.boardId); return json(prior); }
+    if (!["create", "rename_group"].includes(input.action) && !input.itemId)
       throw new HttpError(400, "Informe o item.");
     if (input.itemId) safeId(input.itemId);
     if (input.action === "create" && input.itemId)
@@ -685,13 +693,13 @@ async function connector(
       ? await db.get<Item>(`boards/${input.boardId}/items/${input.itemId}`)
       : null;
     if (
-      input.action !== "create" &&
+      !["create", "rename_group"].includes(input.action) &&
       (!original || original.deleted || original.archived)
     )
       throw new HttpError(404, "Item não encontrado ou arquivado.");
     const museSchema = museInputForBoard(targetBoard);
     const payload: Record<string, unknown> =
-      input.action === "comment"
+      input.action === "rename_group" ? renameGroupInput.parse(input.payload) : input.action === "comment"
         ? z
             .object({ text: z.string().min(1).max(10000) })
             .strict()
@@ -700,20 +708,20 @@ async function connector(
           ? museSchema.parse(input.payload)
           : museInputForBoard(targetBoard, true)
               .parse(input.payload);
-    itemWrite(actor, targetBoard, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? targetBoard.department ?? "") });
+    if (input.action === "rename_group") {
+      if (input.itemId) throw new HttpError(400, "Renomeação não recebe item.");
+      boardWrite(actor, targetBoard); validateGroupRename(targetBoard, payload as any);
+    } else itemWrite(actor, targetBoard, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? targetBoard.department ?? "") });
     if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department)
       throw new HttpError(403, "A proposta deve permanecer na sua diretoria.");
     if (actor.member.role !== "admin" && payload.owner && payload.owner !== actor.uid && payload.owner !== original?.owner)
       throw new HttpError(403, "A mesa atribui responsáveis de outras diretorias.");
-    const proposalId = await digest(actor.tokenId! + input.idempotencyKey);
-    const prior = await db.get<Proposal>(`proposals/${proposalId}`);
-    if (prior) return json(prior);
     await rateLimit(db, actor.uid + "proposals", 30);
     const p = {
       ...input,
       payload,
       boardName: targetBoard.name,
-      itemName: original?.name ?? String(payload.name ?? ""),
+      itemName: input.action === "rename_group" ? String(payload.group) : original?.name ?? String(payload.name ?? ""),
       ...(input.action === "update" && original
         ? { sourceUpdatedAt: original.updatedAt }
         : {}),
@@ -722,7 +730,7 @@ async function connector(
       itemId: input.itemId ?? "muse-" + proposalId.slice(0, 32),
       tokenId: actor.tokenId,
       credentialName: (await db.get<any>(`connectorTokens/${actor.tokenId}`))?.name ?? "a confirmar",
-      before: Object.fromEntries(Object.keys(payload).map(key => [key, (original as any)?.[key] ?? null])),
+      before: input.action === "rename_group" ? { group: payload.group, newName: payload.group } : Object.fromEntries(Object.keys(payload).map(key => [key, (original as any)?.[key] ?? null])),
       after: { ...payload, ...(payload.values ? {values:{...(original?.values ?? {}),...(payload.values as Item["values"])}} : {}) },
       state: "pending",
       createdAt: now(),

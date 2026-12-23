@@ -422,7 +422,7 @@ function Workspace() {
             <span>{demo ? "Meu trabalho" : "Minhas demandas"}</span>
           </button>
           <button
-            aria-label="Caixa de entrada"
+            aria-label={`Caixa de entrada${unread > 0 ? ` ${unread}` : ""}`}
             onClick={() => {
               setPage("inbox");
             }}
@@ -430,7 +430,7 @@ function Workspace() {
           >
             <Inbox size={19} />
             <span>Caixa de entrada</span>
-            {unread > 0 && <i>{unread}</i>}
+            {unread > 0 && <> <i>{unread}</i></>}
           </button>
         </div>
         <div className="nav-label">PLATAFORMA</div>
@@ -983,6 +983,7 @@ function MyWork() {
 function InboxView() {
   const { state, put, api, demo } = useData();
   const fieldLabels: Record<string, string> = {
+    group: "Grupo atual", newName: "Nome do grupo",
     name: "Nome",
     description: "Descrição",
     status: "Status",
@@ -1021,7 +1022,7 @@ function InboxView() {
           <h3>
             {p.action === "create"
               ? "Criar tarefa"
-              : p.action === "comment"
+              : p.action === "rename_group" ? "Renomear grupo" : p.action === "comment"
                 ? "Adicionar comentário"
                 : "Atualizar tarefa"}
           </h3>

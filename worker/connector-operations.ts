@@ -1,3 +1,4 @@
+import { renameConnectorGroup } from "./connector-groups";
 import { manageForm, formCsv } from "./forms";
 import { boardReadRoute } from "./board-read";
 import { canEditBoard, type Board, type Item } from "../shared/model";
@@ -56,15 +57,21 @@ export async function connectorOperations(request: Request, db: DB, actor: Actor
     if (!suffix && method === "PUT") {
       const input = await body(request);
       if (input.archived === true && !actor.scopes.includes("delete")) throw new HttpError(403, "Arquivar exige exclusão autorizada.");
+      const previous = await db.get<Board>(`boards/${boardId}`);
+      if (previous && input.groups && previous.groups.some(g => !input.groups.includes(g))) throw new HttpError(403, "Use a operação de renomear grupo; exclusão de grupo não está disponível no conector.");
+      if (previous && input.columns && previous.columns.some(c => !input.columns.some((n: any) => n.id === c.id)) && !actor.scopes.includes("delete")) throw new HttpError(403, "Remover coluna exige exclusão autorizada.");
       const board = await saveBoard(db, actor, boardId, input);
       await audit(db, actor, board, "Quadro salvo pela API.");
       return json(board);
     }
     const board = await boardAccess(db, actor, boardId);
+    if (suffix === "groups/rename" && method === "PATCH") return json(await renameConnectorGroup(db, actor, boardId, await body(request)));
     if (!suffix && method === "GET") return json({ ...board, permissions: { editBoard: canEditBoard(board, actor.member), write: actor.scopes.includes("write"), delete: actor.scopes.includes("delete") } });
     if (!suffix && method === "PATCH") {
       const patch = await body(request);
       if (patch.archived === true && !actor.scopes.includes("delete")) throw new HttpError(403, "Arquivar exige exclusão autorizada.");
+      if (patch.groups && board.groups.some(g => !patch.groups.includes(g))) throw new HttpError(403, "Use a operação de renomear grupo; exclusão de grupo não está disponível no conector.");
+      if (patch.columns && board.columns.some(c => !patch.columns.some((n: any) => n.id === c.id)) && !actor.scopes.includes("delete")) throw new HttpError(403, "Remover coluna exige exclusão autorizada.");
       const updated = await saveBoard(db, actor, boardId, { ...board, ...patch });
       await audit(db, actor, updated, "Quadro atualizado pela API.");
       return json(updated);

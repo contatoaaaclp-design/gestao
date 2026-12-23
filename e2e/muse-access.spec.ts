@@ -22,3 +22,37 @@ test("configura alcance futuro, execução direta e validade sem expiração", a
   await page.getByRole("combobox", { name: "Alcance da credencial", exact: true }).selectOption("selected");
   await expect(page.getByRole("group", { name: "Quadros autorizados" })).toBeVisible();
 });
+
+test("oferece quatro autorizações e combina escrita sem exclusão com quadros selecionados e um ano", async ({page})=>{
+  await page.goto("/demo");
+  await page.getByRole("button",{name:"Configurações",exact:true}).click();
+  await page.getByRole("button",{name:"Conector Muse",exact:true}).click();
+  const authorization=page.getByRole("combobox",{name:"Autorização da API",exact:true});
+  await expect(authorization.locator("option")).toHaveCount(4);
+  await authorization.selectOption("direct");
+  await expect(page.getByText(/Esta credencial não pode excluir ou arquivar dados/)).toBeVisible();
+  await expect(page.getByText("Execução direta autorizada",{exact:true})).toBeVisible();
+  await expect(page.getByText(/Exclusões definitivas são irreversíveis/)).toBeVisible();
+  await expect(page.getByRole("group",{name:"Quadros autorizados"})).toBeVisible();
+  await page.getByRole("combobox",{name:"Validade da credencial",exact:true}).selectOption("365");
+  await expect(page.getByRole("button",{name:"Gerar credencial · 365 dias"})).toBeDisabled();
+  const axe=await new AxeBuilder({page}).analyze();
+  expect(axe.violations.filter(v=>["serious","critical"].includes(v.impact??""))).toEqual([]);
+});
+
+test("caixa de entrada mostra nomes atual e novo da proposta de renomeação",async({page})=>{
+  await page.goto("/demo");
+  await page.evaluate(()=>{
+    const state=JSON.parse(localStorage.getItem("gestao-demo-v1")!);
+    state.proposals=[{id:"rename-group-test",boardId:state.boards[0].id,itemId:"",userId:state.members[0].id,action:"rename_group",state:"pending",createdAt:"2026-12-22T12:00:00Z",idempotencyKey:"rename-group-test",boardName:state.boards[0].name,itemName:"No calendário e no Monday",payload:{group:"No calendário e no Monday",newName:"Calendário"},before:{group:"No calendário e no Monday",newName:"No calendário e no Monday"},after:{group:"No calendário e no Monday",newName:"Calendário"}}];
+    localStorage.setItem("gestao-demo-v1",JSON.stringify(state));
+  });
+  await page.reload();
+  await page.getByRole("button",{name:/Caixa de entrada/}).click();
+  await expect(page.getByRole("heading",{name:"Renomear grupo",exact:true})).toBeVisible();
+  const row=page.getByRole("row").filter({has:page.getByRole("cell",{name:"Nome do grupo",exact:true})});
+  await expect(row.getByRole("cell",{name:"No calendário e no Monday",exact:true})).toBeVisible();
+  await expect(row.getByRole("cell",{name:"Calendário",exact:true})).toBeVisible();
+  const axe=await new AxeBuilder({page}).analyze();
+  expect(axe.violations.filter(v=>["serious","critical"].includes(v.impact??""))).toEqual([]);
+});

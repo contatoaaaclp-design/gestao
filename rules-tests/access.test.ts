@@ -225,6 +225,13 @@ it("executa gravação, precondições e agregação usando o transporte REST re
       owner: member.id,
       status: "Feito",
     });
+    expect(await db.get("connectorOverviews/wire")).toMatchObject({ready:true,total:1,statuses:{Feito:1},withoutDue:1,updated:{}});
+    const proposal = {id:"wire-proposal",boardId:"wire",state:"pending",createdAt:new Date().toISOString()};
+    await db.set("proposals/wire-proposal",proposal);
+    expect(Object.values((await db.get<any>("connectorOverviews/wire"))!.pending)).toEqual([1]);
+    await db.set("proposals/wire-proposal",{...proposal,state:"approved"});
+    expect((await db.get<any>("connectorOverviews/wire"))!.pending).toEqual({});
+    expect(await db.scan("proposals",50,"",[{field:"boardId",value:"wire"}])).toHaveLength(1);
     await expect(
       db.commit([
         {
@@ -417,6 +424,7 @@ describe("isolamento de dados Firestore", () => {
     const db = env.authenticatedContext("admin").firestore();
     for (const path of [
       "connectorTokens/hash",
+      "connectorOverviews/private",
       "integrations/ana-google",
       "invitations/hash",
       "dashboardPreferences/admin",

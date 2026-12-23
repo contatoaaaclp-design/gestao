@@ -380,14 +380,14 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
           <span className="tag purple">MUSE · CUSTOM CONNECTOR</span>
           <h2>Converse no Muse. Execute no Farol.</h2>
           <p>
-            Escolha consulta, propostas com confirmação ou execução direta.
+            Escolha consulta, propostas com confirmação, escrita direta sem exclusão ou acesso completo.
             O Muse sempre respeita as permissões atuais da sua conta no Farol.
           </p>
           <div className="muse-flow">
             <span>Pedido no Muse</span>
             <span>Consulta autorizada</span>
-            <span>{authorization === "full" ? "Execução direta autorizada" : "Proposta no Farol"}</span>
-            <span>{authorization === "full" ? "Histórico no Farol" : "Sua confirmação"}</span>
+            <span>{["direct", "full"].includes(authorization) ? "Execução direta autorizada" : authorization === "read" ? "Somente consulta" : "Proposta no Farol"}</span>
+            <span>{["direct", "full"].includes(authorization) ? "Histórico no Farol" : authorization === "read" ? "Quadros autorizados" : "Sua confirmação"}</span>
           </div>
           <form
             className="token-form"
@@ -400,7 +400,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                     name: "Muse",
                     boardIds,
                     boardScope,
-                    scopes: authorization === "full" ? ["read", "propose", "write", "delete"] : authorization === "propose" ? ["read", "propose"] : ["read"],
+                    scopes: authorization === "full" ? ["read", "propose", "write", "delete"] : authorization === "direct" ? ["read", "write"] : authorization === "propose" ? ["read", "propose"] : ["read"],
                     expiresInDays: validity === "never" ? null : Number(validity),
                   }),
                 });
@@ -433,14 +433,31 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                   </label>
                 ))}
             </fieldset>}
-            <label>Autorização da API<select value={authorization} onChange={e => setAuthorization(e.target.value)}><option value="read">Somente consulta</option><option value="propose">Consulta e propostas com confirmação</option><option value="full">Acesso completo: execução direta e exclusão</option></select></label>
-            <p>{authorization === "full" ? "O Muse poderá criar, editar e excluir dados dos quadros sem confirmação na caixa de entrada. A mesa pode administrar quadros; diretorias continuam limitadas às suas permissões. Itens vão à lixeira e quadros são arquivados." : authorization === "propose" ? "Alterações são propostas para revisão no Farol." : "Esta credencial não permite alterações."}</p>
+            <label>Autorização da API<select value={authorization} onChange={e => setAuthorization(e.target.value)}><option value="read">Somente consulta</option><option value="propose">Consulta e propostas com confirmação</option><option value="direct">Escrita direta sem exclusão</option><option value="full">Acesso completo: execução direta e exclusão</option></select></label>
+            <p>{authorization === "full" ? "O Muse poderá criar, editar e excluir dados dos quadros sem confirmação na caixa de entrada. A mesa pode administrar quadros; diretorias continuam limitadas às suas permissões. Itens vão à lixeira e quadros são arquivados." : authorization === "direct" ? "O Muse poderá criar e editar sem confirmação. Esta credencial não pode excluir ou arquivar dados. Combine com os quadros selecionados e validade de 1 ano para a diretoria." : authorization === "propose" ? "Alterações são propostas para revisão no Farol." : "Esta credencial não permite alterações."}</p>
+            <p>Somente o acesso completo permite exclusão. Exclusões definitivas são irreversíveis; itens na lixeira e quadros arquivados seguem as regras de restauração do Farol.</p>
+            {authorization === "direct" && <p>Para uma diretoria, selecione os seis quadros compartilhados e o quadro da própria diretoria. Financeiro e quadros de outras diretorias não entram nessa autorização.</p>}
             <label>Validade da credencial<select value={validity} onChange={e => setValidity(e.target.value)}><option value="30">30 dias</option><option value="90">90 dias</option><option value="365">1 ano</option><option value="never">Sem expiração, até revogar</option></select></label>
             <p>Revogar a credencial, suspender a conta ou perder acesso ao quadro interrompe o acesso correspondente, mesmo sem expiração.</p>
             <button className="primary" disabled={demo || (boardScope === "selected" && !boardIds.length)}>
               <KeyRound size={17} /> Gerar credencial · {validity === "never" ? "sem expiração" : validity + " dias"}
             </button>
           </form>
+          {admin && <div className="connector-instructions">
+            <h3>Visão geral do Muse</h3>
+            <p>Prepare os resumos dos dados antigos após a liberação da cota. Cada clique processa até 50 registros por quadro; repita até todos ficarem prontos. Depois disso, os resumos acompanham as gravações.</p>
+            <button disabled={demo || loading} onClick={() => act(async () => {
+              setLoading(true);
+              try {
+                let ready = 0;
+                for (const board of state.boards.filter(b => !b.archived)) {
+                  const result = await api<{ready:boolean}>(`/boards/${board.id}/connector-overview/prepare`, {method:"POST"});
+                  if (result.ready) ready++;
+                }
+                emit(`${ready} de ${state.boards.filter(b => !b.archived).length} resumos prontos. Se houver pendências, clique novamente para continuar.`);
+              } finally { setLoading(false); }
+            })}>Preparar próxima página dos resumos</button>
+          </div>}
           {tokens.map((t) => (
             <div className="restore-row" key={t.id}>
               <span>

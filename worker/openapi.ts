@@ -35,7 +35,7 @@ export function openapi(origin: string) {
         type: "string",
         description: "Obrigatório para update e comment",
       },
-      action: { type: "string", enum: ["create", "update", "comment"] },
+      action: { type: "string", enum: ["create", "update", "comment", "rename_group"] },
       idempotencyKey: {
         type: "string",
         minLength: 8,
@@ -46,6 +46,8 @@ export function openapi(origin: string) {
       payload: {
         type: "object",
         properties: {
+          group: { type: "string", description: "Nome atual do grupo para rename_group" },
+          newName: { type: "string", minLength: 1, maxLength: 120, description: "Novo nome para rename_group; sem itemId" },
           name: { type: "string" },
           description: { type: "string" },
           status: {

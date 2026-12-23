@@ -192,7 +192,7 @@ export type Proposal = {
   userId: string;
   boardId: string;
   itemId: string;
-  action: "create" | "update" | "comment";
+  action: "create" | "update" | "comment" | "rename_group";
   payload: Record<string, unknown>;
   state: "pending" | "approved" | "rejected" | "expired";
   createdAt: string;

@@ -1,3 +1,4 @@
+import { renameConnectorGroup } from "./connector-groups";
 import { credentialActive } from "../shared/connector";
 import { itemSnapshot } from "../shared/weekly";
 import { automationActionsSchema } from "../shared/automations";
@@ -659,9 +660,12 @@ export async function approveProposal(
     if (!proposer?.active) throw new HttpError(403, "Acesso de origem revogado.");
     const originActor: Actor = { uid: proposer.id, member: proposer, connector: true, scopes: token.scopes ?? [], boardIds: token.boardIds ?? [], boardScope: token.boardScope ?? "selected", tokenId };
     const sourceBoard = await boardAccess(db, originActor, p.data.boardId);
-    const sourceItem = p.data.action === "create" ? { owner: String(p.data.payload.owner ?? ""), department: String(p.data.payload.department ?? sourceBoard.department ?? "") } : await db.get<Item>(`boards/${sourceBoard.id}/items/${p.data.itemId}`);
-    if (!sourceItem) throw new HttpError(404, "Item de origem não encontrado.");
-    itemWrite(originActor, sourceBoard, sourceItem);
+    if (p.data.action === "rename_group") boardWrite(originActor, sourceBoard);
+    else {
+      const sourceItem = p.data.action === "create" ? { owner: String(p.data.payload.owner ?? ""), department: String(p.data.payload.department ?? sourceBoard.department ?? "") } : await db.get<Item>(`boards/${sourceBoard.id}/items/${p.data.itemId}`);
+      if (!sourceItem) throw new HttpError(404, "Item de origem não encontrado.");
+      itemWrite(originActor, sourceBoard, sourceItem);
+    }
   }
   const signals = await proposalSignals(db, reviewBoard, p.data.userId);
   if (!approve) {
@@ -686,7 +690,8 @@ export async function approveProposal(
   ]);
   try {
     const proposal = p.data;
-    if (proposal.action === "comment")
+    if (proposal.action === "rename_group") await renameConnectorGroup(db, actor, board.id, proposal.payload, proposal.id);
+    else if (proposal.action === "comment")
       await comment(
         db,
         actor,

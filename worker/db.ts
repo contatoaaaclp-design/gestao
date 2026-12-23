@@ -1,3 +1,4 @@
+import { overviewWrites, type SummaryWrite } from "./connector-overview";
 import { importPKCS8, SignJWT } from "jose";
 import { databaseQuotaMessage } from "../shared/errors";
 export interface Env {
@@ -182,21 +183,35 @@ export class DB {
     return { items: (d?.documents ?? []).map((doc: any) => ({ data: object(doc.fields ?? {}) as T, updateTime: String(doc.updateTime) })), nextPageToken: String(d?.nextPageToken ?? "") };
   }
   async set(path: string, value: object) {
-    await this.request("/" + path, {
-      method: "PATCH",
-      body: JSON.stringify({
-        fields: fields(value as Record<string, unknown>),
-      }),
-    });
+    await this.writeCommit([{ path, data: value }]);
   }
   async removeWithAudit(path: string, auditPath: string, audit: object, updateTime?: string) {
-    await this.request(":commit", { method: "POST", body: JSON.stringify({ writes: [
-      { delete: this.name(path), ...(updateTime ? { currentDocument: { updateTime } } : {}) },
-      { update: { name: this.name(auditPath), fields: fields(audit as Record<string, unknown>) }, currentDocument: { exists: false } },
-    ] }) });
+    await this.writeCommit([
+      { path, remove: true, updateTime },
+      { path: auditPath, data: audit, create: true },
+    ]);
   }
   async remove(path: string) {
-    await this.request("/" + path, { method: "DELETE" });
+    await this.writeCommit([{ path, remove: true }]);
+  }
+  async versionedMany<T>(paths: string[]): Promise<Map<string, {data: T; updateTime: string}>> {
+    const result = new Map<string, {data: T; updateTime: string}>();
+    const unique = [...new Set(paths)];
+    for (let offset = 0; offset < unique.length; offset += 200) {
+      const rows = await this.request(":batchGet", { method: "POST", body: JSON.stringify({ documents: unique.slice(offset, offset + 200).map(path => this.name(path)) }) });
+      for (const row of rows ?? []) if (row.found) result.set(row.found.name.slice(this.name("").length), { data: object(row.found.fields ?? {}) as T, updateTime: String(row.found.updateTime) });
+    }
+    return result;
+  }
+  private async writeCommit(input: SummaryWrite[]) {
+    const writes = input.map(w => ({...w}));
+    const extra = await overviewWrites(this, writes);
+    const all = [...writes, ...extra];
+    if (all.length > 500) throw new HttpError(422, "Operação excede 500 gravações; nenhuma alteração aplicada.");
+    await this.request(":commit", { method: "POST", body: JSON.stringify({ writes: all.map(w => ({
+      ...(w.remove ? { delete: this.name(w.path) } : { update: { name: this.name(w.path), fields: fields(w.data) } }),
+      ...(w.create ? { currentDocument: { exists: false } } : w.updateTime ? { currentDocument: { updateTime: w.updateTime } } : {}),
+    })) }) });
   }
   async query<T = Record<string, unknown>>(
     collection: string,
@@ -233,6 +248,42 @@ export class DB {
     return (result ?? [])
       .filter((x: any) => x.document)
       .map((x: any) => object(x.document.fields ?? {}));
+  }
+  async queryVersions<T = Record<string, unknown>>(
+    collection: string,
+    filters: { field: string; op?: string; value: unknown }[] = [],
+    n = 100,
+  ): Promise<{data: T; updateTime: string}[]> {
+    const fieldFilters = filters.map((f) => ({
+      fieldFilter: {
+        field: { fieldPath: f.field },
+        op: f.op ?? "EQUAL",
+        value: encode(f.value),
+      },
+    }));
+    const segments = collection.split("/");
+    const collectionId = segments.pop()!;
+    const parent = segments.length ? "/" + segments.join("/") : "";
+    const result = await this.request(parent + ":runQuery", {
+      method: "POST",
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId }],
+          ...(filters.length
+            ? {
+                where:
+                  filters.length === 1
+                    ? fieldFilters[0]
+                    : { compositeFilter: { op: "AND", filters: fieldFilters } },
+              }
+            : {}),
+          limit: n,
+        },
+      }),
+    });
+    return (result ?? [])
+      .filter((x: any) => x.document)
+      .map((x: any) => ({data: object(x.document.fields ?? {}) as T, updateTime: String(x.document.updateTime)}));
   }
   async queryPage<T>(
     path: string,
@@ -275,13 +326,14 @@ export class DB {
       ? btoa(JSON.stringify({ date: last.createdAt, id: last.id })) : "" };
   }
   // Stable document-name cursor survives inserts/deletes between scheduler runs.
-  async scan<T>(path: string, n: number, after = ""): Promise<T[]> {
+  async scan<T>(path: string, n: number, after = "", filters: {field: string; value: unknown}[] = []): Promise<T[]> {
     const segments = path.split("/"), collectionId = segments.pop()!;
     const parent = segments.length ? "/" + segments.join("/") : "";
     const data = await this.request(parent + ":runQuery", {
       method: "POST",
       body: JSON.stringify({ structuredQuery: {
         from: [{ collectionId }],
+        ...(filters.length ? { where: { compositeFilter: { op: "AND", filters: filters.map(f => ({fieldFilter:{field:{fieldPath:f.field},op:"EQUAL",value:encode(f.value)}})) } } } : {}),
         orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
         ...(after ? { startAt: {
           values: [{ referenceValue: this.name(path + "/" + after) }],
@@ -343,23 +395,9 @@ export class DB {
       updateTime?: string;
     }[],
   ) {
-    await this.request(":commit", {
-      method: "POST",
-      body: JSON.stringify({
-        writes: writes.map((w) => ({
-          update: {
-            name: this.name(w.path),
-            fields: fields(w.data as Record<string, unknown>),
-          },
-          ...(w.create
-            ? { currentDocument: { exists: false } }
-            : w.updateTime
-              ? { currentDocument: { updateTime: w.updateTime } }
-              : {}),
-        })),
-      }),
-    });
+    await this.writeCommit(writes);
   }
+
   async versioned<T>(
     path: string,
   ): Promise<{ data: T; updateTime: string } | null> {

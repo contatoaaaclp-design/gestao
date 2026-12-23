@@ -7,6 +7,7 @@ import { newItem, type Board, type Member } from "../shared/model";
 import { DB, digest, type Env } from "../worker/db";
 import { openapi } from "../worker/openapi";
 import { approveProposal } from "../worker/operations";
+import { emptyOverview, overviewContribution } from "../shared/connector-overview";
 
 vi.mock("jose", async importOriginal => ({
   ...await importOriginal<typeof import("jose")>(),
@@ -33,12 +34,90 @@ beforeEach(async () => {
   vi.spyOn(DB.prototype, "page").mockImplementation(async p => ({ items: rows(p), nextPageToken: "" }));
   vi.spyOn(DB.prototype, "list").mockImplementation(async (p, n = 100) => rows(p).slice(0, n));
   vi.spyOn(DB.prototype, "query").mockImplementation(async (p, filters = []) => rows(p).filter(row => filters.every(f => row[f.field] === f.value)));
+  vi.spyOn(DB.prototype, "queryVersions").mockImplementation(async (p, filters = [], n = 100) => rows(p).filter(row => filters.every(f => row[f.field] === f.value)).slice(0, n).map(data => ({data, updateTime:"v1"})));
+  vi.spyOn(DB.prototype, "getMany").mockImplementation(async paths => new Map(paths.filter(p => records.has(p)).map(p => [p, structuredClone(records.get(p))])));
 });
 afterEach(() => vi.restoreAllMocks());
 function request(path: string, method = "GET", input?: object) {
   return new Request("https://farol.test/api/v1" + path, { method, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, ...(input ? { body: JSON.stringify(input) } : {}) });
 }
 async function call(path: string, method = "GET", input?: object) { return route(request(path, method, input), env); }
+
+it("renomeia grupo por proposta com antes/depois, confirmação, modelos, formulário e histórico", async () => {
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  records.get("boards/esportes").publicForm = { group:"Novos", fields:[] };
+  records.set("boards/esportes/items/a", {...newItem(board.id,"Teste","Novos"),id:"a"});
+  records.set("boards/esportes/templates/m", {id:"m",group:"Novos"});
+  const proposal = await (await call("/connector/proposals", "POST", {boardId:board.id,action:"rename_group",idempotencyKey:"rename-group-test",payload:{group:"Novos",newName:"Calendário"}})).json() as any;
+  expect(proposal).toMatchObject({before:{newName:"Novos"},after:{newName:"Calendário"}});
+  expect(records.get("boards/esportes").groups).toEqual(["Novos"]);
+  await approveProposal(db,session,proposal.id,true);
+  expect(records.get("boards/esportes")).toMatchObject({groups:["Calendário"],publicForm:{group:"Calendário"}});
+  expect(records.get("boards/esportes/items/a").group).toBe("Calendário");
+  expect(records.get("boards/esportes/templates/m").group).toBe("Calendário");
+  expect(records.get(`boards/esportes/activities/group-${proposal.id}`).text).toContain("Novos → Calendário");
+  expect(records.get(`proposals/${proposal.id}`).state).toBe("approved");
+});
+it("escrita direta renomeia sem proposta, valida grupo/nome e mantém limite atômico", async () => {
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read","write"];
+  await expect(call("/connector/boards/esportes/groups/rename","PATCH",{group:"Ausente",newName:"Outro"})).rejects.toMatchObject({status:404});
+  await expect(call("/connector/boards/esportes/groups/rename","PATCH",{group:"Novos",newName:"  "})).rejects.toThrow();
+  for(let n=0;n<201;n++) records.set(`boards/esportes/items/i${n}`,{...newItem(board.id,"Teste","Novos"),id:`i${n}`});
+  await expect(call("/connector/boards/esportes/groups/rename","PATCH",{group:"Novos",newName:"Prontos"})).rejects.toMatchObject({status:422});
+  expect(records.get("boards/esportes").groups).toEqual(["Novos"]);
+  records.delete("boards/esportes/items/i200");
+  expect((await call("/connector/boards/esportes/groups/rename","PATCH",{group:"Novos",newName:"Prontos"})).status).toBe(200);
+  expect(records.get("boards/esportes").groups).toEqual(["Prontos"]);
+  expect([...records.keys()].some(p=>p.startsWith("proposals/"))).toBe(false);
+});
+it("credencial de um ano com sete quadros escreve e recusa toda rota DELETE", async () => {
+  const ids=["esportes",...Array.from({length:6},(_,n)=>`shared${n}`)];
+  for(const id of ids.slice(1)) records.set(`boards/${id}`,{...board,id,accessPolicy:"shared",visibility:"team"});
+  records.set("boards/financeiro",{...board,id:"financeiro",accessPolicy:"mesa"});
+  const created=await createCredential(db,session,{name:"Diretoria",boardScope:"selected",boardIds:ids,scopes:["read","write"],expiresInDays:365});
+  const credential=records.get(`connectorTokens/${await digest(created.token)}`);
+  expect(credential.scopes).toEqual(["read","write"]);
+  expect(Date.parse(credential.expiresAt)-Date.now()).toBeGreaterThan(364*86400000);
+  records.set(`connectorTokens/${tokenId}`,credential);
+  records.set("members/mesa",{...member,role:"member",department:"Esportes",teamIds:["esportes"]});
+  expect((await (await call("/connector/boards")).json() as any).boards).toHaveLength(7);
+  expect((await call("/connector/boards/esportes/items","POST",{name:"Treino"})).status).toBe(201);
+  const paths=["", "/items/a", "/comments/a", "/documents/a", "/automations/a", "/templates/a", "/form", "/items/a/files/f", "/finance/a", "/groups/rename"];
+  for(const suffix of paths) await expect(call("/connector/boards/esportes"+suffix,"DELETE")).rejects.toMatchObject({status:403});
+  await expect(call("/connector/boards/esportes","PUT",{...board,groups:["Outro"]})).rejects.toMatchObject({status:403});
+  await expect(call("/connector/boards/financeiro/groups/rename","PATCH",{group:"Novos",newName:"Outro"})).rejects.toMatchObject({status:403});
+});
+it("overview não consulta itens, não vaza quadros e sinaliza resumos ainda não preparados", async () => {
+  records.set("boards/financeiro",{...board,id:"financeiro",accessPolicy:"mesa"});
+  records.set("boards/eventos",{...board,id:"eventos",teamIds:["eventos"]});
+  records.set("members/mesa",{...member,role:"member",department:"Esportes",teamIds:["esportes"]});
+  const result=await (await call("/connector/overview")).json() as any;
+  expect(result.boards).toEqual([{boardId:"esportes",name:"Esportes",ready:false,reason:expect.any(String)}]);
+  expect(db.query).not.toHaveBeenCalled(); expect(db.list).not.toHaveBeenCalled();
+  expect(db.page).toHaveBeenCalledWith("boards",100,"");
+  expect(db.getMany).toHaveBeenCalledWith(["connectorOverviews/esportes"]);
+});
+it("overview selected devolve contagens completas e pequenas somente do alcance atual",async()=>{
+  const summary={...emptyOverview(),ready:true};
+  overviewContribution(summary,"items",{...newItem(board.id,"Segredo"),description:"Nota privada",values:{notes:"Não copiar"}},1);
+  records.set("connectorOverviews/esportes",summary);
+  records.get(`connectorTokens/${tokenId}`).boardScope="selected";
+  records.get(`connectorTokens/${tokenId}`).boardIds=["esportes"];
+  records.set("boards/outro",{...board,id:"outro"});
+  const result=await(await call("/connector/overview")).json() as any;
+  expect(result.boards).toHaveLength(1);
+  expect(result.boards[0]).toMatchObject({ready:true,total:1,withoutDue:1,byStatus:{"Não iniciado":1,Feito:0}});
+  expect(JSON.stringify(result)).not.toMatch(/Segredo|Nota privada|Não copiar|outro/);
+  expect(db.query).not.toHaveBeenCalled(); expect(db.page).not.toHaveBeenCalled();
+});
+it("proposta de grupo revalida origem e não executa após revogação",async()=>{
+  records.get(`connectorTokens/${tokenId}`).scopes=["read","propose"];
+  const input={boardId:board.id,action:"rename_group",idempotencyKey:"revoked-rename-group",payload:{group:"Novos",newName:"Calendário"}};
+  const proposal=await(await call("/connector/proposals","POST",input)).json() as any;
+  records.get(`connectorTokens/${tokenId}`).revoked=true;
+  await expect(approveProposal(db,session,proposal.id,true)).rejects.toMatchObject({status:403});
+  expect(records.get("boards/esportes").groups).toEqual(["Novos"]);
+});
 
 it("cria credencial sem expiração e preserva 30 dias/quadros fixos como padrão legado", async () => {
   const permanent = await createCredential(db, session, { name: "Muse institucional", boardScope: "all", scopes: ["read", "write", "delete"], expiresInDays: null });

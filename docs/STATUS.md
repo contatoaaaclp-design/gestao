@@ -6,7 +6,9 @@ Implementados: OAuth por conta com identidade verificada, estado de uso único/P
 
 Não há polling ou consulta global nova. O scanner usa os itens já lidos e somente vínculos alterados acionam operações de integração; credenciais, permissões e precondições são consultadas apenas quando necessário para executar essas ações. Não entrou painel ou otimização adicional de cotas. Procedimentos, limites e checklist em [GOOGLE.md](GOOGLE.md).
 
-Validação automatizada local: 215 unitários (17 específicos Google), 15 regras no emulador, 78 de navegador, 36 de acessibilidade e 15 PWA aprovados, com três PWA não aplicáveis ignorados; build e dry-run aprovados, Google totalmente mockado. Publicação será registrada após conclusão do pipeline. A primeira execução de navegador detectou texto novo com acentuação inválida; corrigido e a suíte completa repetida com sucesso nos dois perfis. A porta 8080 ocupada foi preservada; as regras passaram em emulador isolado na porta 8188.
+Validação automatizada local: 215 unitários (17 específicos Google), 15 regras no emulador, 78 de navegador, 36 de acessibilidade e 15 PWA aprovados, com três PWA não aplicáveis ignorados; build e dry-run aprovados, Google totalmente mockado. O [pipeline 51244829263](https://github.com/contatoaaaclp-design/gestao/actions/runs/51244829263) repetiu a suíte integral em Node 24 com sucesso e publicou `4b4f0ed` em **23/12/2026 às 01h16 de São Paulo**. Worker `52ebbf6b-a41c-45d0-8a13-26a79d780db0`; registro automático no [PR #27](https://github.com/contatoaaaclp-design/gestao/pull/27), também incorporado ao fim deste arquivo. A primeira execução local de navegador detectou texto novo com acentuação inválida; corrigido e a suíte completa repetida com sucesso nos dois perfis. A porta 8080 ocupada foi preservada; as regras passaram em emulador isolado na porta 8188.
+
+Smoke público em 23/12/2026: API e frontend informam o mesmo commit; status, OpenAPI, manifesto e service worker retornam 200. Status privado, início OAuth e ações Google de Agenda/Drive retornam 401 sem autenticação. Evidência local: `artifacts/google-production-smoke.json`. Nenhuma leitura autenticada de negócio ou escrita Google foi realizada nessa conferência.
 
 Pendente manual: conferir projeto Google Cloud sem billing, APIs Calendar/Drive, consentimento externo em produção e credencial web. O projeto anterior já está documentado; os nomes dos segredos GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e INTEGRATION_KEY foram confirmados no Worker, sem leitura de valores ou substituição. Reaproveitar essa configuração e ajustar apenas o necessário. Conexão, eventos, uploads, privacidade, revogação e reconexão nas seis contas reais só podem ser homologados após esses passos. Nenhum projeto, faturamento, segredo ou dado Google real foi alterado nesta implementação.
 
@@ -226,3 +228,7 @@ Implementado e publicado não significa validado com contas reais. Os resumos do
 ## Publicação registrada
 
 Commit: `af08702b61b4c88223df2f1bf40857db0d6e42a467f28060f7b7ce372a0f6a9a` · publicação: 2026-12-23T03:20:22Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Publicação registrada
+
+Commit: `4b4f0ed3495c4b5a59d74789523630c20fcb6f9c0d53fd5cbe9976716b230afc` · publicação: 2026-12-23T04:16:47Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

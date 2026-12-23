@@ -18,6 +18,9 @@ export const boardBackupKinds = [
   "productSettings",
   "budgets",
   "bankImportSettings",
+  "materials",
+  "offices",
+  "retrospective",
 ] as const;
 export const protectedBackupKinds = [
   "proposals",
@@ -28,6 +31,7 @@ export const protectedBackupKinds = [
   "dashboardPreferences",
   "weeklyClosures",
   "meetingActions",
+  "officeCounters",
 ] as const;
 export function backupSafe(value: any): any {
   if (Array.isArray(value)) return value.map(backupSafe);

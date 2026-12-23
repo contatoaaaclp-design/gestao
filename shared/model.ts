@@ -44,6 +44,7 @@ export type Column = {
   mirrorColumnId?: string;
 };
 export type Board = {
+  eventClosed?: boolean;
   accessPolicy?: "shared" | "department" | "mesa";
   department?: string;
   driveUrl?: string;
@@ -74,6 +75,7 @@ export type Board = {
   updatedAt: string;
 };
 export type Item = {
+  reminderUserId?: string;
   managedRecord?: { kind: string; id: string };
   formResponse?: { submittedAt: string; answers: Record<string, string | number | boolean>; labels: Record<string, string> };
   responsiblePerson?: string;

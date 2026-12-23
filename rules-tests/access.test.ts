@@ -431,6 +431,10 @@ describe("isolamento de dados Firestore", () => {
       "boards/private/productOrders/order",
       "boards/private/productVariants/size",
       "boards/private/budgets/event",
+      "boards/private/materials/item",
+      "boards/private/offices/letter",
+      "boards/private/retrospective/event",
+      "officeCounters/2027",
     ])
       await assertFails(getDoc(doc(db, path)));
   });

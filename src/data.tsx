@@ -509,7 +509,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const v = value as unknown as { boardId?: string; id: string };
       const board =
         kind === "boards"
-          ? (value as Board)
+          ? (state.boards.find(b=>b.id===value.id)??value as Board)
           : state.boards.find((b) => b.id === v.boardId);
       if (board && !canAccess(board, member.id, member.role, member.teamIds))
         throw Error("Sem acesso a este quadro.");

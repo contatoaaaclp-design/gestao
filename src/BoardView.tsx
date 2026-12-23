@@ -4,6 +4,7 @@ import { AutomationRecipe } from "./AutomationRecipe";
 import { GuestViews } from "./GuestViews";
 import{EventOperations}from"./EventOperations";
 import{ProductOperations}from"./ProductOperations";
+import{InstitutionalOperations}from"./InstitutionalOperations";
 import { automationActionLabels, automationTriggerLabels } from "../shared/automations";
 import {
   Archive,
@@ -323,10 +324,11 @@ export function BoardView({
       {loadStatus}
       <EventOperations key={`event-${board.id}`} board={board}/>
       <ProductOperations key={`products-${board.id}`} board={board}/>
+      <InstitutionalOperations key={`institutional-${board.id}`} board={board}/>
       <div hidden={itemsLoading || !!itemsError}>
         {board.readOnly && (
           <p className="info-banner" role="status">
-            {navigator.onLine ? "Quadro da gestão anterior: somente leitura. Consulte os registros sem alterá-los." : "Offline: somente leitura. Reconecte-se para editar."}
+            {navigator.onLine ? board.eventClosed ? "Evento encerrado: somente leitura. A mesa pode revisar a retrospectiva." : "Quadro da gestão anterior: somente leitura. Consulte os registros sem alterá-los." : "Offline: somente leitura. Reconecte-se para editar."}
           </p>
         )}
         {board.dateNote && (

@@ -7,6 +7,7 @@ import { meetingsRoute } from "./meetings";
 import { weeklyRoute } from "./weekly";
 import{eventOperationsRoute}from"./event-operations";
 import{productsRoute}from"./products";
+import{institutionalRoute}from"./institutional";
 import{budgetRoute}from"./budget";
 import { readInbox } from "./inbox";
 import { inboxSignal } from "./inbox-signals";
@@ -207,6 +208,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
   if(weeklyResponse)return weeklyResponse;
   const eventResponse=await eventOperationsRoute(request,db,actor,path);if(eventResponse)return eventResponse;
   const productResponse=await productsRoute(request,db,actor,path);if(productResponse)return productResponse;
+  const institutionalResponse=await institutionalRoute(request,db,actor,path);if(institutionalResponse)return institutionalResponse;
   const budgetResponse=await budgetRoute(request,db,actor,path);if(budgetResponse)return budgetResponse;
   const boardReadResponse = await boardReadRoute(request, db, actor, path);
   if (boardReadResponse) return boardReadResponse;

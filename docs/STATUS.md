@@ -212,3 +212,7 @@ Commit `9a7fca9f576d2ad18ef25c602296425555cb4df097263c1d481eec1ed80d4b13`, [pipe
 Smoke público às 23h42: frontend e API no mesmo commit esperado, status/OpenAPI 1.2.0/manifesto/service worker 200, novas operações declaradas no contrato e 401 sem credencial na visão agregada, renomeação de grupo e preparação de resumo. Evidências: artifacts/connector-ci.log e artifacts/connector-smoke-20261222.json. Nenhuma leitura autenticada de negócio ou escrita institucional nesse smoke.
 
 Implementado e publicado não significa validado com contas reais. Os resumos dos quadros antigos continuam aguardando preparação manual da mesa após a liberação da cota, e os sete passos institucionais permanecem pendentes em VALIDACAO.md. Nenhuma proposta real foi confirmada, grupo real renomeado ou credencial institucional criada nesta execução.
+
+## Publicação registrada
+
+Commit: `af08702b61b4c88223df2f1bf40857db0d6e42a467f28060f7b7ce372a0f6a9a` · publicação: 2026-12-23T03:20:22Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

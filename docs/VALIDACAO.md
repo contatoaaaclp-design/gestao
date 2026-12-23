@@ -1,5 +1,11 @@
 # Verificação da versão inicial
 
+## Página pública de privacidade — 23/12/2026
+
+Testes novos verificam `/privacidade` sem login e com JavaScript desligado, resposta HTML 200, conteúdo/data/logo, ausência de scripts e de requisições Firebase/Firestore/API, links na tela de entrada e em Configurações. Teste do Worker confirma entrega pelo asset público sem consulta ao banco. Layout inspecionado em desktop e celular; auditoria axe incorporada aos dois perfis. O HTML não carrega fontes externas nem o aplicativo React. O mapeamento de URL local reproduz o comportamento de HTML sem extensão do Cloudflare Static Assets, sem modificar o Worker em produção.
+
+Suíte integral e publicação em conferência. Após o deploy, conferir a URL pública exata, conteúdo estático e commit no frontend/API. Preencher nome Farol, página inicial, URL de privacidade e e-mail do desenvolvedor no console Google permanece tarefa manual; a publicação não conclui branding ou verificação OAuth automaticamente.
+
 ## Google Agenda e Drive — 23/12/2026
 
 Cobertura acrescentada: escopos mínimos/offline, identidade da conta, uso único e expiração de estado OAuth, cifragem e ausência de token no status, refresh/reutilização, `invalid_grant` sem repetição, indisponibilidade temporária, revogação/desconexão, dia inteiro, idempotência e novo vínculo após exclusão, atualização/exclusão pelo scanner, isolamento da conta dona do quadro, ausência de consulta para itens sem vínculo, erro visível sem loop, confirmação de gestão, ID de arquivo reservado antes de upload e recuperação de resposta perdida. Regras negam acesso SDK a integrações, estados OAuth e reservas de operação, inclusive para administradores.

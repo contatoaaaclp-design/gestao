@@ -1,5 +1,18 @@
 # Google: Agenda e Drive no plano gratuito
 
+## Branding do OAuth — Farol
+
+Em Google Auth Platform → Branding, usar:
+
+| Campo | Valor |
+| --- | --- |
+| Nome do app | **Farol** (substituir o nome técnico do projeto exibido no consentimento) |
+| Página inicial | `https://farol.aaaclp.com` |
+| Política de privacidade | `https://farol.aaaclp.com/privacidade` |
+| E-mail do desenvolvedor / contato | `contato.aaaclp@gmail.com` |
+
+A política é uma página HTML pública e estática, disponível sem login e sem carregar Firebase/Firestore ou JavaScript. Usa o logo institucional já existente e não consome leituras Firestore. Links em tela de entrada e Configurações apontam para ela. Salvar os campos de branding no console Google é uma ação manual; publicar a página não altera automaticamente o nome exibido no consentimento nem conclui a verificação OAuth.
+
 ## Configuração manual institucional
 
 Situação conferida em 23/12/2026: o Worker já contém os nomes `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `INTEGRATION_KEY` (nenhum valor foi consultado). O guia anterior registra o projeto `gestao-189af` e Calendar API. Reaproveite esse projeto/cliente quando corresponderem à configuração institucional; não é necessário recriar credenciais por padrão. Ativação de Drive API, estado atual do consentimento, correspondência da credencial e billing não foram consultados no console Google nesta entrega.

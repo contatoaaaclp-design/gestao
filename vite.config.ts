@@ -2,7 +2,22 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { pwaBuild } from "./scripts/pwa-build";
 export default defineConfig({
-  plugins: [react(), pwaBuild()],
+  plugins: [react(), pwaBuild(), {
+    // Match Workers Static Assets' clean HTML URLs in local dev and preview.
+    name: "public-privacy-url",
+    configureServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        request.url = request.url?.replace(/^\/privacidade\/?(?=\?|$)/, "/privacidade.html");
+        next();
+      });
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        request.url = request.url?.replace(/^\/privacidade\/?(?=\?|$)/, "/privacidade.html");
+        next();
+      });
+    },
+  }],
   server: {
     proxy: {
       "/api": "http://127.0.0.1:8787",

@@ -5,6 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { seed, demoMembers } from "../src/seed";
 const screens = [
   "Pública",
+  "Privacidade",
   "Quadro",
   "Visão geral",
   "Meu trabalho",
@@ -60,11 +61,13 @@ for (const screen of screens)
         board,
       );
     }
-    await page.goto(screen === "Pública" ? "/" : "/demo");
+    await page.goto(screen === "Pública" ? "/" : screen === "Privacidade" ? "/privacidade" : "/demo");
     if (screen === "Pública")
       await expect(
         page.getByRole("heading", { name: /Grandes ideias/ }),
       ).toBeVisible();
+    else if (screen === "Privacidade")
+      await expect(page.getByRole("heading", { name: "Política de privacidade", exact: true })).toBeVisible();
     else if (screen === "Financeiro")
       await expect(
         page.getByRole("heading", { name: "FINANCEIRO", exact: true }),

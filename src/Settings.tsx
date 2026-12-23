@@ -69,6 +69,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
         <div className="eyebrow">UM ESPAÇO DO SEU JEITO</div>
         <h1>Configurações</h1>
         <p>Pessoas, conexões e os cuidados com seus dados.</p>
+        <a href="/privacidade">Privacidade</a>
       </div>
       {!demo && <MarineGovernance/>}
       <EmailSettings />

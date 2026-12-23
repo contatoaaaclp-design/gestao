@@ -1,5 +1,11 @@
 # Inventário e critérios de entrega
 
+## Página pública de privacidade — 23/12/2026
+
+Criada `/privacidade` como HTML estático, sem JavaScript, autenticação, carregamento do aplicativo ou consultas Firestore. Inclui logo institucional, acentos Marine, visual responsivo, data de vigência e conteúdo em português sobre responsável/contato, dados tratados, integração Google opcional e seus quatro escopos, tokens e desconexão, Resend, operadores, retenção, direitos e armazenamento local. Registros institucionais não prometem exclusão automática ao fim da gestão. Links na entrada (inclusive `/app`) e em Configurações. Branding OAuth documentado em [GOOGLE.md](GOOGLE.md); o preenchimento no console Google permanece manual.
+
+Cobertura nova: página acessível com JavaScript desligado e sem requisições a serviços de dados nos dois perfis, links de entrada/Configurações, delegação pública ao Static Assets antes de qualquer acesso Firestore e auditoria axe da página em desktop/celular. Suíte completa e publicação em conferência; o registro será atualizado após o pipeline. Login, escopos Google, e-mail, Muse, regras e agendamentos não foram alterados.
+
 ## Google Agenda e Drive — 23/12/2026
 
 Implementados: OAuth por conta com identidade verificada, estado de uso único/PKCE, acesso offline e somente identidade, `calendar.events` e `drive.file`; tokens cifrados no backend, revogação e reconexão sem loop. Configurações mostra conta e última sincronização por serviço. Itens oferecem vínculo explícito com Agenda (dia inteiro, atualização/exclusão pelo scanner existente), arquivo privado no Drive da conta responsável e exportação de ata `.txt` com confirmação da mesa em Farol / Gestão 2026 ou 2027. IDs persistidos evitam duplicação em retry/redeploy. Nenhuma permissão de compartilhamento é criada, e propostas de 2027 não geram eventos automaticamente. Login Firebase, Muse e as quatro fases são preservados; novos consentimentos não pedem Gmail, Contatos ou Drive completo.

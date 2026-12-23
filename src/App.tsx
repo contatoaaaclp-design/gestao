@@ -284,13 +284,14 @@ function Landing({ enter, landing }: { enter: () => void; landing: boolean }) {
               Conhecer a plataforma
             </button>
           </section>
-          <footer>
-            <span className="brand">farol.</span>
-            <p>Seu trabalho, conectado.</p>
-            <span>Uma plataforma interna para sua empresa.</span>
-          </footer>
         </>
       )}
+      <footer>
+        <span className="brand">farol.</span>
+        <p>Seu trabalho, conectado.</p>
+        <a href="/privacidade">Privacidade</a>
+        <span>Uma plataforma interna para sua empresa.</span>
+      </footer>
     </div>
   );
 }

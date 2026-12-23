@@ -179,3 +179,11 @@ Patrimônio com QR autenticado, empréstimos/devoluções e histórico; ofícios
 Pendências reais: mesa conferir próximo número livre de cada ano, modelo/texto/assinatura de ofício, protocolo/prazo/destinatário do lembrete; inventário e QR físico com contas permitidas/negadas; conferência de fornecedores/preços/anexos/encerramento pela mesa; câmera/PWA em aparelhos físicos, permissões entre diretorias, Cora/Pix e Muse autenticado. Não foi enviado ofício, fechado evento, movimentado patrimônio ou emitido número institucional real durante os testes.
 
 Contadores restaurados de backup ficam bloqueados para emissão até nova conferência pela mesa; não se presume que uma cópia antiga contenha o último número usado. Fichas de patrimônio têm teto adicional de 750 KB validado antes da escrita.
+
+## Quatro fases publicadas — 22/12/2026, 23h18 (São Paulo)
+
+Fase 4 publicada pelo [pipeline 51225928415](https://github.com/contatoaaaclp-design/gestao/actions/runs/51225928415), commit `ee7db880c687ba6eda3812f9f93ce6bfb530167ff9e328ac3db25d888589c7a6`, Worker `02bf604c-78ad-4dea-948b-d1afc8c2e5b6`, publicação 2026-12-23T02:18:23Z. Inclui a proteção de contadores após restauração. O pipeline anterior 51225623593 foi cancelado ainda nos e2e, antes do deploy, para publicar o ajuste final. Registro automático de publicação no PR #24, sem necessidade de mesclá-lo para o site estar publicado.
+
+CI final: 165 unitários, 14 regras, 66 e2e desktop/celular, 36 acessibilidade, 15 PWA aprovados e 3 ignorados conforme perfil; TypeScript/build, dry-run, upload/download/comparação do artefato e deploy aprovados. Smoke às 23h19 confirmou frontend/API no mesmo commit, status/OpenAPI/PWA e os dois logos 200, rotas novas de contador, materiais, ofícios e retrospectiva 401 sem credencial. Evidências locais: artifacts/phase-four-ci.log e artifacts/phase-four-smoke-20261222.json. Nenhuma consulta autenticada de negócio para esse smoke.
+
+Os 14 itens das quatro fases estão implementados e publicados em https://farol.aaaclp.com. Isso não equivale a homologação com contas reais: conferências da mesa/diretorias, dados/documentos institucionais, dispositivos físicos, Cora/Pix e Muse continuam pendentes conforme VALIDACAO.md. Não foi contratado serviço/plano/API paga, nem executada migração ou operação institucional fictícia.

@@ -5,15 +5,166 @@ import { type Env } from "./db";
 
 const WINDOW = 15 * 60000;
 type Batch = { id: string; target: string; category: EmailEvent["category"]; events: EmailEvent[]; next: number; attempts: number; firstAttempt?: number; frozen?: string; held?: boolean };
-const escape = (v: unknown) => String(v || "a definir").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-export function emailTemplate(events: EmailEvent[], origin: string) {
+const DEFAULT_REPLY_TO = "contato.aaaclp@gmail.com";
+const fallbackText = (v: unknown) => {
+  const s = typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim();
+  return s || "a definir";
+};
+const escapeAttr = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const escape = (v: unknown) => escapeAttr(fallbackText(v));
+const formatDue = (v?: string) => {
+  const raw = fallbackText(v);
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : raw;
+};
+export function emailTemplate(events: EmailEvent[], origin: string, replyTo = DEFAULT_REPLY_TO) {
   const category = emailCategories[events[0].category];
-  const lines = events.map(e => ({ ...e, url: e.category === "weekly" ? origin : `${origin}/?${new URLSearchParams({ board: e.board.id, ...(e.itemId ? { item: e.itemId } : {}) })}` }));
-  return {
-    subject: `Farol · ${category}`,
-    text: `${category}\n\n${lines.map(e => `${e.name}\n${e.summary || ""}\nPrazo: ${e.due || "a definir"}\nResponsável: ${e.responsiblePerson || "a definir"}\n${e.url}`).join("\n\n")}\n\nPara desligar este aviso: Configurações → E-mail → ${category}.`,
-    html: `<html lang="pt-BR"><body style="background:#F5EEDD;color:#071C30;font-family:Arial,sans-serif;padding:24px"><h1>Farol</h1><h2>${escape(category)}</h2>${lines.map(e => `<article><h3>${escape(e.name)}</h3>${e.summary ? `<pre style="white-space:pre-wrap">${escape(e.summary)}</pre>` : ""}<p>Prazo: ${escape(e.due)}<br>Responsável: ${escape(e.responsiblePerson)}</p><a style="color:#071C30;background:#28D7D1;padding:8px" href="${escape(e.url)}">Abrir no Farol</a></article>`).join("<hr>")}<footer><p>Notificação interna da Gestão Marine. Para desligar este aviso: Configurações → E-mail → ${escape(category)}.</p></footer></body></html>`,
-  };
+  const baseOrigin = origin.replace(/\/+$/, "");
+  const logoUrl = `${baseOrigin}/brand/aaaclp-brasao.png`;
+  const reply = fallbackText(replyTo);
+  const lines = events.map(e => ({
+    boardName: fallbackText(e.board?.name),
+    name: fallbackText(e.name),
+    due: formatDue(e.due),
+    responsiblePerson: fallbackText(e.responsiblePerson),
+    summary: e.summary?.trim() ? e.summary.trim() : "",
+    url: e.category === "weekly" ? baseOrigin : `${baseOrigin}/?${new URLSearchParams({ board: e.board.id, ...(e.itemId ? { item: e.itemId } : {}) })}`,
+    actionLabel: e.category === "weekly" ? "Abrir o Farol" : e.itemId ? "Abrir item no Farol" : "Abrir no Farol",
+  }));
+  const countLabel = lines.length === 1 ? "1 item neste aviso" : `${lines.length} itens agrupados neste aviso`;
+  const subject = lines.length === 1 ? `Farol · ${category}` : `Farol · ${category} (${lines.length})`;
+  const intro = lines.length === 1
+    ? "Confira o registro atualizado no Farol."
+    : `Reunimos os ${lines.length} registros deste período em uma única mensagem.`;
+  const optOut = `Para desligar avisos de "${category}", acesse Configurações → Notificações por e-mail no Farol e desmarque essa opção.`;
+  const textItems = lines.map(e => [
+    `Item: ${e.name}`,
+    `Quadro: ${e.boardName}`,
+    `Prazo: ${e.due}`,
+    `Responsável: ${e.responsiblePerson}`,
+    ...(e.summary ? [`Resumo:\n${e.summary}`] : []),
+    `${e.actionLabel}: ${e.url}`,
+  ].join("\n"));
+  const text = [
+    "Farol · AAA XXVI DE NOVEMBRO",
+    category,
+    countLabel,
+    "",
+    "------------------------------------------------------------",
+    textItems.join("\n------------------------------------------------------------\n"),
+    "------------------------------------------------------------",
+    "",
+    "Farol · AAA XXVI DE NOVEMBRO",
+    optOut,
+    `As respostas a este e-mail vão para ${reply}.`,
+  ].join("\n");
+  const cardsHtml = lines.map((e, index) => `
+    ${index > 0 ? '<tr><td style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr>' : ""}
+    <tr>
+      <td>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;border:1px solid #E2DDD1;border-radius:4px;background-color:#FFFFFF;">
+          <tr>
+            <td style="padding:14px 18px;background-color:#FAF8F3;border-bottom:1px solid #E2DDD1;">
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.35;font-weight:700;color:#071C30;word-break:break-word;">${escape(e.name)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 18px 18px 18px;">
+              ${e.summary ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;margin-bottom:14px;"><tr><td bgcolor="#F5EEDD" style="background-color:#F5EEDD;border-left:3px solid #28D7D1;padding:12px 14px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.55;color:#071C30;white-space:pre-wrap;word-break:break-word;">${escape(e.summary)}</td></tr></table>` : ""}
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+                <tr>
+                  <td valign="top" width="112" style="padding:6px 12px 6px 0;border-bottom:1px solid #EFECE4;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.4;font-weight:700;color:#4A5B6C;text-transform:uppercase;letter-spacing:0.04em;">Quadro</td>
+                  <td valign="top" style="padding:6px 0;border-bottom:1px solid #EFECE4;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#071C30;word-break:break-word;">${escape(e.boardName)}</td>
+                </tr>
+                <tr>
+                  <td valign="top" width="112" style="padding:6px 12px 6px 0;border-bottom:1px solid #EFECE4;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.4;font-weight:700;color:#4A5B6C;text-transform:uppercase;letter-spacing:0.04em;">Prazo</td>
+                  <td valign="top" style="padding:6px 0;border-bottom:1px solid #EFECE4;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#071C30;">${escape(e.due)}</td>
+                </tr>
+                <tr>
+                  <td valign="top" width="112" style="padding:6px 12px 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.4;font-weight:700;color:#4A5B6C;text-transform:uppercase;letter-spacing:0.04em;">Responsável</td>
+                  <td valign="top" style="padding:6px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45;color:#071C30;word-break:break-word;">${escape(e.responsiblePerson)}</td>
+                </tr>
+              </table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;margin-top:16px;">
+                <tr>
+                  <td bgcolor="#071C30" style="background-color:#071C30;border-radius:4px;border-bottom:2px solid #28D7D1;">
+                    <a href="${escapeAttr(e.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:10px 18px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.2;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:4px;">${escape(e.actionLabel)}</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>`).join("");
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>${escapeAttr(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F5EEDD;color:#071C30;font-family:Arial,Helvetica,sans-serif;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">${escapeAttr(`AAA XXVI DE NOVEMBRO · ${category} — ${countLabel}.`)}</div>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#F5EEDD" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;background-color:#F5EEDD;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;width:100%;max-width:600px;background-color:#FFFFFF;border:1px solid #DDD6C5;border-radius:6px;overflow:hidden;">
+          <tr>
+            <td bgcolor="#071C30" style="height:4px;background-color:#071C30;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:20px 24px;background-color:#FFFFFF;border-bottom:2px solid #28D7D1;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+                <tr>
+                  <td width="48" valign="middle" style="padding-right:14px;">
+                    <img src="${escapeAttr(logoUrl)}" alt="Brasão da AAA XXVI DE NOVEMBRO" width="48" height="48" style="display:block;width:48px;height:48px;border:0;outline:none;text-decoration:none;border-radius:4px;font-family:Arial,Helvetica,sans-serif;font-size:10px;line-height:1.2;color:#071C30;">
+                  </td>
+                  <td valign="middle">
+                    <div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#071C30;">AAA XXVI DE NOVEMBRO</div>
+                    <div style="font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.4;color:#4A5B6C;padding-top:2px;">Farol · Notificação interna</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 24px 8px 24px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td style="border-left:3px solid #28D7D1;padding-left:10px;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.3;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#071C30;">${escape(countLabel)}</td>
+                </tr>
+              </table>
+              <h1 style="margin:12px 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:22px;line-height:1.25;font-weight:700;color:#071C30;">${escape(category)}</h1>
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#4A5B6C;">${escape(intro)}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 24px 24px 24px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+                ${cardsHtml}
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#FAF8F3" style="padding:20px 24px;background-color:#FAF8F3;border-top:1px solid #E2DDD1;">
+              <p style="margin:0 0 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.4;font-weight:700;color:#071C30;">Farol · AAA XXVI DE NOVEMBRO</p>
+              <p style="margin:0 0 6px 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.55;color:#4A5B6C;">${escape(optOut)}</p>
+              <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.55;color:#4A5B6C;">As respostas a este e-mail vão para <a href="mailto:${escapeAttr(reply)}" style="color:#071C30;font-weight:700;text-decoration:underline;">${escape(reply)}</a>.</p>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  return { subject, text, html };
 }
 
 // One SQLite-backed Durable Object serializes reservations and network attempts.
@@ -183,7 +334,7 @@ export class EmailQueue {
     // Freeze the complete payload for Resend's idempotency semantics.
     if (!batch.frozen) {
       batch.events = allowed;
-      batch.frozen = JSON.stringify({ from: this.env.EMAIL_FROM, to: [member.email], reply_to: this.env.EMAIL_REPLY_TO, ...emailTemplate(allowed, this.env.APP_ORIGIN) });
+      batch.frozen = JSON.stringify({ from: this.env.EMAIL_FROM, to: [member.email], reply_to: this.env.EMAIL_REPLY_TO, ...emailTemplate(allowed, this.env.APP_ORIGIN, this.env.EMAIL_REPLY_TO) });
     }
     if (allowed.length !== batch.events.length && batch.firstAttempt) { await this.hold(batch, "Permissões mudaram durante retry."); return; }
     const previouslyAttempted = batch.firstAttempt !== undefined;

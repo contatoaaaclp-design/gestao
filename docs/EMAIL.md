@@ -1,6 +1,18 @@
 # E-mail transacional do Farol
 
-Implementação de 23/12/2026. O envio permanece inativo enquanto `RESEND_API_KEY` não estiver no Worker. Nenhuma conta, assinatura paga, cartão ou alteração de DNS é criada pelo código.
+Implementação inicial de 23/12/2026; modelo visual reformulado em 23/12/2026. Na validação operacional de 23/12/2026, a mesa informou conta Resend Free (`contato.aaaclp@gmail.com`), domínio `aaaclp.com` verificado, `RESEND_API_KEY` cadastrado no Worker, tela **Configurações → Notificações por e-mail** exibindo **“E-mail configurado.”** e recebimento do e-mail de teste vindo de `farol@aaaclp.com`. Nenhuma conta, assinatura paga, cartão ou alteração de DNS é criada pelo código.
+
+## Modelo visual e compatibilidade
+
+O template HTML e texto puro (`emailTemplate` em `worker/email-queue.ts`) usa layout institucional em tabelas com estilos inline, largura máxima de 600 px, `role="presentation"` e bloco condicional para Outlook (`mso`):
+
+- **Cabeçalho:** brasão colorido oficial da Atlética (`${APP_ORIGIN}/brand/aaaclp-brasao.png`, PNG transparente 256×256 derivado da arte oficial enviada pela mesa, com texto alternativo `Brasão da AAA XXVI DE NOVEMBRO`), acompanhado de `AAA XXVI DE NOVEMBRO` e `Farol · Notificação interna`. O arquivo em tons de cinza `/letterhead/aaaclp.png` permanece intacto para os ofícios em PDF. Não usa o símbolo do Farol/Gestão Marine como marca do e-mail.
+- **Paleta (acentos Gestão Marine):** azul profundo `#071C30`, creme `#F5EEDD` e aqua `#28D7D1`, com alto contraste para texto e botões.
+- **Corpo:** título claro da categoria, contagem de itens agrupados e um cartão por registro com **Quadro**, **Item**, **Prazo** (datas ISO `AAAA-MM-DD` exibidas em `DD/MM/AAAA`), **Responsável**, resumo revisado quando houver (fechamento semanal) e botão direto para o item no Farol. Campos ausentes ou em branco viram `a definir`, sem inferências.
+- **Rodapé:** assinatura `Farol · AAA XXVI DE NOVEMBRO`, instrução para desligar o tipo de aviso em **Configurações → Notificações por e-mail** e aviso de que respostas vão para `contato.aaaclp@gmail.com` (`EMAIL_REPLY_TO`).
+- **Sem imagens / texto puro / celular:** conteúdo completo permanece legível se o cliente bloquear imagens; a versão texto puro traz os mesmos campos e links; layout responsivo sem rolagem horizontal em telas estreitas.
+
+Na tela **Configurações → Notificações por e-mail**, enquanto a consulta inicial `/email` ainda não respondeu, a interface exibe um estado neutro (`Verificando configuração…`), evitando o falso aviso de configuração pendente. Em caso de falha na consulta, exibe mensagem neutra de erro. Nenhum polling ou leitura adicional no Firestore foi acrescentado.
 
 ## Configuração manual pela mesa
 
@@ -47,4 +59,6 @@ Essas rotas usam a sessão Firebase normal da mesa; não aceitar nem compartilha
 
 ## Homologação com conta real
 
-Ainda pendente: domínio Verified, autenticação SPF/DKIM/DMARC no cabeçalho recebido, teste na mesa, proposta real chegando só à diretoria dona, preferências e isolamento entre diretorias, prazo real e encaminhamentos, resumo semanal após fechamento. Aprovação automatizada com Resend mockado não comprova DNS, entregabilidade, spam ou acesso às contas reais. Registrar resultados em `docs/VALIDACAO.md` sem segredos.
+Já validado manualmente em 23/12/2026 (conforme relato da mesa): conta Resend Free (`contato.aaaclp@gmail.com`), domínio `aaaclp.com` verificado, `RESEND_API_KEY` no Worker, tela exibindo “E-mail configurado.” e e-mail de teste recebido pela mesa vindo de `farol@aaaclp.com`.
+
+Ainda pendente: conferir o novo modelo visual recebido na mesa (incluindo exibição com imagens bloqueadas e no celular), autenticação SPF/DKIM/DMARC no cabeçalho recebido, proposta real chegando só à diretoria dona, preferências e isolamento entre diretorias, prazo real e encaminhamentos, e resumo semanal após fechamento. Aprovação automatizada com Resend mockado não comprova entregabilidade, spam ou acesso às contas reais. Registrar resultados em `docs/VALIDACAO.md` sem segredos.

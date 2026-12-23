@@ -386,11 +386,18 @@ Cobertura nova: agrupamento/janela móvel, deduplicação e redeploy, payload/ch
 
 | Homologação real | Estado | Evidência necessária |
 |---|---|---|
-| Conta Resend Free e domínio `aaaclp.com` Verified | Pendente | Status no Resend e registros DNS, sem chaves |
+| Conta Resend Free e domínio `aaaclp.com` Verified | Validado pela mesa (23/12/2026) | Conta `contato.aaaclp@gmail.com`, domínio verificado e `RESEND_API_KEY` cadastrado no Worker |
+| Teste administrativo recebido pela mesa | Validado pela mesa (23/12/2026) | Tela exibe “E-mail configurado.” e teste anterior recebido de `farol@aaaclp.com` |
+| Conferência visual do novo modelo (desktop, celular e sem imagens) | Pendente | Novo teste recebido após publicação do layout com brasão da Atlética |
 | SPF/DKIM/DMARC autenticados | Pendente | Resultado dos cabeçalhos de um e-mail recebido |
-| Teste administrativo recebido pela mesa | Pendente | Horário/caixa de recebimento, sem conteúdo sensível |
 | Proposta real recebida só pela conta dona | Pendente | Proposta institucional autorizada e perfis conferidos |
 | Preferências e acesso entre diretorias | Pendente | Opt-out respeitado; outra diretoria não recebe |
 | Atribuição, prazo, ata e fechamento semanal | Pendente | Dados reais revisados e destinatários corretos |
+
+### Reformulação do modelo de e-mail — 23/12/2026
+
+Cobertura automatizada adicionada: template HTML/texto com brasão colorido da Atlética (`/brand/aaaclp-brasao.png`, `alt="Brasão da AAA XXVI DE NOVEMBRO"`, sem `farol-logo.png`), acentos `#071C30`, `#F5EEDD` e `#28D7D1`, tabelas `max-width:600px`, escape XSS em todos os campos (inclusive quadro, prazo, responsável e resumo), ausência de campos virando `a definir`, formatação de data ISO para `DD/MM/AAAA`, botão direto para o item, rodapé `Farol · AAA XXVI DE NOVEMBRO`, instrução de desligamento em **Configurações → Notificações por e-mail**, `reply_to` preservado, renderização móvel sem rolagem horizontal e modo sem imagens em Playwright. Teste SSR em `tests/email-settings.test.ts` comprova o estado neutro `Verificando configuração…` antes da resposta de `/email` e a transição adequada em cada estado.
+
+Execução local aprovada: **220 unitários** (34 arquivos), **15 regras** no emulador Firestore isolado (porta `18094`), **84 e2e** desktop/celular, **38 acessibilidade** e **15 PWA** (3 ignorados por perfil), além de build (`tsc --noEmit && vite build`) e `wrangler deploy --dry-run`. O asset `/brand/aaaclp-brasao.png` e o layout final foram conferidos visualmente em capturas desktop e celular; os testes com Resend mockado não comprovam entrega real nem aparência nos clientes de e-mail da mesa. Nenhum e-mail real foi enviado nos testes.
 
 Passos manuais e manutenção: [EMAIL.md](EMAIL.md). Nenhum resultado automatizado comprova entregabilidade ou valida as contas reais.

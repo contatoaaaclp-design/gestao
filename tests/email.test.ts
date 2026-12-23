@@ -69,7 +69,64 @@ it("uma operação não libera locks concorrentes e confirmação antiga não de
   await f.call("/enqueue",{event:event("a")});advance();await f.alarm();expect(fetch).not.toHaveBeenCalled();
 });
 it("templates escapam HTML, não inventam campos e usam link do item",()=>{
-  const payload=emailTemplate([{...event("a"),name:'<script>alert("x")</script>'}],"https://farol.example.test");expect(payload.html).not.toContain("<script>");expect(payload.html).toContain("a definir");expect(payload.text).toContain("?board=");expect(payload.text).toContain("item=a");
+  const payload=emailTemplate([{...event("a"),name:'<script>alert("x")</script>',board:{...board,name:'<b>Quadro</b>'},due:'<img src=x>',responsiblePerson:'"Pessoa"',summary:'Linha 1\n<svg onload=1>'}],"https://farol.example.test/","contato.aaaclp@gmail.com");
+  expect(payload.subject).toBe("Farol · Propostas aguardando confirmação");
+  expect(payload.html).not.toContain("<script>");
+  expect(payload.html).not.toContain("<b>Quadro</b>");
+  expect(payload.html).not.toContain("<svg");
+  expect(payload.html).not.toContain("<img src=x>");
+  expect(payload.html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+  expect(payload.html).toContain("https://farol.example.test/brand/aaaclp-brasao.png");
+  expect(payload.html).toContain('alt="Brasão da AAA XXVI DE NOVEMBRO"');
+  expect(payload.html).not.toContain("farol-logo.png");
+  expect(payload.html).toContain("max-width:600px");
+  expect(payload.html).toContain("#071C30");
+  expect(payload.html).toContain("#F5EEDD");
+  expect(payload.html).toContain("#28D7D1");
+  expect(payload.html).toContain("Farol · AAA XXVI DE NOVEMBRO");
+  expect(payload.html).toContain("Configurações → Notificações por e-mail");
+  expect(payload.html).toContain("contato.aaaclp@gmail.com");
+  expect(payload.text).toContain("Farol · AAA XXVI DE NOVEMBRO");
+  expect(payload.text).toContain("Quadro: <b>Quadro</b>");
+  expect(payload.text).toContain("?board=");
+  expect(payload.text).toContain("item=a");
+  expect(payload.text).toContain("contato.aaaclp@gmail.com");
+  const missing=emailTemplate([{...event("b"),due:"  ",responsiblePerson:""}],"https://farol.example.test");
+  expect(missing.html).toContain("a definir");
+  expect(missing.text).toContain("Prazo: a definir");
+  expect(missing.text).toContain("Responsável: a definir");
+});
+it("template agrupado formata prazo ISO, lista quadro/item/botão e omite resumo ausente",()=>{
+  const grouped=emailTemplate([
+    {...event("1"),name:"Reserva da quadra",due:"2027-03-01",responsiblePerson:"Diretoria de Esportes"},
+    {...event("2"),name:"Confirmar arbitragem"},
+  ],"https://farol.aaaclp.com");
+  expect(grouped.subject).toBe("Farol · Propostas aguardando confirmação (2)");
+  expect(grouped.html).toContain("2 itens agrupados neste aviso");
+  expect(grouped.html).toContain("Reserva da quadra");
+  expect(grouped.html).toContain("Confirmar arbitragem");
+  expect(grouped.html).toContain("01/03/2027");
+  expect(grouped.html).toContain("Diretoria de Esportes");
+  expect(grouped.html).toContain("Abrir item no Farol");
+  expect(grouped.html).toContain(board.name);
+  expect(grouped.text).toContain("2 itens agrupados neste aviso");
+  expect(grouped.text).toContain("Prazo: 01/03/2027");
+  expect(grouped.text).toContain("Prazo: a definir");
+  expect(grouped.text).toContain("Responsável: a definir");
+  expect(grouped.text).not.toContain("Resumo:");
+  expect(grouped.text).toContain("Para desligar avisos de \"Propostas aguardando confirmação\", acesse Configurações → Notificações por e-mail no Farol");
+});
+it("envio mockado envia novo template com logo institucional, reply_to e remetente preservados",async()=>{
+  const f=fixture();await f.register();await f.call("/enqueue",{event:{...event("mock-layout"),due:"2027-02-10",responsiblePerson:"Ana"}});
+  advance();await f.alarm();expect(fetch).toHaveBeenCalledTimes(1);
+  const payload=JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
+  expect(payload.from).toBe(f.env.EMAIL_FROM);
+  expect(payload.reply_to).toBe(f.env.EMAIL_REPLY_TO);
+  expect(payload.html).toContain("https://farol.example.test/brand/aaaclp-brasao.png");
+  expect(payload.html).toContain(f.env.EMAIL_REPLY_TO);
+  expect(payload.text).toContain("10/02/2027");
+  expect(payload.text).toContain("Responsável: Ana");
+  expect(payload.text).toContain(f.env.EMAIL_REPLY_TO);
 });
 it("preserva outbox em falha e não consulta Firestore para montar o envio",async()=>{
   const db=new DB({EMAIL_QUEUE:{idFromName:()=>"id",get:()=>({fetch:async()=>{throw Error("offline");}})}} as unknown as Env);

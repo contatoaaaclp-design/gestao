@@ -1,5 +1,13 @@
 # Inventário e critérios de entrega
 
+## Modelo profissional de e-mail transacional — 23/12/2026
+
+Template HTML e texto puro (`emailTemplate` em `worker/email-queue.ts`) reformulado em layout institucional em tabelas com estilos inline, largura máxima de 600 px e compatibilidade com Outlook (`mso`), celular e clientes que bloqueiam imagens. Cabeçalho com o brasão colorido oficial da Atlética (`/brand/aaaclp-brasao.png`, PNG transparente 256×256 derivado da arte oficial enviada pela mesa, mantendo `/letterhead/aaaclp.png` intacto para os ofícios em PDF), sem usar o símbolo do Farol/Gestão Marine como marca do e-mail. Paleta Gestão Marine apenas como acento (`#071C30`, `#F5EEDD`, `#28D7D1`). Corpo com título claro, contagem de itens agrupados, cartões com Quadro, Item, Prazo (formatado em `DD/MM/AAAA` quando ISO), Responsável (campos ausentes viram `a definir`), resumo semanal quando houver e botão direto para o item no Farol. Rodapé com assinatura `Farol · AAA XXVI DE NOVEMBRO`, instrução de desligamento em **Configurações → Notificações por e-mail** e aviso de respostas para `contato.aaaclp@gmail.com`.
+
+Ajuste de interface em `src/EmailSettings.tsx`: exibe `Verificando configuração…` enquanto `/email` não responde (e mensagem neutra em caso de erro), evitando o falso aviso de configuração pendente ao abrir Configurações. Sem novo polling, sem leituras extras no Firestore, sem painel de cota e sem alteração de Resend, categorias, padrões, janela de 15 minutos, tetos (100/dia e 3.000/mês) ou regras de privacidade.
+
+Validação local: **220 unitários** (34 arquivos), **15 regras** em emulador isolado (porta 18094), **84 e2e**, **38 acessibilidade** e **15 PWA** aprovados (3 ignorados por perfil); build e `check:worker` aprovados. Todos os envios de teste usam Resend mockado; nenhum e-mail real foi disparado. A publicação pelo pipeline (`main`) e a verificação pública serão registradas após conclusão do run. Detalhes e pendências de homologação real em [EMAIL.md](EMAIL.md) e [VALIDACAO.md](VALIDACAO.md).
+
 ## Página pública de privacidade — 23/12/2026
 
 Criada `/privacidade` como HTML estático, sem JavaScript, autenticação, carregamento do aplicativo ou consultas Firestore. Inclui logo institucional, acentos Marine, visual responsivo, data de vigência e conteúdo em português sobre responsável/contato, dados tratados, integração Google opcional e seus quatro escopos, tokens e desconexão, Resend, operadores, retenção, direitos e armazenamento local. Registros institucionais não prometem exclusão automática ao fim da gestão. Links na entrada (inclusive `/app`) e em Configurações. Branding OAuth documentado em [GOOGLE.md](GOOGLE.md); o preenchimento no console Google permanece manual.

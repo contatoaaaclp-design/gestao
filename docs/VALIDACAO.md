@@ -356,3 +356,7 @@ Quatro fases implementadas/publicadas, mantendo as pendências de homologação 
 | 4. Instalação/Push físico | — | — | Pendente | — | — |
 | 5. Sete quadros/escrita/recusa de exclusão | — | — | Pendente | — | — |
 | 6. Resumos/contagens/isolamento | — | — | Pendente | — | — |
+
+### Evidência automatizada desta entrega
+
+Publicado em 22/12/2026, 23h41 (São Paulo), commit `9a7fca9`, pelo [pipeline 51229730489](https://github.com/contatoaaaclp-design/gestao/actions/runs/51229730489). CI: 176 unitários, 14 regras no emulador, 70 e2e desktop/celular, 36 acessibilidade e 15 PWA aprovados; três PWA ignorados conforme perfil. Build/dry-run e artefato de publicação aprovados. Às 23h42, verificação pública confirmou a versão do frontend/API, OpenAPI 1.2.0 com as operações novas e recusa 401 sem credencial nas três rotas novas. Não houve acesso autenticado a dados institucionais nem preparação de resumos em produção. Essa evidência não preenche nenhuma das linhas de homologação real acima; consumo real de cota, contas e aparelhos continuam pendentes.

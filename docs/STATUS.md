@@ -238,3 +238,7 @@ Commit: `af08702b61b4c88223df2f1bf40857db0d6e42a467f28060f7b7ce372a0f6a9a` · pu
 ## Publicação registrada
 
 Commit: `4b4f0ed3495c4b5a59d74789523630c20fcb6f9c0d53fd5cbe9976716b230afc` · publicação: 2026-12-23T04:16:47Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Publicação registrada
+
+Commit: `cf46fc35a4adfff81454e1275e4a3ceabd935729b6469ef948a67550d396b9bd` · publicação: 2026-12-23T11:03:03Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

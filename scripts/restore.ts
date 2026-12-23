@@ -49,7 +49,9 @@ export async function restoreBackup(db: DB, backup: any) {
       const id = record.id ?? (kind === "organization" ? "marine-2027" : "");
       if (!/^[\w-]{1,180}$/.test(id))
         throw Error("Identificador inválido no backup protegido.");
-      await db.set(`${kind}/${id}`, record);
+      // Backups are paginated, not a global snapshot. Letters may have been issued
+      // after this counter page; require a fresh check before issuing any number.
+      await db.set(`${kind}/${id}`, kind==="officeCounters"?{...record,legacyReviewed:false}:record);
     }
   return { boards: backup.boards.length };
 }

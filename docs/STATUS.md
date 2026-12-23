@@ -163,3 +163,7 @@ Smoke público às 18h39: frontend e API identificam o commit correto; status/Op
 Modo evento com fichas, QR local/câmera, conferência por evento e revogação; Produtos com preço/estoque/Pix configuráveis, revisão de pedido e baixa somente após pagamento confirmado por pessoa; Financeiro com previsto/realizado por evento, CSV Cora revisado/deduplicado, conciliação e vínculo a item. Sem preços, tecido, datas ou responsáveis presumidos. Índices pesquisáveis são somente leitura e não viram demandas ou atalhos para alterar estoque. JSON/backup e exportações CSV próprias incluídos. Limites em PLANO-FASES-2026-12-22.md e QUOTAS.md.
 
 157 unitários (29 arquivos), 14 regras em emulador 18091 incluindo batchGet REST real e negação dos caminhos novos, e seis e2e desktop/celular com axe aprovados localmente. QR produzido pelo navegador foi efetivamente decodificado; os testes de negócios exercitam handlers reais com banco simulado. Build/TypeScript e dry-run aprovados após corrigir um literal de tipo do cache financeiro; a CI repetirá tudo no commit publicado. Não houve operação de negócio, nova credencial ou consulta autenticada em produção. Fase 4 segue pendente.
+
+## Publicação registrada
+
+Commit: `709fe889ae4875a99a12d1bf2178f7f1b60fd596abfd4ac97aa9bb4bb1d08638` · publicação: 2026-12-23T01:57:41Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

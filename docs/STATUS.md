@@ -179,3 +179,7 @@ Patrimônio com QR autenticado, empréstimos/devoluções e histórico; ofícios
 Pendências reais: mesa conferir próximo número livre de cada ano, modelo/texto/assinatura de ofício, protocolo/prazo/destinatário do lembrete; inventário e QR físico com contas permitidas/negadas; conferência de fornecedores/preços/anexos/encerramento pela mesa; câmera/PWA em aparelhos físicos, permissões entre diretorias, Cora/Pix e Muse autenticado. Não foi enviado ofício, fechado evento, movimentado patrimônio ou emitido número institucional real durante os testes.
 
 Contadores restaurados de backup ficam bloqueados para emissão até nova conferência pela mesa; não se presume que uma cópia antiga contenha o último número usado. Fichas de patrimônio têm teto adicional de 750 KB validado antes da escrita.
+
+## Publicação registrada
+
+Commit: `ee7db880c687ba6eda3812f9f93ce6bfb530167ff9e328ac3db25d888589c7a6` · publicação: 2026-12-23T02:18:31Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

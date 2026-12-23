@@ -1,5 +1,8 @@
 import { z } from "zod";
+import{localDate}from"./model";
 export const financeInput = z.object({
+  linkedBoardId:z.string().regex(/^[\w-]{0,180}$/).optional(),
+  linkedItemId:z.string().regex(/^[\w-]{0,180}$/).optional(),
   receivedAt: z.iso.datetime().optional(),
   date: z.iso.date(),
   description: z.string().trim().min(1).max(500),
@@ -8,7 +11,7 @@ export const financeInput = z.object({
   category: z.string().trim().min(1).max(120),
   event: z.string().trim().max(120),
   department: z.string().max(50),
-  payment: z.enum(["Pix", "Transferência", "Dinheiro", "Cartão"]),
+  payment: z.enum(["Pix", "Transferência", "Dinheiro", "Cartão", "a confirmar"]),
   receipt: z.union([z.literal(""), z.url().startsWith("https://")]).default(""),
 });
 export type FinanceEntry = z.infer<typeof financeInput> & {
@@ -32,8 +35,10 @@ export const snapshotInput = z.object({ asOf: z.iso.datetime(), balanceCents: z.
 export type FinanceSnapshot = z.infer<typeof snapshotInput>;
 export function statementBalance(snapshot: FinanceSnapshot | null, entries: FinanceEntry[]) {
   if (!snapshot) return { balance: null, note: "Último extrato a confirmar." };
+  const statementDate=localDate(new Date(snapshot.asOf));
+  if(entries.some(e=>e.direction==="entrada"&&e.payment==="a confirmar"&&e.date>=statementDate))return{balance:null,note:"Confirme o meio de recebimento dos lançamentos posteriores ao extrato."};
   const pix = entries.filter(e => e.direction === "entrada" && e.payment === "Pix");
-  if (pix.some(e => !e.receivedAt && e.date >= snapshot.asOf.slice(0,10))) return { balance: null, note: "Confirme o horário de recebimento dos Pix posteriores ao extrato." };
+  if (pix.some(e => !e.receivedAt && e.date >= statementDate)) return { balance: null, note: "Confirme o horário de recebimento dos Pix posteriores ao extrato." };
   return {balance:snapshot.balanceCents+pix.filter(e=>e.receivedAt && e.receivedAt>snapshot.asOf).reduce((total,e)=>total+e.amountCents,0),note:"Último extrato + Pix recebidos depois dele. Não é saldo em tempo real."};
 }
 export function parseReais(value: string) {

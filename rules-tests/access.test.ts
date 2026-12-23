@@ -268,6 +268,8 @@ it("executa gravação, precondições e agregação usando o transporte REST re
     expect(periodFirst.items).toHaveLength(30);
     expect(periodSecond.items).toHaveLength(16);
     expect(new Set([...periodFirst.items,...periodSecond.items].map(row=>row.id)).size).toBe(46);
+    const fetched=await db.getMany<{text:string}>(["boards/wire/comments/c-000","boards/wire/comments/c-001","boards/wire/comments/missing"]);
+    expect(fetched.size).toBe(2);expect(fetched.get("boards/wire/comments/c-000")?.text).toBe("Comentário 0");
     await db.removeWithAudit("boards/wire/comments/unrelated", "boards/wire/activities/api-delete", { id: "api-delete", itemId: "other-item", text: "Comentário excluído pela API", author: member.name });
     expect(await db.get("boards/wire/comments/unrelated")).toBeNull();
     expect((await db.get<any>("boards/wire/activities/api-delete"))?.author).toBe(member.name);
@@ -424,6 +426,11 @@ describe("isolamento de dados Firestore", () => {
       "automationCatalogs/private",
       "boards/private/meetingReviews/review",
       "weeklyClosures/latest",
+      "boards/private/eventRecords/participant",
+      "boards/private/eventBadges/code",
+      "boards/private/productOrders/order",
+      "boards/private/productVariants/size",
+      "boards/private/budgets/event",
     ])
       await assertFails(getDoc(doc(db, path)));
   });

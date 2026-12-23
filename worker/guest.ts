@@ -50,7 +50,7 @@ export async function publicGuest(request:Request, db:DB, secret:string) {
   const columns = view.data.columns.map(c => available.find(a => a.id === c)).filter((c):c is NonNullable<typeof c> => !!c);
   const url = new URL(request.url);
   const page = await db.page<Item>(`boards/${link.boardId}/items`,100,url.searchParams.get("pageToken") ?? "");
-  const rows = page.items.filter(i => !i.deleted && !i.archived && (!view.data.status || view.data.status === i.status) && (!view.data.group || view.data.group === i.group) && (!view.data.itemIds.length || view.data.itemIds.includes(i.id)));
+  const rows = page.items.filter(i => !i.deleted && !i.archived && !i.managedRecord && (!view.data.status || view.data.status === i.status) && (!view.data.group || view.data.group === i.group) && (!view.data.itemIds.length || view.data.itemIds.includes(i.id)));
   await db.commit([
     {path:viewPath,data:{...view.data,lastAccessAt:now()},updateTime:view.updateTime},
   ]);

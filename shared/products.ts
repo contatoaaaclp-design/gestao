@@ -1,0 +1,6 @@
+import {z}from"zod";
+export const variantInput=z.object({name:z.string().trim().min(1).max(240),size:z.string().trim().min(1).max(80),stock:z.number().int().min(0).max(1000000),priceCents:z.number().int().min(0).max(1000000000).nullable(),costCents:z.number().int().min(0).max(1000000000).nullable(),fabric:z.string().max(240).default(""),deliveryDue:z.union([z.literal(""),z.iso.date()]).default("")}).strict();
+export const orderInput=z.object({operationId:z.uuid().optional(),variantId:z.string().regex(/^[\w-]{1,180}$/),quantity:z.number().int().positive().max(1000),customer:z.string().trim().min(1).max(240),sourceItemId:z.string().regex(/^[\w-]{0,180}$/)}).strict();
+export type Variant=z.infer<typeof variantInput>&{id:string;boardId:string;updatedAt:string};
+export type ProductOrder=z.infer<typeof orderInput>&{id:string;boardId:string;status:"aguardando Pix"|"pago"|"separado"|"retirado";unitPriceCents:number;unitCostCents:number|null;createdAt:string;updatedAt:string;confirmedBy?:string;confirmedAt?:string};
+export function productMargin(orders:ProductOrder[]){const paid=orders.filter(o=>o.status!=="aguardando Pix"),revenue=paid.reduce((total,o)=>total+o.unitPriceCents*o.quantity,0);return{revenue,margin:paid.some(o=>o.unitCostCents==null)?null:revenue-paid.reduce((total,o)=>total+o.unitCostCents!*o.quantity,0)};}

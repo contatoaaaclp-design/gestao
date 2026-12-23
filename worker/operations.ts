@@ -167,6 +167,7 @@ export async function saveItem(
   const path = `boards/${board.id}/items/${itemId}`;
   const version = await db.versioned<Item>(path);
   const previous = version?.data;
+  if(previous?.managedRecord)throw new HttpError(403,"Use o painel deste registro para preservar seus controles e histórico.");
   itemWrite(actor, board, previous ?? { owner: input.owner ?? "", department: input.department ?? board.department ?? "" });
   if (actor.member.role !== "admin" && board.accessPolicy) {
     if (input.department !== undefined && input.department !== previous?.department && input.department !== actor.member.department)

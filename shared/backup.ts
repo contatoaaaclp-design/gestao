@@ -11,6 +11,13 @@ export const boardBackupKinds = [
   "financeSnapshots",
   "guestViews",
   "meetingReviews",
+  "eventRecords",
+  "eventBadges",
+  "productVariants",
+  "productOrders",
+  "productSettings",
+  "budgets",
+  "bankImportSettings",
 ] as const;
 export const protectedBackupKinds = [
   "proposals",

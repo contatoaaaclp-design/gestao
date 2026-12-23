@@ -1,12 +1,17 @@
 import { DB, HttpError, now, id } from "./db";
 import { admin, boardAccess, boardWrite, type Actor } from "./auth";
 import { financeInput, snapshotInput } from "../shared/finance";
+import{z}from"zod";
 export async function financeRoute(
   request: Request,
   db: DB,
   actor: Actor,
   path: string,
 ) {
+  const reconcile=path.match(/^\/boards\/([\w-]+)\/finance\/([\w-]+)\/reconcile$/);
+  if(reconcile){admin(actor);const board=await boardAccess(db,actor,reconcile[1]);if(board.accessPolicy!=="mesa"||!board.id.endsWith("-financeiro"))throw new HttpError(403,"Use o Financeiro da mesa.");boardWrite(actor,board);if(board.archived)throw new HttpError(403,"Quadro arquivado: somente leitura.");if(request.method!=="POST")throw new HttpError(405,"Método não permitido.");const input=z.object({payment:z.enum(["Pix","Transferência","Dinheiro","Cartão"]),receivedAt:z.union([z.literal(""),z.iso.datetime()]),category:z.string().trim().min(1).max(120),event:z.string().max(120)}).strict().parse(await request.json());if(input.receivedAt&&input.receivedAt>now())throw new HttpError(400,"O recebimento não pode ter horário futuro.");const entryPath=`boards/${board.id}/finance/${reconcile[2]}`,prior=await db.versioned<any>(entryPath);if(!prior||prior.data.deleted)throw new HttpError(404,"Lançamento não encontrado.");const activityId=id();await db.commit([{path:entryPath,data:{...prior.data,...input,receivedAt:input.receivedAt||undefined,reconciledBy:actor.uid,reconciledAt:now()},updateTime:prior.updateTime},{path:`boards/${board.id}/activities/${activityId}`,data:{id:activityId,boardId:board.id,itemId:"",text:`Lançamento ${reconcile[2]} conciliado por pessoa: ${input.payment} / ${input.category}`,author:actor.member.name,createdAt:now()},create:true}]);return Response.json({ok:true});}
+  const linkMatch=path.match(/^\/boards\/([\w-]+)\/finance\/([\w-]+)\/link$/);
+  if(linkMatch){admin(actor);const board=await boardAccess(db,actor,linkMatch[1]);if(board.accessPolicy!=="mesa"||!board.id.endsWith("-financeiro"))throw new HttpError(403,"Use o Financeiro da mesa.");boardWrite(actor,board);if(request.method!=="POST")throw new HttpError(405,"Método não permitido.");const input=z.object({linkedBoardId:z.string().regex(/^[\w-]{0,180}$/),linkedItemId:z.string().regex(/^[\w-]{0,180}$/)}).strict().parse(await request.json());if(!!input.linkedBoardId!==!!input.linkedItemId)throw new HttpError(400,"Informe quadro e item juntos.");if(input.linkedBoardId){await boardAccess(db,actor,input.linkedBoardId);const item=await db.get<any>(`boards/${input.linkedBoardId}/items/${input.linkedItemId}`);if(!item||item.deleted)throw new HttpError(404,"Item do evento não encontrado.");}const entryPath=`boards/${board.id}/finance/${linkMatch[2]}`,prior=await db.versioned<any>(entryPath);if(!prior||prior.data.deleted)throw new HttpError(404,"Lançamento não encontrado.");const activityId=id();await db.commit([{path:entryPath,data:{...prior.data,...input,linkedBy:actor.uid,linkedAt:now()},updateTime:prior.updateTime},{path:`boards/${board.id}/activities/${activityId}`,data:{id:activityId,boardId:board.id,itemId:"",text:`Vínculo do lançamento ${linkMatch[2]} atualizado`,author:actor.member.name,createdAt:now()},create:true}]);return Response.json({ok:true});}
   const snapshotMatch = path.match(/^\/boards\/([\w-]+)\/finance-snapshot$/);
   if (snapshotMatch) {
     admin(actor);
@@ -46,6 +51,9 @@ export async function financeRoute(
   if (request.method === "PUT" && match[2]) {
     boardWrite(actor, board);
     const input = financeInput.parse(await request.json());
+    if(input.receivedAt&&input.receivedAt>now())throw new HttpError(400,"O recebimento não pode ter horário futuro.");
+    if(!!input.linkedBoardId!==!!input.linkedItemId)throw new HttpError(400,"Informe quadro e item juntos.");
+    if(input.linkedBoardId){await boardAccess(db,actor,input.linkedBoardId);if(!await db.get(`boards/${input.linkedBoardId}/items/${input.linkedItemId}`))throw new HttpError(400,"Item vinculado não encontrado.");}
     const entry = {
       ...input,
       id: match[2],

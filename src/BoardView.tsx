@@ -2,6 +2,8 @@ import { choices, columnText, parseColumnCsv, validateColumnValues } from "../sh
 import { PublicFormSettings } from "./PublicFormSettings";
 import { AutomationRecipe } from "./AutomationRecipe";
 import { GuestViews } from "./GuestViews";
+import{EventOperations}from"./EventOperations";
+import{ProductOperations}from"./ProductOperations";
 import { automationActionLabels, automationTriggerLabels } from "../shared/automations";
 import {
   Archive,
@@ -218,7 +220,7 @@ export function BoardView({
           `/export?boardId=${board.id}&kind=items` +
             (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : ""),
         );
-        exportItems.push(...page.items);
+        exportItems.push(...page.items.filter(item=>!item.managedRecord));
         pageToken = page.nextPageToken ?? "";
       } while (pageToken);
     }
@@ -319,6 +321,8 @@ export function BoardView({
   return (
     <>
       {loadStatus}
+      <EventOperations key={`event-${board.id}`} board={board}/>
+      <ProductOperations key={`products-${board.id}`} board={board}/>
       <div hidden={itemsLoading || !!itemsError}>
         {board.readOnly && (
           <p className="info-banner" role="status">

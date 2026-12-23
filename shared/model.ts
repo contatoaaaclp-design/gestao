@@ -74,6 +74,7 @@ export type Board = {
   updatedAt: string;
 };
 export type Item = {
+  managedRecord?: { kind: string; id: string };
   formResponse?: { submittedAt: string; answers: Record<string, string | number | boolean>; labels: Record<string, string> };
   responsiblePerson?: string;
   department?: string;
@@ -263,7 +264,7 @@ export function newItem(boardId: string, name: string, group = "Novos"): Item {
   };
 }
 export const visibleItems = (items: Item[]) =>
-  items.filter((i) => !i.deleted && !i.archived);
+  items.filter((i) => !i.deleted && !i.archived && !i.managedRecord);
 export const percent = (items: Item[]) =>
   items.length
     ? Math.round(
@@ -311,6 +312,7 @@ export function canEditBoard(board: Board, member: Member) {
   return board.accessPolicy !== "department" || board.department === memberDepartment(member);
 }
 export function canEditItem(board: Board, item: Pick<Item, "owner" | "department">, member: Member) {
+  if ((item as Item).managedRecord) return false;
   if (board.readOnly) return false;
   if (!member.active || !canAccess(board, member.id, member.role, member.teamIds)) return false;
   if (member.role === "admin") return true;
@@ -395,7 +397,7 @@ export function csv(rows: string[][]) {
       .join("\r\n")
   );
 }
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, delimiter = ","): string[][] {
   const rows: string[][] = [];
   let row: string[] = [],
     field = "",
@@ -408,7 +410,7 @@ export function parseCsv(text: string): string[][] {
         field += '"';
         i++;
       } else quoted = !quoted;
-    } else if (c === "," && !quoted) {
+    } else if (c === delimiter && !quoted) {
       row.push(field);
       field = "";
     } else if (c === "\n" && !quoted) {

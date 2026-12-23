@@ -5,6 +5,9 @@ import { guestRoute, publicGuest } from "./guest";
 import { boardBackupKinds } from "../shared/backup";
 import { meetingsRoute } from "./meetings";
 import { weeklyRoute } from "./weekly";
+import{eventOperationsRoute}from"./event-operations";
+import{productsRoute}from"./products";
+import{budgetRoute}from"./budget";
 import { readInbox } from "./inbox";
 import { inboxSignal } from "./inbox-signals";
 import { createCredential } from "./credentials";
@@ -202,6 +205,9 @@ export async function route(request: Request, env: Env): Promise<Response> {
   if(meetingsResponse)return meetingsResponse;
   const weeklyResponse = await weeklyRoute(request,db,actor,path);
   if(weeklyResponse)return weeklyResponse;
+  const eventResponse=await eventOperationsRoute(request,db,actor,path);if(eventResponse)return eventResponse;
+  const productResponse=await productsRoute(request,db,actor,path);if(productResponse)return productResponse;
+  const budgetResponse=await budgetRoute(request,db,actor,path);if(budgetResponse)return budgetResponse;
   const boardReadResponse = await boardReadRoute(request, db, actor, path);
   if (boardReadResponse) return boardReadResponse;
   const backupResponse = await backupRoute(request, db, actor, path);
@@ -537,7 +543,7 @@ export async function route(request: Request, env: Env): Promise<Response> {
         }
       }
       return json({
-        exportKinds: boardBackupKinds.filter(kind => actor.member.role === "admin" || !["guestViews","financeSnapshots","meetingReviews"].includes(kind)),
+        exportKinds: boardBackupKinds.filter(kind => (actor.member.role === "admin" || !["guestViews","financeSnapshots","meetingReviews","budgets","bankImportSettings"].includes(kind))&&(!["eventRecords","eventBadges"].includes(kind)||actor.member.role==="admin"||["Eventos","Esportes"].includes(actor.member.department??""))),
         protectedCollections,
         members: await db.list<Member>("members", 100),
         teams: await db.list("teams", 100),
@@ -552,7 +558,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
       !(boardBackupKinds as readonly string[]).includes(kind)
     )
       throw new HttpError(400, "Coleção inválida.");
-    if (["guestViews","financeSnapshots","meetingReviews"].includes(kind) && actor.member.role !== "admin") throw new HttpError(403,"Coleção restrita à mesa.");
+    if (["guestViews","financeSnapshots","meetingReviews","budgets","bankImportSettings"].includes(kind) && actor.member.role !== "admin") throw new HttpError(403,"Coleção restrita à mesa.");
+    if(["eventRecords","eventBadges"].includes(kind)&&actor.member.role!=="admin"&&!["Eventos","Esportes"].includes(actor.member.department??""))throw new HttpError(403,"Fichas do evento restritas à equipe autorizada.");
     return json(
       await listPage(
         db,

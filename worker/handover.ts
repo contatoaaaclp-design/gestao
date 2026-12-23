@@ -251,7 +251,7 @@ export async function executeHandover(db: DB, actor: Actor, year: number) {
             plan.after,
           );
           for (const item of items)
-            if (!item.deleted && !item.archived && item.status !== "Feito") {
+            if (!item.deleted && !item.archived && item.status !== "Feito" && !item.managedRecord) {
               const targetPath = `boards/${targetId}/items/${item.id}`;
               if (!(await db.get(targetPath)))
                 await db.set(targetPath, {

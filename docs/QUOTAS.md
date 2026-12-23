@@ -60,3 +60,18 @@ Não houve sondagem de dados de produção durante a implementação para não p
 | Backup | Coleções por quadro meetingReviews e globais weeklyClosures/meetingActions incluídas no job paginado existente | Sem credenciais/lookup de links. Sem varrer ou reescrever atividades legadas |
 
 Gerações do resumo são explícitas, não repetidas ao abrir a Visão geral, filtrar widgets ou alternar abas. Uma mudança durante a paginação pode exigir geração nova; nenhum resultado é anunciado como snapshot transacional global. O teto interrompe sem exibir resumo incompleto. A franquia já bloqueada não é renovada por este deploy e não foi sondada durante esses testes.
+
+## Melhorias — Fase 3, 22/12/2026
+
+| Funcionalidade | Leituras extras por ação | Escritas / limites |
+| --- | --- | --- |
+| Modo evento | Ao abrir/atualizar: páginas de 100, teto de 1.000 registros, com permissão revalidada. Editar: quadro + versão da ficha/índice e eventual resposta de origem | Ficha + índice seguro + histórico num commit. Sem nome/documento de motorista no índice compartilhado |
+| QR e câmera | Gerar imagem/ler pixels: zero leituras Firestore, tudo local. Emitir: quadro/ficha; validar: quadro + hash + ficha; sem busca de outras delegações | Emitir/regenerar grava ficha e hash; credenciar grava ficha/histórico apenas na primeira confirmação. Revogar limpa referência com precondição. Câmera processa quadros localmente, sem polling HTTP |
+| Produtos | Abrir/atualizar: variantes e pedidos em páginas de 100, até 1.000 por coleção + configuração Pix. Confirmar pagamento: quadro + pedido + variante + índice | Commit único de estoque/pedido/históricos/índice; repetição não baixa de novo. Ajuste de contagem só por pessoa e com motivo. Sem listener próprio |
+| Orçamento | Reutiliza os lançamentos já carregados pelo Financeiro; só pagina previsões (100/página, até 1.000). Não abre outra leitura do ledger | Previsão em commit com precondição; vínculo lê somente o quadro/item escolhido |
+| CSV Cora | Arquivo e mapeamento locais. Prévia/confirmar: quadro + configuração da conta + batchGet dos até 200 IDs calculados. Não varre a coleção financeira para detectar duplicados | Prévia: zero escritas. Confirmar: somente novos lançamentos + auditoria e configuração inicial da conta. Conflito exige nova prévia; IDs duplicados não são regravados |
+| Conciliação/vínculo | Quadro/lançamento e, se informado, quadro/item de origem | Somente campos revisados e histórico no mesmo commit; sem alterar valor/data bancária original |
+| Cache financeiro/controle de conta | Zero leituras novas: usa a carga completa existente. Sem comprovantes, URLs privadas ou credenciais; cache de até cinco quadros continua valendo | Somente armazenamento local e limpeza; requisição pendente não repovoa cache depois do logout. Sem fila de escrita |
+| Backup | Mesma paginação/cron: eventRecords/eventBadges/productVariants/productOrders/productSettings/budgets/bankImportSettings. Hashes de QR não são credenciais de conta nem concedem acesso sem sessão | Sem código bruto do QR, segredo de conector ou nova migração. Exportação das fichas do evento restringe perfis também na API genérica |
+
+Estimativas não incluem regras/autenticação e o custo existente dos listeners de itens: cada alteração de índice acrescenta o documento correspondente aos observadores autorizados do quadro aberto. Nenhum polling foi acrescentado. QR/câmera usam dependências gratuitas locais e os frames nunca são enviados. Limites de 1.000/200 interrompem operações sem apresentar totais parciais. Foram usados emulador e dados sintéticos; cota e CSV bancário reais continuam pendentes de conferência.

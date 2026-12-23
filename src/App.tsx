@@ -634,7 +634,7 @@ function Workspace() {
             ) : page === "board" || page === "archive" ? (
               board?.accessPolicy === "mesa" &&
               board.id.endsWith("-financeiro") ? (
-                <Finance board={board} />
+                <Finance key={board.id} board={board} />
               ) : board ? (
                 <BoardView
                   key={board.id}

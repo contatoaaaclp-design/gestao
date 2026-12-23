@@ -150,6 +150,13 @@ export class DB {
     const d = await this.request("/" + path);
     return d ? (object(d.fields ?? {}) as T) : null;
   }
+  async getMany<T>(paths: string[]): Promise<Map<string,T>> {
+    if(paths.length>200)throw new HttpError(400,"Use até 200 documentos por lote.");
+    const rows=await this.request(":batchGet",{method:"POST",body:JSON.stringify({documents:paths.map(path=>this.name(path))})});
+    const result=new Map<string,T>();
+    for(const row of rows??[])if(row.found)result.set(row.found.name.slice(this.name("").length),object(row.found.fields??{}) as T);
+    return result;
+  }
   async list<T = Record<string, unknown>>(path: string, n = 200): Promise<T[]> {
     const d = await this.request("/" + path + `?pageSize=${n}`);
     return (d?.documents ?? []).map((x: any) => object(x.fields ?? {}));

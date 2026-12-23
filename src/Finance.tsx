@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Board, csv, localDate } from "../shared/model";
 import {
   type FinanceEntry,
@@ -7,10 +7,15 @@ import {
   parseReais,
 } from "../shared/finance";
 import { departments } from "../shared/marine";
+import{EventBudget}from"./EventBudget";
+import{itemReference}from"../shared/item-reference";
+import{OperationForm}from"./OperationForm";
+import{saveFinanceOffline}from"./offline-cache";
 import { useData } from "./data";
 import { act, download } from "./ui";
-export function Finance({ board }: { board: Board }) {
-  const { api, member, demo } = useData();
+export function Finance({ board: currentBoard }: { board: Board }) {
+  const { api, member, demo, online } = useData();
+  const board=online?currentBoard:{...currentBoard,readOnly:true};
   const [entries, setEntries] = useState<FinanceEntry[]>([]),
     [loading, setLoading] = useState(false),
     [loaded, setLoaded] = useState(false),
@@ -19,7 +24,12 @@ export function Finance({ board }: { board: Board }) {
     [to, setTo] = useState(""),
     [category, setCategory] = useState(""),
     [event, setEvent] = useState("");
+  const[linkEntry,setLinkEntry]=useState<FinanceEntry|null>(null);
+  const[reconcilingEntry,setReconcilingEntry]=useState<FinanceEntry|null>(null);
+  const cacheLease=useRef(0);
+  useEffect(()=>{cacheLease.current++;return()=>{cacheLease.current++;};},[board.id,member?.id,member?.role]);
   async function load() {
+    const lease=cacheLease.current;
     setLoading(true);
     setLoaded(false);
     try {
@@ -32,8 +42,10 @@ export function Finance({ board }: { board: Board }) {
         all.push(...page.items);
         after = page.next;
       } while (after);
+      if(lease!==cacheLease.current)return;
       setEntries(all);
       setLoaded(true);
+      if(member?.role==="admin")try{saveFinanceOffline(localStorage,member,board,all);}catch{/* storage unavailable */}
     } finally {
       setLoading(false);
     }
@@ -59,6 +71,7 @@ export function Finance({ board }: { board: Board }) {
     <section className="settings-panel">
       <h1>{board.name}</h1>
       <p>Registro financeiro da mesa · Valores em reais</p>
+      <EventBudget board={board} entries={entries} ledgerLoaded={loaded} reloadLedger={load}/>
       {board.readOnly && (
         <p role="status">Gestão encerrada: somente leitura.</p>
       )}
@@ -149,6 +162,7 @@ export function Finance({ board }: { board: Board }) {
                   "Diretoria",
                   "Pagamento",
                   "Comprovante",
+                  "Item vinculado",
                 ],
                 ...filtered.map((e) => [
                   e.date,
@@ -160,6 +174,7 @@ export function Finance({ board }: { board: Board }) {
                   e.department,
                   e.payment,
                   e.receipt,
+                  e.linkedBoardId?`${location.origin}/app?board=${e.linkedBoardId}&item=${e.linkedItemId}`:"",
                 ]),
               ]),
             "text/csv;charset=utf-8",
@@ -217,6 +232,9 @@ export function Finance({ board }: { board: Board }) {
                       Ver comprovante
                     </a>
                   )}
+                  {entry.linkedBoardId&&<a href={`/app?board=${encodeURIComponent(entry.linkedBoardId)}&item=${encodeURIComponent(entry.linkedItemId??"")}`}>Abrir item vinculado</a>}
+                  {!board.readOnly&&!board.archived&&<button disabled={demo} onClick={()=>setLinkEntry(entry)}>Vincular ao item do evento</button>}
+                  {!board.readOnly&&!board.archived&&<button disabled={demo} onClick={()=>setReconcilingEntry(entry)}>Conciliar classificação e recebimento</button>}
                 </td>
               </tr>
             ))}
@@ -243,6 +261,7 @@ export function Finance({ board }: { board: Board }) {
                       amountCents: parseReais(String(input.amount)),
                       amount: undefined,
                       receivedAt: input.receivedAt ? new Date(String(input.receivedAt)).toISOString() : undefined,
+                      ...itemReference(String(input.itemLink??""),location.origin),itemLink:undefined,
                     }),
                   },
                 );
@@ -315,12 +334,15 @@ export function Finance({ board }: { board: Board }) {
               <input name="receipt" type="url" placeholder="https://" />
             </label>
             <label>Horário de recebimento (Pix, quando conhecido)<input name="receivedAt" type="datetime-local" /></label>
+            <label>Link do item do evento, opcional<input name="itemLink" type="url" placeholder="Cole o link interno do item"/></label>
           </div>
           <button className="primary" disabled={busy}>
             Registrar lançamento
           </button>
         </form>
       )}
+      {linkEntry&&<OperationForm title="Vincular lançamento ao evento" fields={[{id:"itemLink",label:"Link interno do item do evento"}]} initial={{itemLink:linkEntry.linkedBoardId?`${location.origin}/app?board=${linkEntry.linkedBoardId}&item=${linkEntry.linkedItemId}`:""}} close={()=>setLinkEntry(null)} save={async data=>{await api(`/boards/${board.id}/finance/${linkEntry.id}/link`,{method:"POST",body:JSON.stringify(itemReference(String(data.itemLink),location.origin))});await load();}}/>}
+      {reconcilingEntry&&<OperationForm title="Conciliar lançamento confirmado" fields={[{id:"payment",label:"Meio de pagamento confirmado",type:"select",required:true,options:["Pix","Transferência","Dinheiro","Cartão"].map(value=>({value,label:value}))},{id:"receivedAt",label:"Horário de recebimento, quando conhecido",type:"datetime"},{id:"category",label:"Categoria confirmada",required:true},{id:"event",label:"Evento confirmado, se houver"}]} initial={{payment:reconcilingEntry.payment==="a confirmar"?"":reconcilingEntry.payment,receivedAt:reconcilingEntry.receivedAt??"",category:reconcilingEntry.category,event:reconcilingEntry.event}} close={()=>setReconcilingEntry(null)} save={async data=>{await api(`/boards/${board.id}/finance/${reconcilingEntry.id}/reconcile`,{method:"POST",body:JSON.stringify(data)});await load();}}/>}
     </section>
   );
 }

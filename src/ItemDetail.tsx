@@ -158,7 +158,7 @@ export function ItemDetail({
           </p>
         )}
         {!canEditItem(board, item, member!) && (
-          <p className="info-banner">Leitura: demanda de outra diretoria.</p>
+          <p className="info-banner">{item.managedRecord ? "Registro gerenciado: use o painel do quadro para consultar e alterar sua ficha." : "Leitura: demanda de outra diretoria."}</p>
         )}
         <fieldset
           className="marine-edit-fields"

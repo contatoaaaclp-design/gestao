@@ -32,7 +32,7 @@ Para preparar o ambiente local, execute `npm run config:init -- gestao-189af`. O
 | `FIREBASE_PRIVATE_KEY` | `private_key` do mesmo JSON, incluindo cabeçalhos PEM | Segredo do Worker |
 | `INTEGRATION_KEY` | Segredo de 32 bytes em base64url, gerado por `config:init` | Segredo do Worker para integrações OAuth |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Projeto Supabase e chave de serviço com acesso ao bucket privado | Segredos do Worker |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth para Gmail/Agenda; separado do login Firebase | Segredos opcionais do Worker |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth para Agenda/Drive; separado do login Firebase. Ver [GOOGLE.md](GOOGLE.md) | Segredos opcionais do Worker |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET` | Aplicativo OAuth e webhook GitHub | Segredos opcionais do Worker |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Configuração institucional de Web Push | Segredos opcionais do Worker; ver [NOTIFICACOES.md](NOTIFICACOES.md) |
 

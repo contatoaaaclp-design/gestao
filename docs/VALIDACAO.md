@@ -1,5 +1,15 @@
 # Verificação da versão inicial
 
+## Google Agenda e Drive — 23/12/2026
+
+Cobertura acrescentada: escopos mínimos/offline, identidade da conta, uso único e expiração de estado OAuth, cifragem e ausência de token no status, refresh/reutilização, `invalid_grant` sem repetição, indisponibilidade temporária, revogação/desconexão, dia inteiro, idempotência e novo vínculo após exclusão, atualização/exclusão pelo scanner, isolamento da conta dona do quadro, ausência de consulta para itens sem vínculo, erro visível sem loop, confirmação de gestão, ID de arquivo reservado antes de upload e recuperação de resposta perdida. Regras negam acesso SDK a integrações, estados OAuth e reservas de operação, inclusive para administradores.
+
+Os fluxos novos de navegador verificam os serviços em desktop/celular e executam conectar → evento → upload → desconectar → reconectar contra handlers reais com respostas Google inteiramente mockadas. A suíte de regressão também cobre login demonstrativo, Muse, quatro fases, acessibilidade e PWA. Houve uma falha inicial no texto acentuado do painel novo; corrigida e verificada novamente. Nenhuma chamada aos serviços reais Google ou alteração de permissões/arquivos/eventos reais foi feita pelos testes.
+
+Resultado local: **215 unitários, 15 regras, 78 e2e, 36 acessibilidade e 15 PWA aprovados**, com três PWA ignorados por não se aplicarem ao perfil. Build e dry-run aprovados. A CI usa Node 24; a estação local executou com Node 22.23.2. O pipeline repete toda a suíte no runtime exigido antes de permitir a publicação.
+
+Pendências reais: executar todo o checklist de [GOOGLE.md](GOOGLE.md) após conferir a configuração institucional existente. Conferir escolha de conta, consentimento, evento de dia inteiro, atualização/exclusão, pasta privada, arquivo e ata `.txt`, cancelamento da confirmação, bloqueio entre diretorias, token revogado e reconexão. Publicação e testes simulados não substituem essa homologação. Evidência do pipeline será acrescentada após publicação.
+
 Atualização visual: identidade original roxa, página inicial, navegação e ícones PWA restaurados por solicitação do usuário. Os 22 testes de navegador e 12 testes PWA passaram; três combinações não aplicáveis foram ignoradas. Dados importados e permissões permanecem preservados.
 
 ## Adaptação Marine 2027 — 20/12/2026

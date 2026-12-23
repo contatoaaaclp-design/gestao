@@ -1,4 +1,6 @@
 import { emailRoute, emailCall } from "./email";
+import { googleRoute } from "./google";
+import { disconnectProvider } from "./integrations";
 export { EmailQueue } from "./email-queue";
 import { renameGroupInput, validateGroupRename } from "./connector-groups";
 import { connectorOverview, rebuildOverview } from "./connector-overview";
@@ -53,14 +55,9 @@ import {
   oauthStart,
   oauthCallback,
   integrationStatus,
-  googleActivity,
-  googleSend,
-  googleEvent,
   githubSync,
   flushOutbox,
   syncConnections,
-  configureMailbox,
-  syncMailboxNow,
   githubWebhook,
   flushGithubEvent,
 } from "./integrations";
@@ -396,29 +393,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return json(await oauthStart(db, actor, start[1]));
   const disconnect = path.match(/^\/integrations\/(google|github)$/);
   if (disconnect && method === "DELETE") {
-    await db.remove(`integrations/${actor.uid}-${disconnect[1]}`);
+    await disconnectProvider(db, actor, disconnect[1]);
     return json({ ok: true });
   }
-  if (path === "/integrations/google/activity")
-    return json(
-      await googleActivity(
-        db,
-        actor,
-        url.searchParams.get("email") ?? undefined,
-      ),
-    );
-  if (path === "/integrations/google/tickets" && method === "POST") {
-    const input = z
-      .object({ boardId: z.string().regex(/^[\w-]+$/) })
-      .parse(await body(request));
-    return json(await configureMailbox(db, actor, input.boardId));
-  }
-  if (path === "/integrations/google/tickets/sync" && method === "POST")
-    return json(await syncMailboxNow(db, actor));
-  if (path === "/integrations/google/send" && method === "POST")
-    return json(await googleSend(db, actor, await body(request)));
-  if (path === "/integrations/google/events" && method === "POST")
-    return json(await googleEvent(db, actor, await body(request)));
+  if (/^\/integrations\/google\/(activity|tickets|tickets\/sync|send|events)$/.test(path)) throw new HttpError(409, "Use as ações de Agenda e Drive no item. Gmail não faz parte desta conexão.");
+  const googleResponse = await googleRoute(request, db, actor, path);
+  if (googleResponse) return googleResponse;
   if (path === "/integrations/github/sync" && method === "POST") {
     const input = z
       .object({ repo: z.string(), boardId: z.string() })

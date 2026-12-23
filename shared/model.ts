@@ -75,6 +75,8 @@ export type Board = {
   updatedAt: string;
 };
 export type Item = {
+  googleCalendar?: { userId: string; eventId: string; generation?: number; enabled: boolean; fingerprint: string; error?: string; syncedAt?: string };
+  googleDrive?: { fileId: string; url: string; name: string }[];
   reminderUserId?: string;
   managedRecord?: { kind: string; id: string };
   formResponse?: { submittedAt: string; answers: Record<string, string | number | boolean>; labels: Record<string, string> };

@@ -193,7 +193,7 @@ Arquivos grandes e documentos de trabalho podem continuar no Google Drive, com o
 
 ## 7. Habilitar Gmail e Google Agenda
 
-As APIs Gmail e Google Calendar foram habilitadas no projeto `gestao-189af` e as credenciais `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` foram publicadas como segredos do Worker em **21/12/2026**. A chave de proteção das integrações existente foi preservada. O início do fluxo foi conferido quanto ao callback, aos escopos e à exigência de login; a conta já foi autorizada pelo usuário. Consultas reais ao perfil Gmail e aos eventos da Agenda retornaram sucesso em 21/12/2026, sem imprimir conteúdo pessoal. Envio de e-mail e criação de evento não foram realizados nessa conferência. O servidor pede leitura/envio de Gmail e acesso a eventos da Agenda no mesmo consentimento Google.
+Registro histórico: as APIs Gmail e Google Calendar foram habilitadas no projeto `gestao-189af` e as credenciais `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` foram publicadas como segredos do Worker em **21/12/2026**. Houve consultas reais Gmail/Agenda nessa data; envio de e-mail e criação de evento não foram executados. **Em 23/12/2026, o fluxo foi restringido a Agenda e Drive**, com ações nos itens e sem solicitar Gmail. A autorização anterior não valida o novo escopo Drive. Siga [GOOGLE.md](GOOGLE.md) para ativar Drive API, conferir consentimento/credencial e reconectar cada conta, preservando a chave de proteção existente.
 
 **Conexão confirmada:** use a Central de comunicação nas Configurações. Para conectar outra conta ou renovar a autorização, abra Configurações → Integrações → Google → Conectar/Reconectar.
 

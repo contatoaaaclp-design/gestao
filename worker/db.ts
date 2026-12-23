@@ -200,6 +200,12 @@ export class DB {
   async set(path: string, value: object) {
     await this.writeCommit([{ path, data: value }]);
   }
+  // Server-only integration metadata; preserve concurrently refreshed credentials.
+  async patch(path: string, value: Record<string, unknown>, updateTime?: string) {
+    const mask = Object.keys(value).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join("&");
+    const condition = updateTime ? `currentDocument.updateTime=${encodeURIComponent(updateTime)}` : "currentDocument.exists=true";
+    await this.request(`/${path}?${mask}&${condition}`, { method: "PATCH", body: JSON.stringify({ fields: fields(value) }) });
+  }
   async removeWithAudit(path: string, auditPath: string, audit: object, updateTime?: string) {
     await this.writeCommit([
       { path, remove: true, updateTime },

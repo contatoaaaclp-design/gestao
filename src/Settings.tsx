@@ -24,7 +24,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useData, configured } from "./data";
-import { act, emit, Avatar, download, Modal, Empty } from "./ui";
+import { act, emit, Avatar, download, Modal } from "./ui";
 export function SettingsView({ openBoard }: { openBoard?: (board: import("../shared/model").Board) => void }) {
   const { state, member, demo, api, put } = useData();
   const [tab, setTab] = useState("team"),
@@ -261,7 +261,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                 id: "google",
                 name: "Google Workspace",
                 description:
-                  "Gmail e Agenda: sincronizar atividades, criar reuniões e enviar mensagens autorizadas.",
+                  "Agenda e Drive: ações explícitas nos itens, arquivos privados e atas confirmadas pela mesa.",
                 letter: "G",
                 color: "#4285f4",
               },
@@ -282,7 +282,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                   <h3>{i.name}</h3>
                   <p>{i.description}</p>
                   <small>
-                    {connections[i.id]?.connected
+                    {connections[i.id]?.reconnectRequired ? "Reconexão necessária" : connections[i.id]?.connected
                       ? "Conectado à sua conta"
                       : "Não conectado"}
                   </small>
@@ -303,7 +303,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                   {connections[i.id]?.connected ? "Reconectar" : "Conectar"}{" "}
                   <ExternalLink size={14} />
                 </button>
-                {connections[i.id]?.connected && (
+                {(connections[i.id]?.connected || connections[i.id]?.reconnectRequired) && (
                   <button
                     className="danger"
                     onClick={() =>
@@ -368,7 +368,11 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
               Sincronizar agora
             </button>
           </form>
-          <GoogleActions connected={!!connections.google?.connected} />
+          <div aria-label="Serviços Google">
+            {[['calendar', 'Agenda'], ['drive', 'Drive']].map(([key, label]) => <p key={key}><strong>{label}:</strong> {connections.google?.reconnectRequired ? 'Reconexão necessária' : connections.google?.[key]?.connected ? 'Conectado' : 'Não conectado'} · Conta: {connections.google?.email ?? 'nenhuma'} · Última sincronização: {connections.google?.[key]?.lastSync ? new Date(connections.google[key].lastSync).toLocaleString('pt-BR') : 'ainda não realizada'}</p>)}
+            {connections.google?.reconnectRequired && <p role="alert">Reconecte a conta Google para voltar a sincronizar. O restante do Farol continua disponível.</p>}
+            <p>Gmail, Contatos, Sheets, Docs e Forms: não habilitados nesta etapa. Nenhuma sincronização cria eventos sem uma ação sua. Compartilhamento de arquivos continua manual, por diretoria.</p>
+          </div>
           {health?.integrations && (
             <p className="hint">
               Configuração do servidor: Google{" "}
@@ -725,228 +729,5 @@ function TeamEditor() {
         Salvar equipe
       </button>
     </form>
-  );
-}
-function GoogleActions({ connected }: { connected: boolean }) {
-  const { api, demo, state } = useData();
-  const [ticketBoard, setTicketBoard] = useState("");
-  const [to, setTo] = useState(""),
-    [subject, setSubject] = useState(""),
-    [body, setBody] = useState(""),
-    [start, setStart] = useState(""),
-    [end, setEnd] = useState(""),
-    [events, setEvents] = useState<any[]>([]),
-    [messages, setMessages] = useState<any[]>([]),
-    [confirm, setConfirm] = useState(false);
-  return (
-    <div className="google-actions">
-      <h3>Entrada de tickets pelo Gmail</h3>
-      <p className="hint">
-        Mensagens recebidas na caixa de entrada após a ativação viram tickets. A
-        sincronização é incremental, em lotes de cinco mensagens.
-      </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          act(
-            () =>
-              api("/integrations/google/tickets", {
-                method: "POST",
-                body: JSON.stringify({ boardId: ticketBoard }),
-              }),
-            "Entrada de tickets ativada para novas mensagens.",
-          );
-        }}
-      >
-        <label>
-          Quadro de atendimento
-          <select
-            required
-            value={ticketBoard}
-            onChange={(e) => setTicketBoard(e.target.value)}
-          >
-            <option value="">Selecione</option>
-            {state.boards
-              .filter((b) => b.module === "service")
-              .map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <div className="detail-save">
-          <button className="primary" disabled={demo || !connected}>
-            Ativar entrada
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            disabled={demo || !connected}
-            onClick={() =>
-              act(
-                () =>
-                  api("/integrations/google/tickets/sync", { method: "POST" }),
-                "Lote da caixa de entrada processado.",
-              )
-            }
-          >
-            Sincronizar agora
-          </button>
-        </div>
-      </form>
-      <h3>Central de comunicação</h3>
-      <p className="hint">
-        Envio de e-mail sempre exige confirmação. Eventos são criados no seu
-        calendário principal.
-      </p>
-      <button
-        className="secondary"
-        disabled={demo || !connected}
-        onClick={() =>
-          act(async () => {
-            const r = await api<any>("/integrations/google/activity");
-            setEvents(r.events ?? []);
-            setMessages(r.messages ?? []);
-          })
-        }
-      >
-        Consultar e-mails recentes e agenda
-      </button>
-      <div className="activity-preview">
-        {messages.map((m) => (
-          <article key={m.id}>
-            <strong>{m.subject}</strong>
-            <p>{m.from}</p>
-            <small>{m.snippet}</small>
-          </article>
-        ))}
-        {events.map((e) => (
-          <article key={e.id}>
-            <strong>{e.summary}</strong>
-            <p>{e.start?.dateTime ?? e.start?.date}</p>
-          </article>
-        ))}
-      </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          setConfirm(true);
-        }}
-      >
-        <div className="form-grid">
-          <label>
-            Destinatário
-            <input
-              required
-              type="email"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </label>
-          <label>
-            Assunto / título
-            <input
-              required
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-            />
-          </label>
-        </div>
-        <label>
-          Mensagem
-          <textarea
-            required
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-        </label>
-        <button className="primary" disabled={demo || !connected}>
-          Revisar e enviar e-mail
-        </button>
-      </form>
-      <form
-        className="event-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          act(
-            () =>
-              api("/integrations/google/events", {
-                method: "POST",
-                body: JSON.stringify({
-                  summary: subject,
-                  description: body,
-                  start: new Date(start).toISOString(),
-                  end: new Date(end).toISOString(),
-                }),
-              }),
-            "Evento criado.",
-          );
-        }}
-      >
-        <div className="form-grid">
-          <label>
-            Início da reunião
-            <input
-              required
-              type="datetime-local"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </label>
-          <label>
-            Fim
-            <input
-              required
-              type="datetime-local"
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-            />
-          </label>
-        </div>
-        <button
-          className="secondary"
-          disabled={demo || !connected || !subject.trim()}
-        >
-          Criar evento com o título acima
-        </button>
-      </form>
-      {confirm && (
-        <Modal
-          title="Confirmar envio de e-mail"
-          close={() => setConfirm(false)}
-        >
-          <div className="modal-body">
-            <p>
-              <strong>Para:</strong> {to}
-            </p>
-            <p>
-              <strong>Assunto:</strong> {subject}
-            </p>
-            <pre>{body}</pre>
-            <button
-              className="primary"
-              onClick={() =>
-                act(async () => {
-                  await api("/integrations/google/send", {
-                    method: "POST",
-                    body: JSON.stringify({
-                      to,
-                      subject,
-                      body,
-                      confirmed: true,
-                    }),
-                  });
-                  setConfirm(false);
-                  setBody("");
-                }, "E-mail enviado.")
-              }
-            >
-              Confirmar envio
-            </button>
-          </div>
-        </Modal>
-      )}
-    </div>
   );
 }

@@ -125,6 +125,16 @@ it("permite só o sinal pessoal, sem listar sinais ou gravar pelo cliente", asyn
   await assertFails(getDocs(collection(ana, "inboxSignals")));
   await assertFails(setDoc(doc(ana, "inboxSignals/ana"), { revision: "forged" }));
 });
+it("OAuth e IDs de operações Google ficam inacessíveis mesmo à mesa pelo SDK", async () => {
+  for (const uid of ["admin", "ana"]) {
+    const db = env.authenticatedContext(uid).firestore();
+    for (const path of ["integrations/ana-google", "oauthStates/state", "googleOperations/reservation"]) {
+      await assertFails(getDoc(doc(db, path)));
+      await assertFails(setDoc(doc(db, path), { encrypted: "forged" }));
+    }
+    await assertFails(getDocs(collection(db, "integrations")));
+  }
+});
 it("protege respostas, anexos e categorias em todas as camadas de leitura direta", async () => {
   await env.withSecurityRulesDisabled(async context => {
     const db = context.firestore();

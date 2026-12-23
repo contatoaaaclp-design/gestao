@@ -1,3 +1,4 @@
+import { GoogleItemActions } from "./GoogleItemActions";
 import { ColumnValue } from "./ColumnValue";
 import { MeetingReview } from "./MeetingReview";
 import {
@@ -542,6 +543,7 @@ export function ItemDetail({
           </div>
         </fieldset>
         <MeetingReview item={item} />
+        <GoogleItemActions item={item} board={board} dirty={dirty} />
         <nav className="detail-tabs">
           {[
             ["updates", "Atualizações"],

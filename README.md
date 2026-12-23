@@ -120,7 +120,7 @@ Não há contratação de planos pagos. As cotas dos provedores continuam se apl
 
 Os adaptadores estão implementados; o teste com suas contas depende da configuração abaixo.
 
-- Google OAuth: cadastre `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Callback: `APP_ORIGIN/api/v1/integrations/google/callback`. Autorize os escopos de Gmail leitura/envio e Calendar Events. A disponibilidade depende da configuração e aprovação do aplicativo no Google. Cada pessoa conecta sua própria conta.
+- Google OAuth: integração gratuita de Agenda e Drive, por conta, com `calendar.events` e `drive.file`, sem permissões Gmail. Credenciais, consentimento em produção, callback, segredos e validação das seis contas: [docs/GOOGLE.md](docs/GOOGLE.md). Preserve a chave de integração já existente.
 - GitHub OAuth: cadastre `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET`. Callback: `APP_ORIGIN/api/v1/integrations/github/callback`. Em Configurações, conecte a conta e associe `organização/repositório` a um quadro de desenvolvimento.
 - GitHub webhook opcional: cadastre `GITHUB_WEBHOOK_SECRET`; no repositório, configure `APP_ORIGIN/api/v1/integrations/github/webhook`, conteúdo JSON e eventos **Issues** e **Pull requests**. Assinaturas são verificadas e entregas repetidas são deduplicadas.
 - A sincronização GitHub lê cinco registros por lote, guarda o cursor e continua no agendador. Atualizações locais de título, descrição e estado são colocadas em uma fila. Uma escrita pendente local tem prioridade sobre uma leitura externa. Um repositório fica associado a uma conta responsável.

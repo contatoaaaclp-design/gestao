@@ -1,6 +1,6 @@
 import { EncryptJWT, jwtDecrypt, base64url } from "jose";
 import { DB, HttpError, id, now, digest, type Env } from "./db";
-import { boardAccess, type Actor } from "./auth";
+import { boardAccess, interactive, type Actor } from "./auth";
 import { type Item, type Board, type Member, newItem } from "../shared/model";
 import { saveItem, notify } from "./operations";
 type Connection = {
@@ -9,6 +9,11 @@ type Connection = {
   provider: string;
   encrypted: string;
   connectedAt: string;
+  email?: string;
+  scopes?: string[];
+  reconnectRequired?: boolean;
+  lastCalendarSync?: string;
+  lastDriveSync?: string;
   repo?: string;
   boardId?: string;
   syncPage?: number;
@@ -25,7 +30,7 @@ const config = (env: Env, provider: string) =>
         authorize: "https://accounts.google.com/o/oauth2/v2/auth",
         token: "https://oauth2.googleapis.com/token",
         scope:
-          "openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar.events",
+          "openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/drive.file",
       }
     : {
         id: env.GITHUB_CLIENT_ID,
@@ -54,6 +59,7 @@ async function unseal(env: Env, value: string) {
 const callback = (env: Env, provider: string) =>
   `${env.APP_ORIGIN}/api/v1/integrations/${provider}/callback`;
 export async function oauthStart(db: DB, actor: Actor, provider: string) {
+  interactive(actor);
   if (!["google", "github"].includes(provider))
     throw new HttpError(404, "Integração desconhecida.");
   const c = config(db.env, provider);
@@ -64,9 +70,13 @@ export async function oauthStart(db: DB, actor: Actor, provider: string) {
     );
   key(db.env);
   const state = id() + id();
+  const codeVerifier = base64url.encode(crypto.getRandomValues(new Uint8Array(32)));
+  const codeChallenge = base64url.encode(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(codeVerifier))));
   await db.set(`oauthStates/${await digest(state)}`, {
     userId: actor.uid,
     provider,
+    email: actor.member.email.toLowerCase(),
+    ...(provider === "google" ? { codeVerifier } : {}),
     expiresAt: new Date(Date.now() + 600000).toISOString(),
   });
   const url = new URL(c.authorize);
@@ -77,7 +87,7 @@ export async function oauthStart(db: DB, actor: Actor, provider: string) {
     scope: c.scope,
     state,
     ...(provider === "google"
-      ? { access_type: "offline", prompt: "consent" }
+      ? { access_type: "offline", prompt: "consent", login_hint: actor.member.email, include_granted_scopes: "false", code_challenge: codeChallenge, code_challenge_method: "S256" }
       : {}),
   }).toString();
   return { url: url.href };
@@ -115,18 +125,33 @@ export async function oauthCallback(db: DB, provider: string, url: URL) {
       redirect_uri: callback(db.env, provider),
       grant_type: "authorization_code",
       code,
+      ...(provider === "google" ? { code_verifier: stored.data.codeVerifier } : {}),
     }),
   });
   const tokens = (await res.json()) as any;
   if (!res.ok || !tokens.access_token)
     throw new HttpError(400, "O provedor recusou a autorização.");
+  let email: string | undefined;
+  if (provider === "google") {
+    const identity = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${tokens.access_token}` } });
+    const profile = await identity.json() as any;
+    const member = await db.get<Member>(`members/${stored.data.userId}`);
+    if (!identity.ok || profile.email_verified !== true || !member?.active || profile.email?.toLowerCase() !== stored.data.email || member.email.toLowerCase() !== stored.data.email) {
+      await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: tokens.refresh_token ?? tokens.access_token }) });
+      throw new HttpError(403, "Conecte a mesma conta Google usada no Farol.");
+    }
+    email = profile.email.toLowerCase();
+    const granted = String(tokens.scope ?? "").split(" ");
+    if (!["calendar.events", "drive.file"].every(s => granted.includes(`https://www.googleapis.com/auth/${s}`))) throw new HttpError(400, "Autorize Agenda e Drive para concluir a conexão.");
+  }
   const old = await db.get<Connection>(
     `integrations/${stored.data.userId}-${provider}`,
   );
-  if (!tokens.refresh_token && old) {
+  if (!tokens.refresh_token && old && (provider !== "google" || (old.email === email && old.scopes?.includes("https://www.googleapis.com/auth/drive.file")))) {
     const prior = await unseal(db.env, old.encrypted);
     if (prior.refresh_token) tokens.refresh_token = prior.refresh_token;
   }
+  if (provider === "google" && !tokens.refresh_token) throw new HttpError(400, "Reconecte concedendo acesso offline ao Google.");
   tokens.expires_at = Date.now() + (tokens.expires_in ?? 31536000) * 1000;
   await db.set(`integrations/${stored.data.userId}-${provider}`, {
     ...old,
@@ -135,6 +160,7 @@ export async function oauthCallback(db: DB, provider: string, url: URL) {
     provider,
     encrypted: await seal(db.env, tokens),
     connectedAt: now(),
+    ...(provider === "google" ? { email, scopes: String(tokens.scope).split(" "), reconnectRequired: false, ticketBoardId: "" } : {}),
   });
   return Response.redirect(
     db.env.APP_ORIGIN + "/app?connected=" + provider,
@@ -143,16 +169,17 @@ export async function oauthCallback(db: DB, provider: string, url: URL) {
 }
 export async function providerToken(db: DB, uid: string, provider: string) {
   const path = `integrations/${uid}-${provider}`;
-  const stored = await db.get<Connection>(path);
+  const version = await db.versioned<Connection>(path);
+  const stored = version?.data;
   if (!stored)
     throw new HttpError(
       400,
       "Conecte sua conta " + provider + " nas configurações.",
     );
+  if (stored.reconnectRequired) throw new HttpError(401, "Reconexão necessária: conecte novamente sua conta Google.");
   let t = await unseal(db.env, stored.encrypted);
   if (provider === "google" && t.expires_at < Date.now() + 60000) {
-    if (!t.refresh_token)
-      throw new HttpError(401, "Reconecte sua conta Google.");
+    if (!t.refresh_token) return reconnect(db, uid);
     const c = config(db.env, provider);
     const response = await fetch(c.token, {
       method: "POST",
@@ -165,16 +192,33 @@ export async function providerToken(db: DB, uid: string, provider: string) {
       }),
     });
     const refreshed = (await response.json()) as any;
-    if (!response.ok || !refreshed.access_token)
-      throw new HttpError(401, "Reconecte sua conta Google.");
+    if (!response.ok || !refreshed.access_token) {
+      if (refreshed.error === "invalid_grant" || response.status === 401) return reconnect(db, uid);
+      throw new HttpError(503, "Google indisponível. Tente novamente manualmente.");
+    }
     t = {
       ...t,
       ...refreshed,
       expires_at: Date.now() + refreshed.expires_in * 1000,
     };
-    await db.set(path, { ...stored, encrypted: await seal(db.env, t) });
+    await db.commit([{ path, data: { ...stored, encrypted: await seal(db.env, t) }, updateTime: version!.updateTime }]);
   }
   return t.access_token as string;
+}
+export async function reconnect(db: DB, uid: string): Promise<never> {
+  await db.patch(`integrations/${uid}-google`, { reconnectRequired: true });
+  throw new HttpError(401, "Reconexão necessária: conecte novamente sua conta Google.");
+}
+export async function disconnectProvider(db: DB, actor: Actor, provider: string) {
+  interactive(actor);
+  const path = `integrations/${actor.uid}-${provider}`;
+  const conn = await db.get<Connection>(path);
+  if (provider === "google" && conn) {
+    const tokens = await unseal(db.env, conn.encrypted);
+    const res = await fetch("https://oauth2.googleapis.com/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: tokens.refresh_token ?? tokens.access_token }) });
+    if (!res.ok && res.status !== 400) throw new HttpError(503, "Não foi possível revogar no Google. Tente desconectar novamente.");
+  }
+  await db.remove(path);
 }
 async function google(
   db: DB,
@@ -409,7 +453,11 @@ export async function integrationStatus(db: DB, uid: string) {
     all.map((c) => [
       c.provider,
       {
-        connected: true,
+        connected: !c.reconnectRequired,
+        reconnectRequired: !!c.reconnectRequired,
+        email: c.email,
+        calendar: { connected: !c.reconnectRequired && !!c.scopes?.includes("https://www.googleapis.com/auth/calendar.events"), lastSync: c.lastCalendarSync ?? null },
+        drive: { connected: !c.reconnectRequired && !!c.scopes?.includes("https://www.googleapis.com/auth/drive.file"), lastSync: c.lastDriveSync ?? null },
         connectedAt: c.connectedAt,
         repo: c.repo,
         boardId: c.boardId,

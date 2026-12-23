@@ -1,3 +1,5 @@
+import { emailEvent, emailOutbox } from "./email";
+import { type Board } from "../shared/model";
 import { z } from "zod";
 import { firstWeeklyStart, mayCloseWeek } from "../shared/weekly";
 import { admin, boardAccess, interactive, type Actor } from "./auth";
@@ -15,11 +17,12 @@ export async function weeklyRoute(request:Request,db:DB,actor:Actor,path:string)
   if(request.method==="GET"){const latest=await db.get<any>("weeklyClosures/latest");return Response.json({closedAt:latest?.closedAt??firstWeeklyStart,firstClosure:"2027-01-08",timezone:"America/Sao_Paulo",mode:"sob demanda",canClose:mayCloseWeek(new Date())},{headers:{"Cache-Control":"no-store"}});}
   if(request.method==="POST") {
     admin(actor);if(!mayCloseWeek(new Date()))throw new HttpError(400,"Fechamentos a partir de 08/01/2027, sextas após 17h30 de São Paulo. Sem fechamento em 25/12 e 01/01.");
-    const input=z.object({expectedClosedAt:z.iso.datetime(),through:z.iso.datetime(),reviewed:z.literal(true)}).strict().parse(await request.json());
+    const input=z.object({expectedClosedAt:z.iso.datetime(),through:z.iso.datetime(),reviewed:z.literal(true),summary:z.string().max(50000).optional()}).strict().parse(await request.json());
     const latest=await db.versioned<any>("weeklyClosures/latest");
     if(input.expectedClosedAt!==(latest?.data.closedAt??firstWeeklyStart)||input.through<=input.expectedClosedAt||input.through>now())throw new HttpError(409,"O fechamento mudou ou o período é inválido. Gere o resumo novamente.");
     const recordId=id(),record={id:recordId,closedAt:input.through,previousClosedAt:input.expectedClosedAt,createdAt:now(),createdBy:actor.uid};
-    await db.commit([{path:"weeklyClosures/latest",data:{...record,id:"latest"},...(latest?{updateTime:latest.updateTime}:{create:true})},{path:`weeklyClosures/${recordId}`,data:record,create:true}]);
+    const summaryBoard = {id:"weekly-closure",name:"Resumo semanal da mesa",accessPolicy:"mesa",memberIds:[],teamIds:[]} as unknown as Board;
+    await db.commit([{path:"weeklyClosures/latest",data:{...record,id:"latest"},...(latest?{updateTime:latest.updateTime}:{create:true})},{path:`weeklyClosures/${recordId}`,data:record,create:true},...emailOutbox({...emailEvent(`weekly-${recordId}`,"weekly",summaryBoard,{name:`Fechamento de ${record.previousClosedAt} a ${record.closedAt}`},"Mesa")!,summary:input.summary})]);
     return Response.json(record,{headers:{"Cache-Control":"no-store"}});
   }
   throw new HttpError(405,"Método não permitido.");

@@ -1,7 +1,12 @@
+import { emailCall } from "./email";
 import { overviewWrites, type SummaryWrite } from "./connector-overview";
 import { importPKCS8, SignJWT } from "jose";
 import { databaseQuotaMessage } from "../shared/errors";
 export interface Env {
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  EMAIL_REPLY_TO?: string;
+  EMAIL_QUEUE?: DurableObjectNamespace;
   ASSETS: Pick<Fetcher, "fetch">;
   FIREBASE_PROJECT_ID: string;
   FIREBASE_CLIENT_EMAIL: string;
@@ -149,7 +154,12 @@ export class DB {
   }
   async get<T = Record<string, unknown>>(path: string): Promise<T | null> {
     const d = await this.request("/" + path);
-    return d ? (object(d.fields ?? {}) as T) : null;
+    const value = d ? (object(d.fields ?? {}) as T) : null;
+    if (value && /^members\/[^/]+$/.test(path) && this.env.EMAIL_QUEUE) {
+      try { await emailCall(this.env, "/observe", {members:[{member:value,version:d.updateTime}]}); }
+      catch { console.error("email_member_mirror_retry"); }
+    }
+    return value;
   }
   async getMany<T>(paths: string[]): Promise<Map<string,T>> {
     if(paths.length>200)throw new HttpError(400,"Use até 200 documentos por lote.");
@@ -160,7 +170,12 @@ export class DB {
   }
   async list<T = Record<string, unknown>>(path: string, n = 200): Promise<T[]> {
     const d = await this.request("/" + path + `?pageSize=${n}`);
-    return (d?.documents ?? []).map((x: any) => object(x.fields ?? {}));
+    const rows = (d?.documents ?? []).map((x: any) => object(x.fields ?? {}));
+    if (path === "members" && this.env.EMAIL_QUEUE) {
+      try { await emailCall(this.env, "/observe", {members:(d.documents ?? []).map((x:any)=>({member:object(x.fields ?? {}),version:x.updateTime}))}); }
+      catch { console.error("email_member_mirror_retry"); }
+    }
+    return rows;
   }
   async page<T = Record<string, unknown>>(
     path: string,
@@ -208,10 +223,20 @@ export class DB {
     const extra = await overviewWrites(this, writes);
     const all = [...writes, ...extra];
     if (all.length > 500) throw new HttpError(422, "Operação excede 500 gravações; nenhuma alteração aplicada.");
-    await this.request(":commit", { method: "POST", body: JSON.stringify({ writes: all.map(w => ({
+    const sensitive = all.filter(w => /^(members|boards|proposals)\/[^/]+$/.test(w.path));
+    const token = crypto.randomUUID();
+    if (sensitive.length && this.env.EMAIL_QUEUE) await emailCall(this.env, "/lock", {paths:sensitive.map(w=>w.path),token});
+    let committed: any;
+    try { committed = await this.request(":commit", { method: "POST", body: JSON.stringify({ writes: all.map(w => ({
       ...(w.remove ? { delete: this.name(w.path) } : { update: { name: this.name(w.path), fields: fields(w.data) } }),
       ...(w.create ? { currentDocument: { exists: false } } : w.updateTime ? { currentDocument: { updateTime: w.updateTime } } : {}),
-    })) }) });
+    })) }) }); } catch (error) {
+      // A CAS conflict is a definite rejection. Transport errors keep the hold.
+      if (error instanceof HttpError && error.status === 409 && sensitive.length && this.env.EMAIL_QUEUE)
+        await emailCall(this.env, "/release", {paths:sensitive.map(w=>w.path),token});
+      throw error;
+    }
+    if (sensitive.length && this.env.EMAIL_QUEUE) await emailCall(this.env, "/observe", {writes:sensitive.map(w=>({...w,version:committed.commitTime})),token});
   }
   async query<T = Record<string, unknown>>(
     collection: string,

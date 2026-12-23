@@ -15,7 +15,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true,
   },
+  "durable_objects": { "bindings": [{ "name": "EMAIL_QUEUE", "class_name": "EmailQueue" }] },
+  "migrations": [{ "tag": "email-v1", "new_sqlite_classes": ["EmailQueue"] }],
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
-  "vars": { "FIREBASE_PROJECT_ID": "gestao-189af", "APP_ORIGIN": "https://farol.aaaclp.com" },
+  "vars": { "FIREBASE_PROJECT_ID": "gestao-189af", "APP_ORIGIN": "https://farol.aaaclp.com", "EMAIL_FROM": "Farol AAA CLP <farol@aaaclp.com>", "EMAIL_REPLY_TO": "contato.aaaclp@gmail.com" },
 }

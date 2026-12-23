@@ -1,3 +1,4 @@
+import { emailEvent } from "./email";
 import { z } from "zod";
 import { meetingActionInput } from "../shared/meetings";
 import { canAccess, newItem, type Board, type Item, type Member } from "../shared/model";
@@ -35,7 +36,7 @@ export async function meetingsRoute(request:Request,db:DB,actor:Actor,path:strin
     const activityId=`ata-${input.operationId}-${index}`;
     writes.push({path:`boards/${target.id}/items/${itemId}`,data:item,create:true},{path:`boards/${target.id}/activities/${activityId}`,data:{id:activityId,boardId:target.id,itemId,changeKind:"created",after:itemSnapshot(item),text:"Item criado a partir de ata, após revisão e conferência da Agenda",author:actor.member.name,createdAt:date},create:true});
     created.push({boardId:target.id,itemId});
-    writes.push({path:`automationEvents/${itemId}`,data:{id:itemId,boardId:target.id,item,previous:null,attempts:0,createdAt:date},create:true});
+    writes.push({path:`automationEvents/${itemId}`,data:{id:itemId,boardId:target.id,item,previous:null,email:emailEvent(`meeting-${itemId}`,"meeting",target,item),attempts:0,createdAt:date},create:true});
   }
   for(const target of destinations.values()) {
     const version=await db.versioned<Board>(`boards/${target.id}`);if(!version||version.data.updatedAt!==target.updatedAt)throw new HttpError(409,"O quadro de destino mudou. Revise novamente.");

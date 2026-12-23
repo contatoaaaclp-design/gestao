@@ -1,3 +1,4 @@
+import { emailEvent, emailOutbox } from "./email";
 import { DB, now } from "./db";
 import { inboxSignal } from "./inbox-signals";
 import {
@@ -11,7 +12,7 @@ export const proposalExpired = (p: Pick<Proposal, "state" | "createdAt">) =>
 export async function proposalNoticeWrites(
   db: DB,
   board: Board,
-  p: Pick<Proposal, "id" | "userId">,
+  p: Pick<Proposal, "id" | "userId"> & Partial<Pick<Proposal,"itemId"|"itemName">>,
   expired = false,
 ) {
   const members = await db.list<Member>("members", 100);
@@ -34,7 +35,7 @@ export async function proposalNoticeWrites(
           createdAt: now(),
           pushState: "pending",
         },
-      }, inboxSignal(member.id)];
+      }, inboxSignal(member.id), ...(!expired && (board.accessPolicy === "department" ? member.department === board.department : member.role === "admin") ? emailOutbox({...emailEvent(id, "proposal", board, {id:p.itemId, name:p.itemName || board.name})!, proposalId:p.id}) : [])];
     });
 }
 export async function expireProposal(db: DB, p: Proposal) {

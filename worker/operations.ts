@@ -1,3 +1,4 @@
+import { emailCall, emailEvent, emailOutbox } from "./email";
 import { renameConnectorGroup } from "./connector-groups";
 import { credentialActive } from "../shared/connector";
 import { itemSnapshot } from "../shared/weekly";
@@ -199,11 +200,13 @@ export async function saveItem(
   try { validateColumnValues(board, item.values); } catch (e) { throw new HttpError(400, (e as Error).message); }
   if (item.start && item.due && item.start > item.due)
     throw new HttpError(400, "O prazo deve ser igual ou posterior ao início.");
+  let emailDepartment = item.department || board.department;
   if (item.owner) {
     if (!/^[\w-]{1,180}$/.test(item.owner))
       throw new HttpError(400, "Responsável inválido.");
     const member = await db.get<Member>(`members/${item.owner}`);
     if (!member?.active) throw new HttpError(400, "Responsável inválido.");
+    emailDepartment ||= member.department;
     if (
       board.visibility === "private" &&
       member.role !== "admin" &&
@@ -320,6 +323,9 @@ export async function saveItem(
         attempts: 0,
       },
     });
+  if (!previous || previous.owner !== item.owner || previous.department !== item.department) {
+    writes.push(...emailOutbox(emailEvent(`assignment-${board.id}-${item.id}-${item.updatedAt}`, "assignment", board, item, emailDepartment)));
+  }
   await db.commit(writes);
   return item;
 }
@@ -500,11 +506,22 @@ export async function processAutomationEvent(db: DB, batchSize = 1) {
     // Leave room for ten rules, the event acknowledgement and token refresh.
     if (db.requestCount >= 18) break;
     try {
+      if (event.emailOnly) {
+        if (!db.env.EMAIL_QUEUE) continue;
+        await emailCall(db.env, "/enqueue", {event:event.email});
+        await db.remove(`automationEvents/${event.id}`);
+        continue;
+      }
       const board = await db.get<Board>(`boards/${event.boardId}`);
       if (board && !board.archived)
         if (await automate(db, board, event.item, event.previous) === false) break;
+      if (event.email) {
+        if (!db.env.EMAIL_QUEUE) continue;
+        await emailCall(db.env, "/enqueue", {event:event.email});
+      }
       await db.remove(`automationEvents/${event.id}`);
     } catch (e) {
+      if (event.emailOnly || event.email) { console.error("email_outbox_retry", event.id); continue; }
       if (event.attempts >= 3) {
         await db.set(`automationRuns/failed-${event.id}`, {
           id: "failed-" + event.id,

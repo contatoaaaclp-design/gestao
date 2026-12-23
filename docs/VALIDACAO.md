@@ -360,3 +360,19 @@ Quatro fases implementadas/publicadas, mantendo as pendências de homologação 
 ### Evidência automatizada desta entrega
 
 Publicado em 22/12/2026, 23h41 (São Paulo), commit `9a7fca9`, pelo [pipeline 51229730489](https://github.com/contatoaaaclp-design/gestao/actions/runs/51229730489). CI: 176 unitários, 14 regras no emulador, 70 e2e desktop/celular, 36 acessibilidade e 15 PWA aprovados; três PWA ignorados conforme perfil. Build/dry-run e artefato de publicação aprovados. Às 23h42, verificação pública confirmou a versão do frontend/API, OpenAPI 1.2.0 com as operações novas e recusa 401 sem credencial nas três rotas novas. Não houve acesso autenticado a dados institucionais nem preparação de resumos em produção. Essa evidência não preenche nenhuma das linhas de homologação real acima; consumo real de cota, contas e aparelhos continuam pendentes.
+## E-mail transacional Resend — 23/12/2026
+
+Automação local aprovada: 198 unitários, 14 regras Firestore em emulador de portas isoladas, 74 e2e desktop/celular (o PDF móvel excedeu o tempo durante suítes simultâneas e passou na repetição isolada), 36 verificações de acessibilidade e 15 PWA, com três PWA ignorados conforme perfil. Build e dry-run aprovados. A fila foi exercitada também no runtime local Cloudflare com SQLite e transporte Resend mockado. Testes não enviaram e-mails reais. A publicação depende da suíte integral do pipeline, cujo resultado será registrado após concluir.
+
+Cobertura nova: agrupamento/janela móvel, deduplicação e redeploy, payload/chave estáveis no retry, backoff, limites diário/mensal, cotas do provedor, entrega incerta após 23 horas, retenção e retomada administrativa, concorrência/revogação de permissões, proposta já confirmada, isolamento financeiro/diretorias, opt-out, ausência de configuração/cadastro, escape de HTML e ausência de consultas Firestore para montar o envio. E2e cobre preferências nos dois perfis e o ciclo da fila com Resend mockado.
+
+| Homologação real | Estado | Evidência necessária |
+|---|---|---|
+| Conta Resend Free e domínio `aaaclp.com` Verified | Pendente | Status no Resend e registros DNS, sem chaves |
+| SPF/DKIM/DMARC autenticados | Pendente | Resultado dos cabeçalhos de um e-mail recebido |
+| Teste administrativo recebido pela mesa | Pendente | Horário/caixa de recebimento, sem conteúdo sensível |
+| Proposta real recebida só pela conta dona | Pendente | Proposta institucional autorizada e perfis conferidos |
+| Preferências e acesso entre diretorias | Pendente | Opt-out respeitado; outra diretoria não recebe |
+| Atribuição, prazo, ata e fechamento semanal | Pendente | Dados reais revisados e destinatários corretos |
+
+Passos manuais e manutenção: [EMAIL.md](EMAIL.md). Nenhum resultado automatizado comprova entregabilidade ou valida as contas reais.

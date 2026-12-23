@@ -4,6 +4,7 @@ import { exportBackup } from "./backup";
 import { BackupSettings } from "./BackupSettings";
 import { HandoverSettings } from "./HandoverSettings";
 import { PushSettings } from "./PushSettings";
+import { EmailSettings } from "./EmailSettings";
 import { About } from "./About";
 import { NavigationSettings } from "./NavigationSettings";
 import { useEffect, useState } from "react";
@@ -70,6 +71,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
         <p>Pessoas, conexões e os cuidados com seus dados.</p>
       </div>
       {!demo && <MarineGovernance/>}
+      <EmailSettings />
       <div className="settings-tabs">
         {[
           ["team", "Equipe", Users],

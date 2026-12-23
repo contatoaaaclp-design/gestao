@@ -1,3 +1,5 @@
+import { emailRoute, emailCall } from "./email";
+export { EmailQueue } from "./email-queue";
 import { renameGroupInput, validateGroupRename } from "./connector-groups";
 import { connectorOverview, rebuildOverview } from "./connector-overview";
 import { connectorOperations } from "./connector-operations";
@@ -198,6 +200,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return connector(request, db, actor, path, url);
   }
   interactive(actor);
+  const emailResponse = await emailRoute(request, db, actor, path);
+  if(emailResponse) return emailResponse;
   const overviewPreparation = await rebuildOverview(request, db, actor, path);
   if (overviewPreparation) return overviewPreparation;
   const dashboardResponse = await dashboardRoute(request, db, actor, path);
@@ -813,7 +817,7 @@ export async function runScheduled(env: Env) {
     const phase = Math.floor(Date.now() / 60000) % 8;
     if (phase === 7) { await scanRecurrences(db); return; }
     if (phase === 5) { await scanProposalExpiry(db); return; }
-    if (phase === 6) { await flushPush(db); return; }
+    if (phase === 6) { if(env.EMAIL_QUEUE) await emailCall(env,"/wake",{}); await flushPush(db); return; }
     if (phase === 4) { await tickBackup(db); return; }
     if (phase === 3) {
       await processAutomationEvent(db, 5);

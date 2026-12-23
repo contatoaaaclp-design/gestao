@@ -1,9 +1,10 @@
-import { DB, now } from "./db";
+import { emailEvent, emailOutbox } from "./email";
+import { DB, HttpError, now } from "./db";
 import { type Board, type Item, type Automation, overdue, localDate, canAccess } from "../shared/model";
 import { slaBreached } from "../shared/service";
 import { automate, notify } from "./operations";
 
-type Cursor = { boardAfter?: string; boardId?: string; itemAfter?: string };
+type Cursor = { boardAfter?: string; boardId?: string; itemAfter?: string; emailKeys?: Record<string,string> };
 export const DEADLINE_BATCH_SIZE = 25;
 // A single item may execute ten rules. Reserve room for those calls, the
 // checkpoint and an OAuth refresh within Workers Free's 50 subrequests.
@@ -35,6 +36,20 @@ export async function scanDeadlines(db: DB) {
             if (!await db.get(`notifications/${key}`)) {
               const owner = await db.get<import("../shared/model").Member>(`members/${recipient}`);
               if (owner?.active && canAccess(board, owner.id, owner.role, owner.teamIds)) await notify(db, owner.id, board.id, `${distance === 3 ? "Prazo em 3 dias" : distance === 0 ? "Prazo hoje" : "Prazo vencido há 1 dia"}: ${item.name}`, key);
+            }
+          }
+        }
+        // Reuse the current scan and snapshot, without another Firestore read.
+        if (item.due && !item.deleted && !item.archived && item.status !== "Feito") {
+          const distance = Math.round((Date.parse(item.due) - Date.parse(localDate())) / 86400000);
+          if (distance === 1 || distance === -1) {
+            const event = emailEvent(`deadline-${board.id}-${item.id}-${item.due}-${distance}`, "deadline", board, item);
+            const key = `${board.id}/${item.id}`;
+            if (event && cursor.emailKeys?.[key] !== event.id) {
+              try { await db.commit(emailOutbox(event)); } catch (error) {
+                if (!(error instanceof HttpError) || error.status !== 409) throw error;
+              }
+              (cursor.emailKeys ??= {})[key] = event.id;
             }
           }
         }

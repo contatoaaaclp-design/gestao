@@ -1,5 +1,13 @@
 # Inventário e critérios de entrega
 
+## E-mail transacional Resend — 23/12/2026
+
+Implementados: configuração exclusiva no servidor, status/preferências por conta e teste administrativo; propostas Muse, atribuições, prazos em um dia/vencidos, resumo revisado após fechamento e encaminhamentos separados por diretoria. Outbox atômico no fluxo existente e fila durável SQLite no Workers Free, agrupamento de 15 minutos, limites conservadores de 100/dia e 3.000/mês, backoff, deduplicação entre redeploys e retenção visível de entregas incertas. Permissões e preferências reavaliadas, Financeiro exclusivo da mesa. Nenhum polling ou consulta Firestore adicional para compor mensagens; o espelho usa dados já lidos e alterações feitas pelo Worker. Manutenção explícita de permissões pode reconciliar apenas documentos suspensos.
+
+Verificação local: 198 unitários, 14 regras no emulador, 74 e2e (um timeout no PDF móvel passou na repetição isolada), 36 acessibilidade, 15 PWA aprovados e três PWA ignorados conforme perfil. Build e dry-run aprovados. Fila também executada em runtime local Cloudflare com armazenamento SQLite e Resend mockado; nenhum e-mail real foi enviado. Publicação será registrada pelo pipeline existente após suas próprias verificações.
+
+Pendente com a mesa: criar conta Resend Free, verificar DNS/domínio, guardar a API key no segredo do Worker, conferir destinatários e receber o teste/proposta reais. Nenhum plano pago ou DNS foi alterado. Procedimento, limitações de idempotência do provedor e manutenção em [EMAIL.md](EMAIL.md). Entregabilidade e homologação das contas reais permanecem pendentes.
+
 Revisão documental: **21/12/2026**, com base no código e nos registros existentes. O histórico de publicações abaixo não é uma consulta em tempo real à produção. Para desenvolvimento e verificação local, consulte [DESENVOLVIMENTO.md](DESENVOLVIMENTO.md).
 
 A configuração de produção atual da AAACLP está em [Gestão Marine 2027](MARINE-2027.md), com permissões de diretoria/mesa, os 73 itens importados e os critérios de conferência. O inventário genérico abaixo descreve a base preservada, incluindo módulos disponíveis na demonstração.

@@ -196,3 +196,7 @@ Dados antigos exigem preparação paginada pela mesa em Configurações → Cone
 Verificação local: 176 unitários em 31 arquivos aprovados. Regras Firestore: 14/14 no emulador isolado 18092, incluindo batchGet, contadores do resumo, mudança de estado de proposta e consulta filtrada reais. Seis e2e desktop/celular do conector com axe aprovados após corrigir contraste dos campos da proposta e nome acessível do botão com contador. Build/TypeScript e dry-run do Worker aprovados. Uma tentativa anterior de regras reutilizou documentos órfãos de outra execução e falhou; repetição em base isolada passou. As primeiras tentativas e2e identificaram os problemas de acessibilidade descritos; eles foram corrigidos e os seis casos repetidos. Evidências locais em artifacts/connector-*.log.
 
 Publicação pelo pipeline e suíte integral ainda pendentes neste registro; serão registradas após conclusão. Homologação com mesa/diretoria, instalação física/Push, anexo privado real, Muse autenticado e consumo de cota observado continuam pendentes. Preparação dos resumos não foi acionada automaticamente.
+
+## Publicação registrada
+
+Commit: `9a7fca9f576d2ad18ef25c602296425555cb4df097263c1d481eec1ed80d4b13` · publicação: 2026-12-23T02:41:33Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

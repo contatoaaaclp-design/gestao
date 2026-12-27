@@ -29,7 +29,11 @@ Refinamento final: os campos que salvam ao perder foco (moeda, estimativa e capa
 
 O [primeiro pipeline](https://github.com/contatoaaaclp-design/gestao/actions/runs/52179261205), commit `44b7aaa`, aprovou 226 unitários, 15 regras, 104 e2e, 38 acessibilidade e 15 PWA (3 ignorados), mas falhou ao localizar `verified-dist` pelo nome no download interno, após upload concluído. O artefato `18004211163` foi confirmado pela API REST; nenhum deploy ocorreu. O workflow passa a transmitir o ID retornado pelo upload e usar a API autenticada do próprio repositório para baixar esse artefato nos dois jobs, com permissão `actions: read`. Comparação byte a byte, validação padrão de digest, testes e dependência do deploy permanecem exigidos. Referências: [download por ID](https://github.com/actions/download-artifact#download-artifacts-by-id) e [output do upload](https://github.com/actions/upload-artifact#using-outputs).
 
-As alterações de aprovação atômica que já estavam no workspace foram preservadas, revisadas e validadas junto desta entrega. Não foram reabertas propostas históricas, alterados dados institucionais, enviados e-mails reais ou ampliadas permissões/escopos de negócio. Publicação pelo pipeline e smoke público serão registrados após conclusão. Homologação com contas reais permanece pendente.
+As alterações de aprovação atômica que já estavam no workspace foram preservadas, revisadas e validadas junto desta entrega. Não foram reabertas propostas históricas, alterados dados institucionais, enviados e-mails reais ou ampliadas permissões/escopos de negócio. Homologação com contas reais permanece pendente.
+
+**Publicado em 27/12/2026, 19h21 (São Paulo):** commit `8576ec6b56d5979cc6e93e778061a37308fd5daa4796ae575a422b8a56f12e2f`, [pipeline 52179895312](https://github.com/contatoaaaclp-design/gestao/actions/runs/52179895312), Worker `47c225f8-dc23-4123-a3a6-813dfdf1b29a`. Pipeline final aprovado: 226 unitários, 15 regras, **106 e2e**, 38 acessibilidade e 15 PWA (3 ignorados), build/dry-run, download autenticado do artefato por ID, comparação e deploy. A primeira execução não publicou; a versão final incorpora o feedback ao perder foco. Logs em `artifacts/performance-ci-final.log`.
+
+Smoke público às **19h22 de São Paulo** confirmou frontend (`/version.json`) e API (`/api/v1/version`) no mesmo commit; home, status, OpenAPI 1.2.0, manifesto e service worker 200; `/api/v1/boards` e `/api/v1/inbox` 401 sem autenticação. Evidência: `artifacts/performance-smoke-20261227.json`. Nenhuma consulta autenticada de negócio ou gravação institucional foi executada para o smoke. Tempos autenticados, leituras faturadas por ação e homologação com contas/aparelhos reais continuam pendentes; os números locais acima não substituem essas medições.
 
 ## Proposta confirmada sem item — investigação e correção em 27/12/2026
 
@@ -295,3 +299,7 @@ Commit: `4b4f0ed3495c4b5a59d74789523630c20fcb6f9c0d53fd5cbe9976716b230afc` · pu
 ## Publicação registrada
 
 Commit: `8e6186d783148cda045e82554581d27f519ae6d49945362a6378e9e43f6a3682` · publicação: 2026-12-23T11:21:57Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Publicação registrada
+
+Commit: `8576ec6b56d5979cc6e93e778061a37308fd5daa4796ae575a422b8a56f12e2f` · publicação: 2026-12-27T22:21:59Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

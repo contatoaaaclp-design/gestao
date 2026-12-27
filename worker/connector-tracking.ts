@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { connectorLinks, proposalResult } from "../shared/connector-links";
-import { duplicateKey, overviewNumbers, type OverviewSummary } from "../shared/connector-overview";
+import { duplicateKey, overviewDimensionKey, overviewNumbers, type OverviewSummary } from "../shared/connector-overview";
 import { museInputForBoard } from "../shared/muse";
 import { canAccess, canReviewProposal, type Board, type Item, type Member, type Proposal } from "../shared/model";
 import { boardAccess, itemWrite, type Actor } from "./auth";
@@ -132,9 +132,9 @@ export async function connectorTracking(request: Request, db: DB, actor: Actor, 
     action: { method: "POST", path: `/boards/${board.id}/connector-overview/prepare`, repeatUntil: "ready=true", requires: "mesa" } });
   const department = url.searchParams.get("department"), owner = url.searchParams.get("owner");
   if (department && owner) throw new HttpError(400, "Consulte um agrupamento por vez: diretoria ou responsável.");
-  const select = (map: Record<string, OverviewSummary> | undefined, key: string) => map && Object.hasOwn(map, key) ? map[key] : null;
+  const select = (map: Record<string, OverviewSummary> | undefined, key: string) => map && Object.hasOwn(map, overviewDimensionKey(key)) ? map[overviewDimensionKey(key)] : null;
   const selected = department ? select(summary.byDepartment, department) : owner !== null ? select(summary.byOwner, owner) : summary;
   return Response.json({ boardId: board.id, ready: true, ...overviewNumbers(selected ?? { ...summary, total: 0, statuses: {}, due: {}, updated: {}, pending: {}, withoutDue: 0, withoutOwner: 0 }),
-    byDepartment: Object.fromEntries(Object.entries(summary.byDepartment ?? {}).map(([id, value]) => [id, overviewNumbers(value)])),
-    byOwner: Object.fromEntries(Object.entries(summary.byOwner ?? {}).map(([id, value]) => [id, overviewNumbers(value)])), updatedAt: summary.updatedAt });
+    byDepartment: Object.fromEntries(Object.entries(summary.byDepartment ?? {}).map(([id, value]) => [id.slice(2), overviewNumbers(value)])),
+    byOwner: Object.fromEntries(Object.entries(summary.byOwner ?? {}).map(([id, value]) => [id.slice(2), overviewNumbers(value)])), updatedAt: summary.updatedAt });
 }

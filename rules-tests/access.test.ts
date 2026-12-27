@@ -38,6 +38,7 @@ beforeAll(async () => {
       port: emulatorPort,
     },
   });
+  await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     const records: Record<string, unknown> = {
@@ -173,7 +174,8 @@ it("executa gravação, precondições e agregação usando o transporte REST re
     if (url === "https://oauth2.googleapis.com/token")
       return Response.json({ access_token: "owner" });
     if (url.startsWith("https://firestore.googleapis.com/"))
-      return originalFetch(
+    {
+      const response = await originalFetch(
         url.replace(
           "https://firestore.googleapis.com",
           `http://127.0.0.1:${emulatorPort}`,
@@ -183,6 +185,13 @@ it("executa gravação, precondições e agregação usando o transporte REST re
           headers: { ...init?.headers, Authorization: "Bearer owner" },
         },
       );
+      if (!response.ok && ![404, 409, 412].includes(response.status)) {
+        const failure = await response.clone().json() as any;
+        if (!["FAILED_PRECONDITION", "ABORTED", "ALREADY_EXISTS"].includes(failure.error?.status))
+          console.error("emulator_rest_failed", failure.error?.status, failure.error?.message);
+      }
+      return response;
+    }
     return originalFetch(input, init);
   }) as typeof fetch;
   try {
@@ -235,7 +244,7 @@ it("executa gravação, precondições e agregação usando o transporte REST re
       owner: member.id,
       status: "Feito",
     });
-    expect(await db.get("connectorOverviews/wire")).toMatchObject({ready:true,total:1,statuses:{Feito:1},withoutDue:1,updated:{}});
+    expect(await db.get("connectorOverviews/wire")).toMatchObject({ready:true,total:1,statuses:{Feito:1},withoutDue:1,updated:{},byDepartment:{"v:":{total:1}},byOwner:{"v:wire-user":{total:1}}});
     const proposal = {id:"wire-proposal",boardId:"wire",state:"pending",createdAt:new Date().toISOString()};
     await db.set("proposals/wire-proposal",proposal);
     expect(Object.values((await db.get<any>("connectorOverviews/wire"))!.pending)).toEqual([1]);
@@ -290,6 +299,9 @@ it("executa gravação, precondições e agregação usando o transporte REST re
     await db.removeWithAudit("boards/wire/comments/unrelated", "boards/wire/activities/api-delete", { id: "api-delete", itemId: "other-item", text: "Comentário excluído pela API", author: member.name });
     expect(await db.get("boards/wire/comments/unrelated")).toBeNull();
     expect((await db.get<any>("boards/wire/activities/api-delete"))?.author).toBe(member.name);
+    await saveItem(db, actor, board, "unassigned-item", { name: "Diretoria e pessoa a definir" });
+    expect(await db.get("connectorOverviews/wire")).toMatchObject({ total: 2, withoutOwner: 1,
+      byDepartment: { "v:": { total: 2 } }, byOwner: { "v:": { total: 1 }, "v:wire-user": { total: 1 } } });
     await db.remove("boards/wire");
     // A new, isolated target collection is empty before restoration.
     const prefix=`restoreTests/${crypto.randomUUID()}/`;

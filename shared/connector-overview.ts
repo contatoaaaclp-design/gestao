@@ -26,6 +26,9 @@ function add(map: Record<string, number>, key: string, delta: number) {
   if (next) Object.defineProperty(map, key, { value: next, enumerable: true, writable: true, configurable: true });
   else delete map[key];
 }
+// Firestore map fields cannot be empty or use reserved __...__ names. Keep
+// unassigned dimensions reversible without colliding with a real person ID.
+export const overviewDimensionKey = (value: string) => `v:${value}`;
 export function duplicateKey(row: any) {
   const title = String(row.name ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   let hash = 2166136261;
@@ -35,8 +38,9 @@ export function duplicateKey(row: any) {
 export function overviewContribution(summary: OverviewSummary, kind: "items" | "proposals", row: any, delta: number, nested = false) {
   if (!row) return;
   if (!nested && summary.version === 2) {
-    for (const [field, key] of [["byDepartment", row.department || ""], ["byOwner", kind === "items" ? row.owner || "" : null]] as const) {
-      if (key === null) continue;
+    for (const [field, rawKey] of [["byDepartment", row.department || ""], ["byOwner", kind === "items" ? row.owner || "" : null]] as const) {
+      if (rawKey === null) continue;
+      const key = overviewDimensionKey(rawKey);
       const map = summary[field] ??= {};
       if (!Object.hasOwn(map, key)) Object.defineProperty(map, key, { value: emptyOverview(), enumerable: true, configurable: true, writable: true });
       overviewContribution(map[key], kind, row, delta, true);

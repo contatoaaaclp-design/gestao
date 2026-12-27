@@ -134,9 +134,14 @@ it("resumo e feed usam apenas o documento materializado e indicam lacunas na ret
   const summary = { ...emptyOverview(), ready: true, feedStartedAt: "2026-12-01T12:00:00Z", sequence: 105,
     events: [{ sequence: 105, type: "proposal.approved", at: "2026-12-27T12:00:00Z", itemId: "a", proposalId: "p", state: "approved", department: "Esportes" }] };
   overviewContribution(summary, "items", { ...newItem(board.id, "Treino"), department: "Esportes", owner: "mesa" }, 1);
+  overviewContribution(summary, "items", newItem(board.id, "Sem atribuição"), 1);
   records.set("connectorOverviews/esportes", summary);
   const result = await (await call("/connector/boards/esportes/summary?department=Esportes")).json() as any;
   expect(result).toMatchObject({ ready: true, total: 1, open: 1, withoutOwner: 0, withoutDue: 1, byOwner: { mesa: { total: 1 } } });
+  const ownerResult = await (await call("/connector/boards/esportes/summary?owner=mesa")).json() as any;
+  expect(ownerResult).toMatchObject({ ready: true, total: 1, byOwner: { mesa: { total: 1 } } });
+  const unassigned = await (await call("/connector/boards/esportes/summary?owner=")).json() as any;
+  expect(unassigned).toMatchObject({ ready: true, total: 1, withoutOwner: 1, byOwner: { "": { total: 1 } } });
   const feed = await (await call("/connector/boards/esportes/events?cursor=104")).json() as any;
   expect(feed).toMatchObject({ resetRequired: false, cursor: "105", events: [{ type: "proposal.approved", itemUrl: "https://farol.test/app?board=esportes&item=a", proposalUrl: expect.stringContaining("proposal=p") }] });
   const stale = await (await call("/connector/boards/esportes/events?cursor=1")).json() as any;

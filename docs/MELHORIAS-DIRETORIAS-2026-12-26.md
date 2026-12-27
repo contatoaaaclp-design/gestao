@@ -64,6 +64,8 @@ Como testar: executar `npm test`, build e dry-run do Worker; `npx playwright tes
 
 Validação desta etapa: **260 testes unitários/de servidor aprovados** (36 arquivos), **40 verificações de interface aprovadas** nos quatro arquivos acima, em desktop/celular; TypeScript, build e dry-run do Worker aprovados. Também há teste de troca de responsável durante um envio em andamento: o envio antigo é interrompido e retomado na nova diretoria. Os testes acima não criaram/removeram eventos reais. A publicação e o commit implantado são registrados em STATUS.md e /api/v1/version; esta lista não substitui esses registros.
 
+Na preparação da publicação, o teste com transporte REST real identificou que dimensões sem atribuição não podem ser chaves vazias em mapas do Firestore. O armazenamento passa a usar um prefixo reversível; a API mantém IDs e o filtro `owner=`. Revalidado no emulador: **15 testes de regras/transporte aprovados**, incluindo criação sem diretoria e sem responsável. Nenhuma regra de acesso foi flexibilizada. O deploy inicial foi bloqueado corretamente antes dessa correção.
+
 ## Fase 3 — parcialmente antecipada
 
 Entraram permissões granulares, validade visível, aviso de expiração, cache/ETag, cabeçalhos e saúde da API. A Fase 2 também passou a refletir erros/retentativas reais da Agenda em Integrações. Auditoria por item, lixeira/restauração, exportação/backup e aviso de atualização do app já existem; não foram declarados como recursos novos. Rotação guiada completa segue pendente, assim como a conferência de cobertura integral da auditoria. Esta execução não declara as Fases 3–5 concluídas.

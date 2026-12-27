@@ -4,7 +4,7 @@ import { createCredential } from "../worker/credentials";
 import { route } from "../worker/index";
 import { credentialActive } from "../shared/connector";
 import { newItem, type Board, type Member } from "../shared/model";
-import { DB, digest, type Env } from "../worker/db";
+import { DB, HttpError, digest, type Env } from "../worker/db";
 import { openapi } from "../worker/openapi";
 import { approveProposal } from "../worker/operations";
 import { emptyOverview, overviewContribution } from "../shared/connector-overview";
@@ -267,7 +267,7 @@ it.each(["original", "reordered", "changed"])("aprova atualização de status vi
     await expect(approve()).rejects.toMatchObject({ status: 409, message: "As colunas mudaram; reabra o quadro." });
     expect(records.get(itemPath)).toEqual(original);
     expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
-    expect(records.get("inboxSignals/mesa").revision).not.toBe(signalBefore);
+    expect(records.get("inboxSignals/mesa").revision).toBe(signalBefore);
     return;
   }
   const approved = await approve();
@@ -279,4 +279,106 @@ it.each(["original", "reordered", "changed"])("aprova atualização de status vi
   expect(db.commit).toHaveBeenCalledWith(expect.arrayContaining([
     expect.objectContaining({ path: `boards/${board.id}`, updateTime: "v1" }),
   ]));
+});
+
+
+async function productsProposal() {
+  const products = { ...board, id: "marine-2027-dir-produtos", name: "PRODUTOS", department: "Produtos", teamIds: ["dir-produtos"] };
+  const director = { ...member, role: "member" as const, department: "Produtos", teamIds: ["dir-produtos"] };
+  records.set(`boards/${products.id}`, products);
+  records.set("members/mesa", director);
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  const proposal = await (await call("/connector/proposals", "POST", {
+    boardId: products.id, action: "create", idempotencyKey: "products-confirmation",
+    payload: { name: "Comparar cotação Cebá e Clara", owner: director.id, department: "Produtos" },
+  })).json() as any;
+  return { products, director, proposal, actor: { ...session, member: director }, itemPath: `boards/${products.id}/items/${proposal.itemId}` };
+}
+
+it("confirma criação de diretoria atomicamente e encontra no quadro, busca e Minhas demandas", async () => {
+  const { products, proposal, actor, itemPath } = await productsProposal();
+  const rows = (path: string) => [...records].filter(([key]) => key.startsWith(path + "/") && !key.slice(path.length + 1).includes("/")).map(([, value]) => structuredClone(value));
+  vi.spyOn(DB.prototype, "scan").mockImplementation(async (path, n = 100, after = "") => rows(path).filter(row => row.id > after).sort((a,b) => a.id.localeCompare(b.id)).slice(0,n));
+  vi.mocked(db.commit).mockClear();
+  await approveProposal(db, actor, proposal.id, true);
+  expect(db.commit).toHaveBeenCalledTimes(1);
+  expect(db.commit).toHaveBeenCalledWith(expect.arrayContaining([
+    expect.objectContaining({ path: itemPath, create: true, data: expect.objectContaining({ boardId: products.id, department: "Produtos", group: "Novos", owner: "mesa", archived: false, deleted: false }) }),
+    expect.objectContaining({ path: `proposals/${proposal.id}`, updateTime: "v1", data: expect.objectContaining({ state: "approved" }) }),
+  ]));
+  const human = async (path: string) => (await route(new Request(`https://farol.test/api/v1${path}`, { headers: { Authorization: "Bearer human-session" } }), env)).json() as Promise<any>;
+  expect((await human(`/boards/${products.id}/items`)).items).toContainEqual(records.get(itemPath));
+  expect((await human(`/boards/${products.id}/assigned`)).items).toContainEqual(records.get(itemPath));
+  const { discoveryPage } = await import("../worker/discovery");
+  expect((await discoveryPage(db, actor, new URL(`https://farol.test/search?q=Ceba&cursor=${encodeURIComponent(btoa(JSON.stringify({boardId:products.id, boardAfter:"", after:""})))}`))).items).toContainEqual(expect.objectContaining({ id: proposal.itemId, boardId: products.id }));
+  expect((await human("/inbox")).proposals).toEqual([]);
+  await approveProposal(db, actor, proposal.id, true);
+  expect(db.commit).toHaveBeenCalledTimes(1);
+});
+
+it("falha no commit de criação mantém a proposta pendente na caixa e permite nova tentativa", async () => {
+  const { proposal, actor, itemPath } = await productsProposal();
+  const commit = vi.mocked(db.commit).getMockImplementation()!;
+  vi.mocked(db.commit).mockClear().mockImplementationOnce(async writes => {
+    expect(writes).toEqual(expect.arrayContaining([expect.objectContaining({path:itemPath}), expect.objectContaining({path:`proposals/${proposal.id}`})]));
+    throw new HttpError(503, "Falha de criação simulada");
+  });
+  await expect(approveProposal(db, actor, proposal.id, true)).rejects.toThrow("Falha de criação simulada");
+  expect(db.commit).toHaveBeenCalledTimes(1);
+  expect(records.has(itemPath)).toBe(false);
+  expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
+  const { readInbox } = await import("../worker/inbox");
+  expect((await readInbox(db,actor)).proposals.map(p=>p.id)).toContain(proposal.id);
+  vi.mocked(db.commit).mockImplementation(commit);
+  await approveProposal(db, actor, proposal.id, true);
+  expect(records.has(itemPath)).toBe(true);
+});
+
+it("resposta perdida após commit não desfaz aprovação nem duplica o item no retry", async () => {
+  const { proposal, actor, itemPath } = await productsProposal();
+  const commit = vi.mocked(db.commit).getMockImplementation()!;
+  vi.mocked(db.commit).mockClear().mockImplementationOnce(async writes => { await commit(writes); throw Error("Resposta perdida"); });
+  await expect(approveProposal(db, actor, proposal.id, true)).rejects.toThrow("Resposta perdida");
+  expect(records.get(`proposals/${proposal.id}`).state).toBe("approved");
+  const saved = records.get(itemPath);
+  await approveProposal(db, actor, proposal.id, true);
+  expect(db.commit).toHaveBeenCalledTimes(1);
+  expect(records.get(itemPath)).toEqual(saved);
+});
+
+it("duas confirmações simultâneas disputam a mesma versão sem duplicar efeitos", async () => {
+  const { proposal, actor, itemPath } = await productsProposal();
+  const versions = new Map<string, string>();
+  vi.mocked(db.versioned).mockImplementation(async path => records.has(path)
+    ? { data: structuredClone(records.get(path)), updateTime: versions.get(path) ?? "v1" } : null);
+  vi.mocked(db.commit).mockImplementation(async writes => {
+    // Firestore rejects the whole commit before applying any write on a failed precondition.
+    for (const w of writes) {
+      if ((w.create && records.has(w.path)) || (w.updateTime && w.updateTime !== (versions.get(w.path) ?? "v1")))
+        throw new HttpError(409, "Conflito de versão");
+    }
+    for (const w of writes) {
+      records.set(w.path, structuredClone(w.data));
+      versions.set(w.path, "v2");
+    }
+  });
+  const results = await Promise.allSettled([
+    approveProposal(db, actor, proposal.id, true), approveProposal(db, actor, proposal.id, true),
+  ]);
+  expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+  expect(results.filter(r => r.status === "rejected")).toHaveLength(1);
+  expect(records.get(`proposals/${proposal.id}`).state).toBe("approved");
+  expect(records.has(itemPath)).toBe(true);
+  expect([...records.keys()].filter(p => p.startsWith(`boards/${proposal.boardId}/activities/`))).toHaveLength(1);
+});
+
+it.each(["group", "collision"])("não fecha proposta nem sobrescreve dados com destino inválido: %s", async kind => {
+  const { proposal, actor, itemPath } = await productsProposal();
+  if (kind === "group") records.get(`proposals/${proposal.id}`).payload.group = "Inexistente";
+  else records.set(itemPath, { ...newItem(proposal.boardId,"Já existente","Novos"),id:proposal.itemId });
+  vi.mocked(db.commit).mockClear();
+  await expect(approveProposal(db,actor,proposal.id,true)).rejects.toMatchObject({status:kind === "group" ? 400 : 409});
+  expect(db.commit).not.toHaveBeenCalled();
+  expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
+  if (kind === "collision") expect(records.get(itemPath).name).toBe("Já existente");
 });

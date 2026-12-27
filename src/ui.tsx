@@ -1,18 +1,83 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { X, Check, AlertCircle } from "lucide-react";
-export const emit = (text: string, error = false) =>
+import { recordPerformance } from "./performance";
+
+let actionControl: HTMLElement | null = null;
+const pendingControls = new WeakMap<HTMLElement, { count: number; busy: string | null; disabled: string | null }>();
+
+// Capture the initiating control in the same event turn, including keyboard
+// activation and form submission. Effects/background work never inherit it.
+export function ActionFeedback({ children }: { children: ReactNode }) {
+  const [pending, setPending] = useState(0);
+  const clear = () => { actionControl = null; };
+  const capture = (event: SyntheticEvent) => {
+    const native = event.nativeEvent;
+    const target = native instanceof SubmitEvent ? native.submitter : event.target;
+    const control = target instanceof Element ? target.closest<HTMLElement>("button,input,select,textarea") : null;
+    if (control && pendingControls.has(control)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    actionControl = control;
+  };
+  useEffect(() => {
+    const update = (event: Event) => setPending(n => Math.max(0, n + (event as CustomEvent<number>).detail));
+    window.addEventListener("farol:pending", update);
+    return () => {
+      window.removeEventListener("farol:pending", update);
+      actionControl = null;
+    };
+  }, []);
+  return <div style={{ display: "contents" }} onClickCapture={capture} onClick={clear} onChangeCapture={capture} onChange={clear} onSubmitCapture={capture} onSubmit={clear}>
+    {children}
+    {pending > 0 && <div className="action-progress" role="status">Salvando…</div>}
+  </div>;
+}
+let toastRevision = 0;
+export const emit = (text: string, error = false) => {
+  toastRevision++;
   window.dispatchEvent(
     new CustomEvent("gestao:toast", { detail: { text, error } }),
   );
+};
 export async function act(task: () => Promise<unknown>, message?: string) {
+  const control = actionControl;
+  // Lock both decisions while a proposal is being reviewed.
+  const controls = control ? [...(control.closest(".proposal")?.querySelectorAll<HTMLElement>("button") ?? [control])] : [];
+  const started = performance.now();
+  const previousToast = toastRevision;
+  for (const element of controls) {
+    const pending = pendingControls.get(element);
+    if (pending) pending.count++;
+    else pendingControls.set(element, { count: 1, busy: element.getAttribute("aria-busy"), disabled: element.getAttribute("aria-disabled") });
+    element.setAttribute("aria-busy", "true");
+    element.setAttribute("aria-disabled", "true");
+  }
+  if (control) {
+    window.dispatchEvent(new CustomEvent("farol:pending", { detail: 1 }));
+    requestAnimationFrame(() => recordPerformance("action:feedback-frame", started));
+  }
   try {
     await task();
-    if (message) emit(message);
+    if (controls.every(element => pendingControls.get(element)?.count === 1) && (message || (control && toastRevision === previousToast))) emit(message ?? "Operação concluída.");
   } catch (e) {
     emit(
       e instanceof Error ? e.message : "Não foi possível concluir a operação.",
       true,
     );
+  } finally {
+    for (const element of controls) {
+      const pending = pendingControls.get(element)!;
+      if (--pending.count > 0) continue;
+      pendingControls.delete(element);
+      if (pending.busy === null) element.removeAttribute("aria-busy"); else element.setAttribute("aria-busy", pending.busy);
+      if (pending.disabled === null) element.removeAttribute("aria-disabled"); else element.setAttribute("aria-disabled", pending.disabled);
+    }
+    if (control) {
+      window.dispatchEvent(new CustomEvent("farol:pending", { detail: -1 }));
+      recordPerformance("action:settled", started);
+    }
   }
 }
 export function Toast() {

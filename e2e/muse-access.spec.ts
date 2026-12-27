@@ -53,6 +53,10 @@ test("caixa de entrada mostra nomes atual e novo da proposta de renomeação",as
   const row=page.getByRole("row").filter({has:page.getByRole("cell",{name:"Nome do grupo",exact:true})});
   await expect(row.getByRole("cell",{name:"No calendário e no Monday",exact:true})).toBeVisible();
   await expect(row.getByRole("cell",{name:"Calendário",exact:true})).toBeVisible();
+  // Demo has no authenticated API: a failed confirmation must leave a visible proposal and error.
+  await page.getByRole("button",{name:"Confirmar alteração",exact:true}).click();
+  await expect(page.locator(".proposal").getByRole("alert")).toContainText("Entre com sua conta");
+  await expect(page.getByRole("heading",{name:"Renomear grupo",exact:true})).toBeVisible();
   const axe=await new AxeBuilder({page}).analyze();
   expect(axe.violations.filter(v=>["serious","critical"].includes(v.impact??""))).toEqual([]);
 });

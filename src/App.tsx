@@ -663,7 +663,7 @@ function Workspace() {
                 }}
               />
             ) : page === "inbox" ? (
-              <InboxView />
+              <InboxView open={openTarget} />
             ) : page === "mine" ? (
               <>
                 {demo && (
@@ -981,8 +981,9 @@ function MyWork() {
     </>
   );
 }
-function InboxView() {
+function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) {
   const { state, put, api, demo } = useData();
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const fieldLabels: Record<string, string> = {
     group: "Grupo atual", newName: "Nome do grupo",
     name: "Nome",
@@ -1068,20 +1069,28 @@ function InboxView() {
               </div>
             ))}
           </dl>
+          {errors[p.id] && <p role="alert">{errors[p.id]}</p>}
           <div>
             <button
               className="primary"
               onClick={() =>
                 act(async () => {
-                  const result = await api<{ state: string }>(
-                    `/proposals/${p.id}/approve`,
-                    { method: "POST" },
-                  );
-                  if (result.state !== "approved")
-                    throw Error(
-                      "A proposta não foi executada. Estado atual: " +
-                        result.state,
+                  setErrors(old => ({ ...old, [p.id]: "" }));
+                  try {
+                    const result = await api<{ state: string }>(
+                      `/proposals/${p.id}/approve`,
+                      { method: "POST" },
                     );
+                    if (result.state !== "approved")
+                      throw Error(
+                        "A proposta não foi executada. Estado atual: " + result.state,
+                      );
+                    const board = state.boards.find(b => b.id === p.boardId);
+                    if (board) open(board, p.action === "rename_group" ? "" : p.itemId);
+                  } catch (error) {
+                    setErrors(old => ({ ...old, [p.id]: error instanceof Error ? error.message : "Não foi possível confirmar. Tente novamente." }));
+                    throw error;
+                  }
                 }, "Ação aprovada e executada.")
               }
             >

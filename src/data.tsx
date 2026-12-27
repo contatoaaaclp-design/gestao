@@ -15,7 +15,6 @@ import {
   documentId,
   getFirestore,
   limit,
-  onSnapshot,
   orderBy,
   query,
   startAfter,
@@ -25,6 +24,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -53,6 +53,8 @@ import { reschedulePlan, type DateChange } from "../shared/dependencies";
 import { Modal, dateLabel } from "./ui";
 import { clearOffline, saveOffline, pruneOffline, readOffline, offlineStorage } from "./offline-cache";
 import { itemSnapshot } from "../shared/weekly";
+import { recordPerformance } from "./performance";
+import { observeSnapshot as onSnapshot } from "./observe-snapshot";
 type Collections = {
   boards: Board;
   items: Item;
@@ -132,8 +134,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [loading, setLoading] = useState(configured),
     [error, setError] = useState(""),
     [activeBoard, setActiveBoard] = useState(""),
-    [inboxRevision, setInboxRevision] = useState(0),
     [revision, setRevision] = useState(0);
+  const pendingItems = useRef(new Set<string>());
+  const sessionGeneration = useRef(0);
   const [boardsLoading, setBoardsLoading] = useState(true);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
@@ -165,6 +168,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (auth) {
       let priorUid = auth.currentUser?.uid;
       return onAuthStateChanged(auth, (u) => {
+        if (priorUid !== u?.uid) sessionGeneration.current++;
         if (priorUid && priorUid !== u?.uid) { clearDrafts(draftStorage()); clearOffline(offlineStorage()); setState(empty); setActiveBoard(""); setBoardsLoading(true); }
         priorUid = u?.uid;
         setUser(u);
@@ -307,7 +311,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     user?.uid,
     JSON.stringify(member?.teamIds ?? []),
   ]);
-  const inboxAccess = JSON.stringify(state.boards.map(b => [b.id, b.updatedAt]));
+  // Content edits do not change access. Recreating the signal subscription on
+  // every board revision used to trigger another full inbox read after writes.
+  const inboxAccess = JSON.stringify(state.boards.map(b => [b.id, b.visibility, b.memberIds, b.teamIds, b.accessPolicy, b.department, b.readOnly]));
   useEffect(() => {
     if (demo || !db || !member?.active || !user) return;
     let disposed = false;
@@ -322,7 +328,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!disposed) setError(dataErrorMessage(error, "Não foi possível acompanhar a caixa de entrada em tempo real."));
     });
     return () => { disposed = true; off(); refresh.stop(); };
-  }, [demo, user?.uid, member?.active, member?.role, member?.department, JSON.stringify(member?.teamIds ?? []), inboxAccess, revision, inboxRevision]);
+  }, [demo, user?.uid, member?.active, member?.role, member?.department, JSON.stringify(member?.teamIds ?? []), inboxAccess, revision]);
   useEffect(() => {
     if (demo || !db || !activeBoard || !member?.active) return;
     const kinds = ["automations", "documents"] as const;
@@ -450,6 +456,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [demo, member?.active, relationTargets]);
   const api = useCallback(
     async <T,>(path: string, options: RequestInit = {}): Promise<T> => {
+      const started = performance.now();
       if (!navigator.onLine)
         throw Error(
           "Sem conexão. Reconecte-se à internet para concluir esta operação.",
@@ -465,14 +472,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
         },
       });
       const body = (await res.json()) as { error?: string };
+      recordPerformance(`api:${options.method ?? "GET"}:${path.split("/")[1]}`, started);
       if (!res.ok) throw Error(body.error ?? "Falha na operação.");
-      if (
-        options.method &&
-        options.method !== "GET" &&
-        (path.startsWith("/proposals/") ||
-          path.startsWith("/notifications/"))
-      )
-        setInboxRevision((n) => n + 1);
+      const decision = path.match(/^\/proposals\/([^/]+)\/(approve|reject)$/);
+      if (options.method === "POST" && decision && ["approved", "rejected", "expired"].includes((body as {state?: string}).state ?? ""))
+        setState(old => ({ ...old, proposals: old.proposals.filter(p => p.id !== decision[1]) }));
+      if (options.method === "PUT" && path.startsWith("/notifications/")) {
+        const notification = JSON.parse(String(options.body)) as Notification;
+        setState(old => ({ ...old, notifications: old.notifications.map(n => n.id === notification.id ? { ...n, read: notification.read } : n) }));
+      }
       if (
         options.method && options.method !== "GET" && /^\/boards\/[^/]+$/.test(path)
       )
@@ -565,16 +573,42 @@ export function DataProvider({ children }: { children: ReactNode }) {
               ? `/members/${value.id}`
               : `/boards/${boardId}/${kind}/${value.id}`;
     const prior =
-      kind === "items" ? state.items.find((i) => i.id === value.id) : undefined;
+      kind === "items" ? state.items.find((i) => i.id === value.id && i.boardId === boardId) : undefined;
     const expected =
       kind === "items"
         ? ((value as Item).expectedUpdatedAt ?? prior?.updatedAt)
         : undefined;
-    await api(path, {
-      method: "PUT",
-      body: JSON.stringify(value),
-      headers: expected ? { "If-Match": expected } : {},
-    });
+    const key = `${kind}/${boardId ?? ""}/${value.id}`;
+    if (pendingItems.current.has(key)) throw Error("Uma alteração deste registro já está sendo salva.");
+    pendingItems.current.add(key);
+    const generation = sessionGeneration.current;
+    // Existing items can be shown immediately; authorization and version checks
+    // still happen on the server. A newer listener result wins over rollback.
+    const optimistic = kind === "items" && prior ? value as Item : undefined;
+    if (optimistic) setState(old => ({ ...old, items: old.items.map(i => i.id === optimistic.id && i.boardId === optimistic.boardId ? optimistic : i) }));
+    try {
+      const saved = await api<Collections[K]>(path, {
+        method: "PUT",
+        body: JSON.stringify(value),
+        headers: expected ? { "If-Match": expected } : {},
+      });
+      if (kind === "items" && saved?.id && generation === sessionGeneration.current) {
+        const item = saved as Item;
+        setState(old => {
+          const viewer = old.members.find(m => m.id === member.id);
+          const board = old.boards.find(b => b.id === item.boardId);
+          if (!viewer?.active || !board || !canAccess(board, viewer.id, viewer.role, viewer.teamIds)) return old;
+          return { ...old, items: old.items.some(i => i.id === item.id && i.boardId === item.boardId)
+            ? old.items.map(i => i.id === item.id && i.boardId === item.boardId && (i === optimistic || i.updatedAt <= item.updatedAt) ? item : i)
+            : [...old.items, item] };
+        });
+      }
+    } catch (error) {
+      if (optimistic && prior && generation === sessionGeneration.current) setState(old => ({ ...old, items: old.items.map(i => i === optimistic ? prior : i) }));
+      throw error;
+    } finally {
+      pendingItems.current.delete(key);
+    }
   }
   return (
     <DataContext.Provider
@@ -594,10 +628,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         itemsError:
           !demo && itemLoad.boardId === activeBoard ? itemLoad.error : "",
         enterDemo: () => {
+          sessionGeneration.current++;
           setState(initialDemo());
           setDemo(true);
         },
         login: async () => {
+          sessionGeneration.current++;
           if (!auth)
             throw Error("Configure o Firebase para entrar com Google.");
           setDemo(false);
@@ -616,6 +652,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
         },
         logout: async () => {
+          sessionGeneration.current++;
           clearOffline(offlineStorage());
           if (auth) await signOut(auth);
           clearDrafts(draftStorage());

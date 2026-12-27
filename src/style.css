@@ -11,6 +11,45 @@
   --border: #e9ebf2;
   --sidebar: #191d36;
 }
+
+/* Feedback only: compositor-friendly, short transitions, no layout animation. */
+button[aria-busy="true"] {
+  position: relative;
+  cursor: wait;
+}
+button[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: action-spin 750ms linear infinite;
+}
+select[aria-busy="true"], input[aria-busy="true"] { outline: 2px solid var(--purple); }
+.action-progress {
+  position: fixed;
+  z-index: 1200;
+  inset: auto auto 12px 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: var(--ink);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+}
+.modal, .toast { animation: feedback-enter 160ms ease-out; }
+.settings-tabs button, .view-tabs button { transition: background-color 160ms ease-out, color 160ms ease-out; }
+@keyframes action-spin { to { transform: rotate(360deg); } }
+@keyframes feedback-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .modal, .toast, button[aria-busy="true"]::after { animation: none; }
+  .settings-tabs button, .view-tabs button { transition: none; }
+}
 * {
   box-sizing: border-box;
 }

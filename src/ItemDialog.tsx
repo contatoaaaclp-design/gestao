@@ -27,7 +27,7 @@ export function ItemDialog({
     const controller = new AbortController();
     setRemote(null);
     setError("");
-    if (demo) return;
+    if (demo || local) return;
     api<Item>(`/boards/${board.id}/items/${itemId}`, {
       signal: controller.signal,
     })
@@ -41,7 +41,7 @@ export function ItemDialog({
           );
       });
     return () => controller.abort();
-  }, [board.id, itemId, demo, api, attempt]);
+  }, [board.id, itemId, demo, api, attempt, !!local]);
   const item = local ?? (remote?.id === itemId ? remote : null);
   if (!error && item && !item.deleted)
     return (

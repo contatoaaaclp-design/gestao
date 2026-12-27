@@ -1,3 +1,4 @@
+type ProposalWrite = { path: string; data: object; create?: boolean; updateTime?: string };
 import { emailCall, emailEvent, emailOutbox } from "./email";
 import { renameConnectorGroup } from "./connector-groups";
 import { credentialActive } from "../shared/connector";
@@ -160,6 +161,8 @@ export async function saveItem(
   runAutomations = true,
   expectedUpdatedAt?: string,
   chain?: { revision: number; writes: { path: string; data: object; updateTime?: string; create?: boolean }[] },
+  proposalWrites: ProposalWrite[] = [],
+  createOnly = false,
 ) {
   operational(actor);
   const input = itemInput.parse(body);
@@ -169,6 +172,7 @@ export async function saveItem(
   const path = `boards/${board.id}/items/${itemId}`;
   const version = await db.versioned<Item>(path);
   const previous = version?.data;
+  if (createOnly && previous) throw new HttpError(409, "Já existe um item com o identificador desta proposta. Confira o quadro antes de tentar novamente.");
   if(previous?.managedRecord)throw new HttpError(403,"Use o painel deste registro para preservar seus controles e histórico.");
   itemWrite(actor, board, previous ?? { owner: input.owner ?? "", department: input.department ?? board.department ?? "" });
   if (actor.member.role !== "admin" && board.accessPolicy) {
@@ -271,6 +275,7 @@ export async function saveItem(
     create?: boolean;
     updateTime?: string;
   }[] = [
+    ...proposalWrites,
     ...(chain?.writes ?? []),
     ...(boardVersion ? [{ path: `boards/${board.id}`, data: boardVersion.data, updateTime: boardVersion.updateTime }] : []),
     {
@@ -336,6 +341,7 @@ export async function comment(
   itemId: string,
   text: string,
   commentId = id(),
+  proposalWrites: ProposalWrite[] = [],
 ) {
   operational(actor);
   if (!/^[\w-]{1,180}$/.test(itemId))
@@ -354,7 +360,7 @@ export async function comment(
     createdAt: now(),
   };
   const activityId=id();
-  await db.commit([{path:`boards/${boardId}/comments/${commentId}`,data:c},{path:`boards/${boardId}/activities/${activityId}`,data:{id:activityId,boardId,itemId,changeKind:"updated",before:itemSnapshot(item),after:itemSnapshot(item),text:"Comentário registrado",author:actor.member.name,createdAt:now()},create:true}]);
+  await db.commit([...proposalWrites, {path:`boards/${boardId}/comments/${commentId}`,data:c},{path:`boards/${boardId}/activities/${activityId}`,data:{id:activityId,boardId,itemId,changeKind:"updated",before:itemSnapshot(item),after:itemSnapshot(item),text:"Comentário registrado",author:actor.member.name,createdAt:now()},create:true}]);
   const members = await db.list<Member>("members", 100);
   for (const member of members.filter(
     (m) => m.active && text.toLowerCase().includes("@" + m.name.toLowerCase()),
@@ -696,59 +702,25 @@ export async function approveProposal(
     ]);
     return { state: "rejected" };
   }
-  const board = await boardAccess(db, actor, p.data.boardId);
-  // Claim once before execution; a failed action returns to pending for explicit retry.
-  await db.commit([
-    {
-      path: `proposals/${proposalId}`,
-      data: { ...p.data, state: "executing" },
-      updateTime: p.updateTime,
-    },
-  ]);
-  try {
-    const proposal = p.data;
-    if (proposal.action === "rename_group") await renameConnectorGroup(db, actor, board.id, proposal.payload, proposal.id);
-    else if (proposal.action === "comment")
-      await comment(
-        db,
-        actor,
-        board.id,
-        proposal.itemId,
-        String(proposal.payload.text ?? ""),
-        proposal.id,
-      );
-    else {
-      const previous =
-        proposal.action === "update"
-          ? await db.get<Item>(`boards/${board.id}/items/${proposal.itemId}`)
-          : null;
-      if (proposal.action === "update" && !previous)
-        throw new HttpError(404, "Item não encontrado.");
-      await saveItem(
-        db,
-        actor,
-        board,
-        proposal.itemId,
-        {
-          ...previous,
-          ...proposal.payload,
-          ...(proposal.payload.values ? {values:{...(previous?.values ?? {}),...(proposal.payload.values as Item["values"])}} : {}),
-        },
-        true,
-        proposal.sourceUpdatedAt,
-      );
-    }
-    await db.commit([{ path: `proposals/${proposalId}`, data: {
-      ...proposal,
-      state: "approved",
-      executedAt: now(),
-      reviewedBy: actor.uid,
-      reviewedAt: now(),
-    } }, ...signals]);
-    return { state: "approved" };
-  } catch (e) {
-    // A different tab may have observed "executing" before this failure.
-    await db.commit([{ path: `proposals/${proposalId}`, data: { ...p.data, state: "pending" } }, ...signals]);
-    throw e;
+  const board = reviewBoard;
+  const proposal = p.data;
+  // The effect and review share one Firestore commit, guarded by the pending version.
+  // No intermediate state can hide an unexecuted proposal or strand it on timeout.
+  const writes: ProposalWrite[] = [{ path: `proposals/${proposalId}`, data: {
+    ...proposal, state: "approved", executedAt: now(), reviewedBy: actor.uid, reviewedAt: now(),
+  }, updateTime: p.updateTime }, ...signals];
+  if (proposal.action === "rename_group") {
+    await renameConnectorGroup(db, actor, board.id, proposal.payload, proposal.id, writes);
+  } else if (proposal.action === "comment") {
+    await comment(db, actor, board.id, proposal.itemId, String(proposal.payload.text ?? ""), proposal.id, writes);
+  } else {
+    const previous = proposal.action === "update"
+      ? await db.get<Item>(`boards/${board.id}/items/${proposal.itemId}`) : null;
+    if (proposal.action === "update" && !previous) throw new HttpError(404, "Item não encontrado.");
+    await saveItem(db, actor, board, proposal.itemId, {
+      ...previous, ...proposal.payload,
+      ...(proposal.payload.values ? { values: { ...(previous?.values ?? {}), ...(proposal.payload.values as Item["values"]) } } : {}),
+    }, true, proposal.sourceUpdatedAt, undefined, writes, proposal.action === "create");
   }
+  return { state: "approved" };
 }

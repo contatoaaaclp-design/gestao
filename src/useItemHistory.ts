@@ -3,12 +3,12 @@ import {
   collection,
   documentId,
   limit,
-  onSnapshot,
   orderBy,
   query,
   where,
 } from "firebase/firestore";
 import { db, useData } from "./data";
+import { observeSnapshot as onSnapshot } from "./observe-snapshot";
 import type { Activity, Attachment, Comment, Item } from "../shared/model";
 type Records = {
   comments: Comment;

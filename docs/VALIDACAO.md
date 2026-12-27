@@ -401,3 +401,11 @@ Cobertura automatizada adicionada: template HTML/texto com brasão colorido da A
 Execução local aprovada: **220 unitários** (34 arquivos), **15 regras** no emulador Firestore isolado (porta `18094`), **84 e2e** desktop/celular, **38 acessibilidade** e **15 PWA** (3 ignorados por perfil), além de build (`tsc --noEmit && vite build`) e `wrangler deploy --dry-run`. O asset `/brand/aaaclp-brasao.png` e o layout final foram conferidos visualmente em capturas desktop e celular; os testes com Resend mockado não comprovam entrega real nem aparência nos clientes de e-mail da mesa. Nenhum e-mail real foi enviado nos testes.
 
 Passos manuais e manutenção: [EMAIL.md](EMAIL.md). Nenhum resultado automatizado comprova entregabilidade ou valida as contas reais.
+
+## Conector e Agenda por diretoria — publicação de 27/12/2026
+
+Publicado o commit `7e1d996f929812d0bd042cddc6ce4f383851abfff34c990829753a142d6cc5e7` pelo [pipeline 52190625222](https://github.com/contatoaaaclp-design/gestao/actions/runs/52190625222), concluído com sucesso. O artefato testado foi publicado em 27/12/2026 às 20h54 de São Paulo. Conferência pública posterior: `/api/v1/version` e `/version.json` devolveram o mesmo commit; `/api/v1/status` informou configuração ativa; `/app`, `/demo` e `/manifest.webmanifest` responderam 200. OpenAPI 1.3.0 expõe listagem/edição de propostas, grupos, pessoas, feed e resumo. `/connector/permissions` e `/connector/health` recusaram consulta sem credencial (401).
+
+CI aprovado: **260 unitários/de servidor**, **15 regras/transporte REST no emulador**, **110 e2e desktop/celular**, **38 acessibilidade** e **15 PWA**, além de build, dry-run e comparação do artefato. O primeiro pipeline bloqueou o deploy por chave vazia em agrupamentos sem atribuição; a correção usa prefixo reversível no armazenamento, preservando o contrato da API, e foi validada no transporte real emulado com e sem pessoa/diretoria. Nenhuma regra de segurança foi flexibilizada.
+
+Não houve criação de proposta de teste, backfill de resumos ou alteração manual de evento institucional no smoke de produção. A execução não comprova envio/migração em contas Google reais nem consumo faturado em produção. Fluxos implementados, limites, teste de homologação e etapas ainda pendentes estão em [Melhorias das diretorias](MELHORIAS-DIRETORIAS-2026-12-26.md).

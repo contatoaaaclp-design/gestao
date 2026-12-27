@@ -2,6 +2,8 @@
 
 O job `check` roda unitários, build, dry-run Worker, regras Firestore com emulador, e2e, acessibilidade axe e PWA. Só após todos passarem, um push em `main` pode entrar no job `deploy`, vinculado ao ambiente GitHub `production`. PRs e branches diferentes não publicam. O frontend publicado é exatamente o artefato `dist` testado, não uma reconstrução posterior. Deploys são serializados e não são cancelados no meio.
 
+Os dois downloads usam o ID imutável retornado pelo upload de `verified-dist`, propagado pelo output do job `check`, e a API do repositório autenticada com `github.token`/`actions: read`. Isso evita a descoberta por nome pelo serviço interno que retornou “Artifact not found” após um upload concluído em 27/12/2026. O download mantém a validação padrão de digest e o job `check` ainda compara o diretório baixado com o build original antes de liberar publicação.
+
 ## Preparação institucional (manual)
 
 Configurar também as quatro variáveis públicas do repositório `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` e `VITE_FIREBASE_APP_ID`. O job check as usa no build; o deploy recusa publicação se estiverem ausentes. São a configuração pública do SDK Firebase, não a conta de serviço. A CI não lê o .env.local da máquina do desenvolvedor.

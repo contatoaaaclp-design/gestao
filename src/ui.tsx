@@ -29,7 +29,7 @@ export function ActionFeedback({ children }: { children: ReactNode }) {
       actionControl = null;
     };
   }, []);
-  return <div style={{ display: "contents" }} onClickCapture={capture} onClick={clear} onChangeCapture={capture} onChange={clear} onSubmitCapture={capture} onSubmit={clear}>
+  return <div style={{ display: "contents" }} onClickCapture={capture} onClick={clear} onChangeCapture={capture} onChange={clear} onBlurCapture={capture} onBlur={clear} onSubmitCapture={capture} onSubmit={clear}>
     {children}
     {pending > 0 && <div className="action-progress" role="status">Salvando…</div>}
   </div>;

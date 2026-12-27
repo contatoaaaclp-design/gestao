@@ -56,6 +56,7 @@ async function harness(page: Page) {
         item&&h('output',{'aria-label':'Status atual'},item.status),
         item&&h('button',{onClick:()=>act(()=>data.put('items',{...item,status:'Feito',updatedAt:new Date().toISOString()}),'Status salvo.')},'Mudar status'),
         item&&h('button',{onClick:()=>act(()=>data.put('items',{...item,name:item.name+' salvo',updatedAt:new Date().toISOString()}),'Item salvo.')},'Salvar item'),
+        item&&h('input',{'aria-label':'Estimativa editável',defaultValue:item.estimate,onBlur:e=>act(()=>data.put('items',{...item,estimate:Number(e.target.value),updatedAt:new Date().toISOString()}),'Estimativa salva.')}),
         item&&h('button',{onClick:()=>setDetail(true)},'Abrir item'),
         detail&&h(ItemDialog,{board:f.board,itemId:f.item.id,close:()=>setDetail(false)}),
         ...data.state.proposals.map(p=>h('article',{className:'proposal',key:p.id},
@@ -138,6 +139,24 @@ test("gravação acionada pelo teclado mantém feedback e resposta após logout 
   release();
   await expect(page.locator(".action-progress")).toHaveCount(0);
   await expect(page.getByLabel("Itens carregados")).toHaveText("0");
+});
+
+test("salvar campo ao sair dele dá feedback sem impedir a navegação por Tab", async ({ page }) => {
+  const { board, item } = await harness(page);
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/api/v1/boards/${board.id}/items/${item.id}`, async route => {
+    await gate;
+    await route.fulfill({ json: route.request().postDataJSON() });
+  });
+  const input = page.getByLabel("Estimativa editável");
+  await input.fill("8");
+  await page.keyboard.press("Tab");
+  await expect(input).toHaveAttribute("aria-busy", "true");
+  await expect(input).not.toBeFocused();
+  release();
+  await expect(page.locator(".toast")).toContainText("Estimativa salva");
+  await expect(input).not.toHaveAttribute("aria-busy");
 });
 
 for (const decision of ["approve", "reject"] as const) {

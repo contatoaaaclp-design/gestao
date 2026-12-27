@@ -5,11 +5,13 @@ on:
   pull_request: {}
 permissions:
   contents: read
+  actions: read
 jobs:
   check:
     runs-on: ubuntu-latest
     outputs:
       deploy-ready: ${{ steps.deploy-config.outputs.ready }}
+      verified-artifact-id: ${{ steps.verified-dist.outputs.artifact-id }}
     env:
       VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
       VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
@@ -56,6 +58,7 @@ jobs:
             echo "::notice::Deploy automático aguardando configuração institucional. Procedimento manual: docs/DEPLOY.md."
           fi
       - uses: actions/upload-artifact@v7
+        id: verified-dist
         with:
           name: verified-dist
           path: dist
@@ -63,7 +66,8 @@ jobs:
       - name: Download the verified artifact without deploying
         uses: actions/download-artifact@v8
         with:
-          name: verified-dist
+          artifact-ids: ${{ steps.verified-dist.outputs.artifact-id }}
+          github-token: ${{ github.token }}
           path: verified-dist-check
       - name: Compare uploaded and downloaded assets
         run: diff -qr dist verified-dist-check
@@ -78,6 +82,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -89,7 +94,8 @@ jobs:
       - run: npm ci
       - uses: actions/download-artifact@v8
         with:
-          name: verified-dist
+          artifact-ids: ${{ needs.check.outputs.verified-artifact-id }}
+          github-token: ${{ github.token }}
           path: dist
       - name: Conferir configuração pública Firebase
         env:

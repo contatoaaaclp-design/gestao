@@ -1,4 +1,5 @@
 import { columnText } from "../shared/columns";
+import { ProposalEditor } from "./ProposalEditor";
 import {
   ArrowUpRight,
   Bell,
@@ -44,7 +45,7 @@ import { Portfolio } from "./Portfolio";
 import { PersonalDashboard } from "./PersonalDashboard";
 import { WeeklySummary } from "./WeeklySummary";
 import { PwaInstallButton } from "./PwaControls";
-import { Avatar, Empty, Modal, Toast, act, dateLabel } from "./ui";
+import { Avatar, Empty, Modal, Toast, act, dateLabel, emit } from "./ui";
 const BoardView = lazy(() =>
   import("./BoardView").then((m) => ({ default: m.BoardView })),
 );
@@ -350,7 +351,7 @@ function Workspace() {
     if (linkedBoard) {
       setModule(linkedBoard.module);
       setActiveBoard(linkedBoard.id);
-      setPage(linkedBoard.archived ? "archive" : "board");
+      setPage(new URLSearchParams(location.search).has("proposal") ? "inbox" : linkedBoard.archived ? "archive" : "board");
     }
     setPendingLink(false);
   }, [pendingLink, target, state.boards, data.boardsLoading]);
@@ -984,6 +985,11 @@ function MyWork() {
 function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) {
   const { state, put, api, demo } = useData();
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<import("../shared/model").Proposal | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("proposal");
+    if (id) document.getElementById(`proposal-${id}`)?.scrollIntoView({ block: "center" });
+  }, [state.proposals]);
   const fieldLabels: Record<string, string> = {
     group: "Grupo atual", newName: "Nome do grupo",
     name: "Nome",
@@ -1018,13 +1024,14 @@ function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) 
         title="Caixa de entrada"
         description="Atualizações da equipe e ações do Muse para revisar."
       />
+      {editing && <ProposalEditor proposal={editing} close={() => setEditing(null)} />}
       {state.proposals.map((p) => (
-        <article className="proposal" key={p.id}>
+        <article className="proposal" key={p.id} id={`proposal-${p.id}`}>
           <span className="tag">MUSE · AGUARDA CONFIRMAÇÃO</span>
           <h3>
             {p.action === "create"
               ? "Criar tarefa"
-              : p.action === "rename_group" ? "Renomear grupo" : p.action === "comment"
+              : p.action === "archive" ? "Arquivar tarefa" : p.action === "rename_group" ? "Renomear grupo" : p.action === "comment"
                 ? "Adicionar comentário"
                 : "Atualizar tarefa"}
           </h3>
@@ -1040,6 +1047,7 @@ function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) 
             {new Date(p.createdAt).toLocaleString("pt-BR", {
               timeZone: "America/Sao_Paulo",
             })}
+            {" · Válida até "}{new Date(Date.parse(p.createdAt) + 7 * 86400000).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
           </p>
           {p.before && (
             <table className="proposal-diff">
@@ -1077,25 +1085,36 @@ function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) 
                 act(async () => {
                   setErrors(old => ({ ...old, [p.id]: "" }));
                   try {
-                    const result = await api<{ state: string }>(
+                    let allowDuplicate = false;
+                    if (!demo && p.action === "create") {
+                      const preview = await api<{ duplicateWarning?: { count: number; checked: boolean; message: string | null } }>(`/proposals/${p.id}`);
+                      const warning = preview.duplicateWarning;
+                      if (warning && (warning.count || !warning.checked)) {
+                        if (!window.confirm(`${warning.message}\n\nDeseja confirmar a criação mesmo assim?`)) { emit("Proposta mantida pendente."); return; }
+                        allowDuplicate = true;
+                      }
+                    }
+                    const result = await api<{ state: string; itemId?: string }>(
                       `/proposals/${p.id}/approve`,
-                      { method: "POST" },
+                      { method: "POST", body: JSON.stringify({ allowDuplicate }) },
                     );
                     if (result.state !== "approved")
                       throw Error(
                         "A proposta não foi executada. Estado atual: " + result.state,
                       );
                     const board = state.boards.find(b => b.id === p.boardId);
-                    if (board) open(board, p.action === "rename_group" ? "" : p.itemId);
+                    if (board) open(board, p.action === "rename_group" || p.action === "archive" ? "" : result.itemId ?? p.itemId);
+                    emit("Ação aprovada e executada.");
                   } catch (error) {
                     setErrors(old => ({ ...old, [p.id]: error instanceof Error ? error.message : "Não foi possível confirmar. Tente novamente." }));
                     throw error;
                   }
-                }, "Ação aprovada e executada.")
+                })
               }
             >
               Confirmar alteração
             </button>
+            {["create", "update"].includes(p.action) && <button className="secondary" disabled={demo} onClick={() => setEditing(p)}>Editar proposta</button>}
             <button
               className="secondary"
               onClick={() =>

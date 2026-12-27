@@ -1,11 +1,12 @@
 import { useState } from "react";
-import type { Board, Item } from "../shared/model";
+import { canEditItem, type Board, type Item } from "../shared/model";
+import { calendarDepartment } from "../shared/calendar";
 import { departmentAccounts } from "../shared/marine";
 import { useData } from "./data";
 import { act, Modal } from "./ui";
 
 export function GoogleItemActions({ item, board, dirty = false }: { item: Item; board: Board; dirty?: boolean }) {
-  const { member, api, demo } = useData();
+  const { state, member, api, demo } = useData();
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [year, setYear] = useState("2027");
@@ -17,10 +18,14 @@ export function GoogleItemActions({ item, board, dirty = false }: { item: Item; 
   const owner = departmentAccounts.find(a => a.department === department);
   const allowed = member?.email.toLowerCase() === owner?.email;
   const disabled = busy || demo || dirty || !allowed;
+  const calendarDisabled = busy || demo || dirty || !member || !canEditItem(board, item, member);
+  const intendedDepartment = calendarDepartment(board, item, state.members.find(m => m.id === item.owner)?.department);
+  const calendar = item.googleCalendar;
+  const batchItems = state.items.filter(i => i.boardId === board.id && !i.deleted && !i.archived && !i.managedRecord && i.status !== "Feito" && (i.due || i.meetingDate) && (!i.googleCalendar || i.googleCalendar.error) && member && canEditItem(board, i, member)).slice(0, 20);
   const base = `/boards/${board.id}/items/${item.id}/google`;
   async function run(work: () => Promise<unknown>, success: string) {
     setBusy(true); setMessage("");
-    try { await work(); setMessage(success); }
+    try { await work(); if (success) setMessage(success); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Confira a conexão Google."); throw error; }
     finally { setBusy(false); }
   }
@@ -35,12 +40,20 @@ export function GoogleItemActions({ item, board, dirty = false }: { item: Item; 
   }
   return <section className="settings-panel" aria-label="Google do item">
     <h3>Agenda e Drive</h3>
-    <p>Conta responsável: {owner?.email ?? "não definida"}. Conecte esta conta em Configurações → Integrações.</p>
+    <p>Agenda de destino: {intendedDepartment}. {calendar?.actualDepartment ? `Evento na Agenda: ${calendar.actualDepartment}.` : "Ainda não enviada à Agenda."}</p>
+    <p>Drive: {department}. Conecte a conta correspondente em Configurações → Integrações.</p>
     {dirty && <p role="status">Salve as alterações do item antes de usar o Google.</p>}
     {item.googleCalendar?.error && <p role="alert">{item.googleCalendar.error}</p>}
-    <p>A Agenda usa o prazo salvo como evento de dia inteiro. Ao vincular, alterações e exclusões serão sincronizadas pelo scanner existente. Nenhuma proposta de 2027 é enviada automaticamente.</p>
-    <button className="secondary" disabled={disabled || (!item.due && !item.meetingDate)} onClick={() => act(() => run(() => api(base + "/calendar", { method: "POST" }), "Evento sincronizado na Agenda."))}>{item.googleCalendar?.enabled ? "Atualizar / tentar novamente na Agenda" : "Enviar à Agenda"}</button>
-    {item.googleCalendar && <button className="secondary" disabled={disabled} onClick={() => act(() => run(() => api(base + "/calendar", { method: "DELETE" }), "Evento removido da Agenda e sincronização desligada."))}>Remover da Agenda</button>}
+    {calendar?.fallbackReason && <p role="status">{calendar.fallbackReason}</p>}
+    {calendar?.syncState === "pending" || calendar?.syncState === "syncing" ? <p role="status">Envio à Agenda pendente.</p> : null}
+    {calendar?.nextAttemptAt && <p>Próxima verificação a partir de {new Date(calendar.nextAttemptAt).toLocaleString("pt-BR")}.</p>}
+    <p>Propostas confirmadas com prazo são enviadas à Agenda. A mudança de diretoria migra o evento; a Agenda da mesa é usada quando não há diretoria definida ou sua conexão está indisponível. O prazo vira um evento de dia inteiro.</p>
+    <button className="secondary" disabled={calendarDisabled || (!item.due && !item.meetingDate)} onClick={() => act(() => run(async () => {
+      const result = await api<NonNullable<Item["googleCalendar"]>>(base + "/calendar", { method: "POST" });
+      setMessage(result.fallbackReason || `Evento sincronizado na Agenda de ${result.actualDepartment ?? intendedDepartment}.`);
+    }, ""))}>{item.googleCalendar?.enabled ? "Atualizar / tentar novamente na Agenda" : "Enviar à Agenda"}</button>
+    {item.googleCalendar && <button className="secondary" disabled={calendarDisabled} onClick={() => act(() => run(() => api(base + "/calendar", { method: "DELETE" }), "Evento removido da Agenda e sincronização desligada."))}>Remover da Agenda</button>}
+    <button className="secondary" disabled={calendarDisabled || !batchItems.length} onClick={() => act(() => run(() => api(`/boards/${board.id}/google/calendar/batch`, { method: "POST", body: JSON.stringify({ itemIds: batchItems.map(i => i.id) }) }), "Envio das demandas enfileirado. Confira o estado em cada item."))}>Enviar demandas antigas à Agenda ({batchItems.length})</button>
     {item.googleCalendar?.syncedAt && <p>Última sincronização: {new Date(item.googleCalendar.syncedAt).toLocaleString("pt-BR")}</p>}
     <label>Arquivo para o Drive (até 10 MB)<input type="file" disabled={disabled} onChange={e => { setFile(e.target.files?.[0] ?? null); setOperation(crypto.randomUUID()); }}/></label>
     <p>Salvo na pasta Farol criada pelo app, sem compartilhamento automático.</p>

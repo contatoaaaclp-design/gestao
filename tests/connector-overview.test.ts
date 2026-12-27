@@ -22,6 +22,7 @@ it("calcula limites de prazo, 168 horas, concluídos, excluídos e expiração s
   overviewContribution(summary,"items",{...item("c"),status:"Feito",due:""},1);
   overviewContribution(summary,"items",{...item("d"),deleted:true},1);
   overviewContribution(summary,"items",{...item("e"),archived:true},1);
+  overviewContribution(summary,"items",{...item("f"),managedRecord:{kind:"participant",id:"f"}},1);
   overviewContribution(summary,"proposals",{state:"pending",createdAt:"2026-12-15T12:00:00Z"},1);
   overviewContribution(summary,"proposals",{state:"pending",createdAt:"2026-12-21T12:00:00Z"},1);
   expect(overviewNumbers(summary,new Date("2026-12-22T12:00:00Z"))).toMatchObject({total:3,overdue:1,dueIn7Days:1,withoutDue:1,stale:1,pendingProposals:1,byStatus:{"Em andamento":2,Feito:1}});
@@ -80,4 +81,15 @@ it("preparação é paginada, restrita à mesa e reinicia se uma gravação inva
 it("quadros novos começam prontos e quadros antigos ficam explicitamente pendentes",async()=>{
   expect((await overviewWrites(db,[{path:"boards/new",data:{id:"new"}}]))[0].data.ready).toBe(true);
   expect((await overviewWrites(db,[{path:"boards/shared/items/a",data:item()}]))[0].data).toMatchObject({ready:false,dirty:true});
+});
+it("feed acompanha a mesma gravação atômica sem consultar ou criar coleção de eventos", async () => {
+  records.set("connectorOverviews/shared", { ...emptyOverview(), ready: true });
+  const source = { id: "p", boardId: "shared", itemId: "a", state: "pending", department: "Esportes", createdAt: "2026-12-27T12:00:00Z" };
+  records.set("proposals/p", source);
+  const writes = await overviewWrites(db, [ { path: "proposals/p", data: { ...source, state: "approved" } }, { path: "boards/shared/items/a", data: item() } ]);
+  expect(writes).toHaveLength(1);
+  expect(writes[0].path).toBe("connectorOverviews/shared");
+  expect(writes[0].data.events).toMatchObject([{ sequence: 1, type: "proposal.approved", proposalId: "p", itemId: "a" }, { sequence: 2, type: "item.changed", itemId: "a" }]);
+  expect(vi.mocked(db.versionedMany).mock.calls).toHaveLength(3);
+  expect(JSON.stringify(writes[0].data)).not.toContain("Não copiar notas");
 });

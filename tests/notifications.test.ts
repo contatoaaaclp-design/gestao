@@ -93,7 +93,7 @@ it("expira após sete dias com histórico e avisos na mesma gravação condicion
     proposalExpired({ ...proposal, createdAt: "2027-01-01T12:00:01Z" }),
   ).toBe(false);
 });
-it.each([3, 0, -1])(
+it.each([31, 15, 7, 1])(
   "avisa prazo a distância %i e não repete no mesmo dia",
   async (distance) => {
     vi.useFakeTimers();

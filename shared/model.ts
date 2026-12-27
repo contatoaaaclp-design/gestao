@@ -75,7 +75,10 @@ export type Board = {
   updatedAt: string;
 };
 export type Item = {
-  googleCalendar?: { userId: string; eventId: string; generation?: number; enabled: boolean; fingerprint: string; error?: string; syncedAt?: string };
+  dueToDefine?: boolean;
+  blockedReason?: string;
+  nextStep?: string;
+  googleCalendar?: import("./calendar").CalendarLink;
   googleDrive?: { fileId: string; url: string; name: string }[];
   reminderUserId?: string;
   managedRecord?: { kind: string; id: string };
@@ -181,6 +184,11 @@ export type Member = {
 };
 export type Team = { id: string; name: string; memberIds: string[] };
 export type Proposal = {
+  expiryReminderAt?: string;
+  requestFingerprint?: string;
+  updatedAt?: string;
+  department?: string;
+  executedAt?: string;
   credentialName?: string;
   tokenId?: string;
   before?: Record<string, unknown>;
@@ -194,13 +202,16 @@ export type Proposal = {
   userId: string;
   boardId: string;
   itemId: string;
-  action: "create" | "update" | "comment" | "rename_group";
+  action: "create" | "update" | "comment" | "rename_group" | "archive";
   payload: Record<string, unknown>;
   state: "pending" | "approved" | "rejected" | "expired";
   createdAt: string;
   idempotencyKey: string;
 };
 export const itemInput = z.object({
+  dueToDefine: z.boolean().optional(),
+  blockedReason: z.string().max(2000).optional(),
+  nextStep: z.string().max(2000).optional(),
   responsiblePerson: z.string().max(120).optional(),
   department: z.enum(["", "Mesa", "Esportes", "Eventos", "Marketing", "Sociocultural", "Produtos"]).optional(),
   meetingDate: z.union([z.literal(""), z.iso.date()]).optional(),
@@ -232,6 +243,7 @@ export const itemInput = z.object({
 export const museItemInput = itemInput
   .pick({
     name: true,
+    group: true,
     description: true,
     status: true,
     priority: true,
@@ -304,9 +316,10 @@ export function canAccess(
 export function memberDepartment(member: Member) {
   return member.department ?? "";
 }
-export function canReviewProposal(board: Board, member: Member, proposerId: string) {
+export function canReviewProposal(board: Board, member: Member, proposerId: string, department = "") {
   return member.active && canAccess(board, member.id, member.role, member.teamIds) &&
-    (member.role === "admin" || (board.accessPolicy === "department" && member.department === board.department) || (!board.accessPolicy && member.id === proposerId));
+    (member.role === "admin" || (board.accessPolicy === "department" && member.department === board.department) ||
+      (board.accessPolicy === "shared" && !!department && department === member.department) || (!board.accessPolicy && member.id === proposerId));
 }
 export function canEditBoard(board: Board, member: Member) {
   if (board.readOnly) return false;

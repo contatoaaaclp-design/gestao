@@ -4,12 +4,12 @@ export const credentialInput = z.object({
   name: z.string().trim().min(1).max(120),
   boardScope: z.enum(["selected", "all"]).default("selected"),
   boardIds: z.array(z.string().regex(/^[\w-]{1,180}$/)).max(100).default([]),
-  scopes: z.array(z.enum(["read", "propose", "write", "delete"])).min(1).max(4),
+  scopes: z.array(z.enum(["read", "propose", "write", "archive", "delete"])).min(1).max(5),
   expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365), z.null()]).default(30),
 }).superRefine((value, ctx) => {
   if (value.boardScope === "selected" && !value.boardIds.length)
     ctx.addIssue({ code: "custom", message: "Selecione os quadros ou autorize todos os quadros acessíveis." });
-  if (!value.scopes.includes("read") || (value.scopes.includes("delete") && !value.scopes.includes("write")))
+  if (!value.scopes.includes("read") || ((value.scopes.includes("delete") || value.scopes.includes("archive")) && !value.scopes.includes("write")))
     ctx.addIssue({ code: "custom", message: "Consulta é obrigatória; exclusão exige execução direta." });
 });
 

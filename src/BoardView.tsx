@@ -146,8 +146,27 @@ export function BoardView({
       }
       setSearch("");
       setSelected([]);
+      const params = new URLSearchParams(location.search);
+      const linkedGroup = params.get("board") === board.id ? params.get("group") : null;
+      if (linkedGroup && board.groups.includes(linkedGroup)) {
+        setView("table"); setGroupBy("group"); setCollapsed([]);
+      }
     } catch {}
   }, [board.id]);
+  useEffect(() => {
+    const group = new URLSearchParams(location.search).get("group");
+    if (!group || view !== "table") return;
+    const targetId = `group-${encodeURIComponent(group)}`;
+    const scroll = () => {
+      const element = document.getElementById(targetId);
+      if (!element) return false;
+      element.scrollIntoView({ block: "start" }); return true;
+    };
+    if (scroll()) return;
+    const observer = new MutationObserver(() => { if (scroll()) observer.disconnect(); });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [board.id, view]);
   const file = useRef<HTMLInputElement>(null);
   const [guestViews, setGuestViews] = useState(false);
   useEffect(() => { if (navigator.onLine) import("./ItemDetail").catch(() => {}); }, []);

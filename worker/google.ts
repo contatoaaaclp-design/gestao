@@ -5,6 +5,8 @@ import { boardAccess, interactive, itemWrite, type Actor } from "./auth";
 import { departmentAccounts } from "../shared/marine";
 import { type Board, type Item, type Member, canAccess } from "../shared/model";
 import { providerToken, reconnect } from "./integrations";
+import { automaticCalendarIntent, syncCalendar } from "./calendar-sync";
+export { syncCalendar, scanGoogleCalendar } from "./calendar-sync";
 
 const scope = (service: string) => `https://www.googleapis.com/auth/${service}`;
 export function googleOwner(board: Board, member: Member) {
@@ -13,8 +15,11 @@ export function googleOwner(board: Board, member: Member) {
   if (!account || member.email.toLowerCase() !== account.email || member.department !== department || !member.active || !canAccess(board, member.id, member.role, member.teamIds))
     throw new HttpError(403, "Use a conta da diretoria dona do quadro; quadros gerais e da mesa usam a conta principal.");
 }
-export async function googleCall(db: DB, uid: string, path: string, init: RequestInit = {}, allowed: number[] = []) {
-  const res = await fetch(`https://www.googleapis.com/${path}`, { ...init, headers: { Authorization: `Bearer ${await providerToken(db, uid, "google")}`, "Content-Type": "application/json", ...init.headers } });
+export async function googleCall(db: DB, uid: string, path: string, init: RequestInit = {}, allowed: number[] = [], accessToken?: string) {
+  const signal = init.signal ?? AbortSignal.timeout(10000);
+  const token = accessToken ?? await providerToken(db, uid, "google");
+  signal.throwIfAborted();
+  const res = await fetch(`https://www.googleapis.com/${path}`, { ...init, signal, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers } });
   if (res.status === 401) return reconnect(db, uid);
   if (!res.ok && !allowed.includes(res.status)) throw new HttpError(res.status === 429 ? 429 : 502, "O Google não concluiu a operação. Confira permissões e tente novamente manualmente.");
   return res;
@@ -26,58 +31,12 @@ export function calendarPayload(item: Item) {
   return { summary: item.name, description: item.description.slice(0, 20000), status: "confirmed", start: { date }, end: { date: end } };
 }
 export async function calendarFingerprint(item: Item) {
-  return digest(JSON.stringify([item.name, item.description, item.due, item.meetingDate ?? "", item.deleted, item.archived]));
+  return digest(JSON.stringify([item.name, item.description, item.due, item.meetingDate ?? "", item.deleted, item.archived, item.status, item.owner, item.department ?? ""]));
 }
 async function connected(db: DB, uid: string, service: string) {
   const c = await db.get<any>(`integrations/${uid}-google`);
   if (!c || c.reconnectRequired || !c.scopes?.includes(scope(service))) throw new HttpError(401, "Reconexão necessária: conecte Google em Configurações → Integrações.");
 }
-// Called only after explicit linking, or by the existing scanner for a changed link.
-export async function syncCalendar(db: DB, board: Board, item: Item, member: Member) {
-  googleOwner(board, member);
-  const link = item.googleCalendar;
-  if (!link || link.userId !== member.id) throw new HttpError(403, "Vínculo da Agenda pertence a outra conta.");
-  const expectedId = await digest(`farol:${member.id}:${board.id}:${item.id}:${link.generation ?? 0}`);
-  if (link.eventId !== expectedId) throw new HttpError(403, "Vínculo restaurado ou inválido. Vincule este item novamente pela tela.");
-  await connected(db, member.id, "calendar.events");
-  const path = `calendar/v3/calendars/primary/events/${link.eventId}`;
-  const removing = !link.enabled || item.deleted || item.archived || (!item.due && !item.meetingDate);
-  if (removing) await googleCall(db, member.id, path, { method: "DELETE" }, [404, 410]);
-  else {
-    const body = JSON.stringify(calendarPayload(item));
-    const updated = await googleCall(db, member.id, path, { method: "PUT", body }, [404]);
-    if (updated.status === 404) {
-      const created = await googleCall(db, member.id, "calendar/v3/calendars/primary/events", { method: "POST", body: JSON.stringify({ ...calendarPayload(item), id: link.eventId }) }, [409]);
-      if (created.status === 409) await googleCall(db, member.id, path, { method: "PUT", body });
-    }
-  }
-  const result = { ...link, enabled: !removing, fingerprint: await calendarFingerprint(item), error: "", syncedAt: now() };
-  // Keep a later user intent intact if unlink/relink raced this provider request.
-  const latest = await db.versioned<Item>(`boards/${board.id}/items/${item.id}`);
-  if (!latest || latest.data.googleCalendar?.eventId !== link.eventId || latest.data.googleCalendar.enabled !== link.enabled) return result;
-  await db.patch(`boards/${board.id}/items/${item.id}`, { googleCalendar: result }, latest.updateTime);
-  await db.patch(`integrations/${member.id}-google`, { lastCalendarSync: result.syncedAt });
-  return result;
-}
-export async function scanGoogleCalendar(db: DB, board: Board, item: Item) {
-  const link = item.googleCalendar;
-  if (!link || link.error || link.fingerprint === await calendarFingerprint(item)) return;
-  try {
-    const member = await db.get<Member>(`members/${link.userId}`);
-    if (!member) throw new HttpError(403, "Conta responsável indisponível.");
-    await syncCalendar(db, board, item, member);
-  } catch {
-    await calendarError(db, board.id, item.id, link);
-  }
-}
-async function calendarError(db: DB, boardId: string, itemId: string, link: NonNullable<Item["googleCalendar"]>) {
-  const path = `boards/${boardId}/items/${itemId}`;
-  const latest = await db.versioned<Item>(path);
-  if (!latest || latest.data.googleCalendar?.eventId !== link.eventId || latest.data.googleCalendar.enabled !== link.enabled) return;
-  try { await db.patch(path, { googleCalendar: { ...latest.data.googleCalendar, error: "Sincronização interrompida. Confira a conexão e tente novamente na Agenda do item." } }, latest.updateTime); }
-  catch (error) { if (!(error instanceof HttpError) || error.status !== 409) throw error; }
-}
-
 // Reserve a provider-generated ID before any external create. CAS prevents duplicate
 // folders/uploads after concurrent requests, an interrupted response or redeploy.
 async function driveId(db: DB, uid: string, key: string, hash: string) {
@@ -123,12 +82,29 @@ export async function driveUpload(db: DB, actor: Actor, board: Board, item: Item
   return file;
 }
 export async function googleRoute(request: Request, db: DB, actor: Actor, path: string) {
+  const batch = path.match(/^\/boards\/([\w-]+)\/google\/calendar\/batch$/);
+  if (batch) {
+    interactive(actor);
+    if (request.method !== "POST") throw new HttpError(405, "Use POST para enfileirar os itens escolhidos.");
+    const board = await boardAccess(db, actor, batch[1]);
+    const input = z.object({ itemIds: z.array(z.string().regex(/^[\w-]{1,180}$/)).min(1).max(20) }).strict().parse(await request.json());
+    const itemIds = [...new Set(input.itemIds)];
+    const versions = await db.versionedMany<Item>(itemIds.map(id => `boards/${board.id}/items/${id}`));
+    const writes = itemIds.map(id => {
+      const path = `boards/${board.id}/items/${id}`, version = versions.get(path);
+      if (!version || version.data.deleted || version.data.archived || version.data.managedRecord || version.data.status === "Feito") throw new HttpError(400, "Escolha somente demandas abertas e disponíveis.");
+      itemWrite(actor, board, version.data); calendarPayload(version.data);
+      if (version.data.googleCalendar?.leaseId && Date.parse(version.data.googleCalendar.leaseUntil ?? "") > Date.now()) throw new HttpError(409, "Uma das demandas já está sendo sincronizada. Aguarde e tente novamente.");
+      return { path, data: { ...version.data, googleCalendar: automaticCalendarIntent(version.data) }, updateTime: version.updateTime };
+    });
+    await db.commit(writes);
+    return Response.json({ queued: writes.length, state: "pending", message: "Envio enfileirado. O estado e eventuais falhas aparecerão em cada item." }, { status: 202 });
+  }
   const match = path.match(/^\/boards\/([\w-]+)\/items\/([\w-]+)\/google\/(calendar|drive|minutes)$/);
   if (!match) return null;
   interactive(actor);
   if (!["POST", "DELETE"].includes(request.method) || (request.method === "DELETE" && match[3] !== "calendar")) throw new HttpError(405, "Método não permitido.");
   const board = await boardAccess(db, actor, match[1]);
-  googleOwner(board, actor.member);
   const version = await db.versioned<Item>(`boards/${board.id}/items/${match[2]}`);
   const item = version?.data;
   if (!item || item.deleted || item.archived) throw new HttpError(404, "Item indisponível.");
@@ -136,22 +112,9 @@ export async function googleRoute(request: Request, db: DB, actor: Actor, path: 
   if (match[3] !== "calendar") return Response.json(await driveUpload(db, actor, board, item, await request.json(), match[3] === "minutes"));
   const enabled = request.method === "POST";
   if (enabled) calendarPayload(item);
-  let generation = item.googleCalendar?.generation ?? 0;
-  if (enabled && item.googleCalendar && !item.googleCalendar.enabled) {
-    const previousId = await digest(`farol:${actor.uid}:${board.id}:${item.id}:${generation}`);
-    if (item.googleCalendar.eventId === previousId) {
-      await connected(db, actor.uid, "calendar.events");
-      await googleCall(db, actor.uid, `calendar/v3/calendars/primary/events/${previousId}`, { method: "DELETE" }, [404, 410]);
-    }
-    generation++;
-  }
-  const eventId = await digest(`farol:${actor.uid}:${board.id}:${item.id}:${generation}`);
-  const link = { ...item.googleCalendar, userId: actor.uid, eventId, generation, enabled, fingerprint: "", error: "" };
+  if (item.googleCalendar?.leaseId && Date.parse(item.googleCalendar.leaseUntil ?? "") > Date.now()) throw new HttpError(409, "A Agenda deste item já está sendo sincronizada. Aguarde e consulte o item.");
+  const link = { ...(item.googleCalendar ?? { userId: "", eventId: "", generation: 0 }), enabled, fingerprint: "", error: "", nextAttemptAt: null, attempts: 0 };
   // Persist intent first, so scanner can finish after a network interruption.
   await db.patch(`boards/${board.id}/items/${item.id}`, { googleCalendar: link }, version!.updateTime);
-  try { return Response.json(await syncCalendar(db, board, { ...item, googleCalendar: link }, actor.member)); }
-  catch (error) {
-    await calendarError(db, board.id, item.id, link);
-    throw error;
-  }
+  return Response.json(await syncCalendar(db, board, { ...item, googleCalendar: link }));
 }

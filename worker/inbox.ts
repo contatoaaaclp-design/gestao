@@ -24,12 +24,12 @@ export async function readInbox(db: DB, actor: Actor, kind: "all" | "proposals" 
   return {
     proposals: kind === "notifications" ? [] : live.filter(p => {
       const board = byId.get(p.boardId);
-      return board && canReviewProposal(board, actor.member, p.userId);
+      return board && canReviewProposal(board, actor.member, p.userId, p.department ?? String(p.payload?.department ?? ""));
     }),
     notifications: notices.filter(n => {
       const board = byId.get(n.boardId);
       return board && canAccess(board, actor.uid, actor.member.role, actor.member.teamIds)
-        && (n.proposalEvent !== "pending" || pendingIds.has(n.proposalId!));
+        && (!["pending", "expiring"].includes(n.proposalEvent ?? "") || pendingIds.has(n.proposalId!));
     }).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50),
   };
 }

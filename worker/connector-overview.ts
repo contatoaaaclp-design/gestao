@@ -39,6 +39,8 @@ export async function overviewWrites(db: DB, writes: SummaryWrite[]) {
   for (const boardId of boards) {
     const path = summaryPath(boardId), version = summaries.get(path);
     const summary = structuredClone(version?.data ?? emptyOverview());
+    if (summary.version !== 2) { summary.ready = false; summary.dirty = true; }
+    summary.feedStartedAt ??= now();
     const newBoard = relevant.some(w => w.path === `boards/${boardId}` && !prior.has(w.path) && !w.remove);
     if (!version && newBoard) { summary.ready = true; summary.phase = "done"; }
     if (!summary.ready) summary.dirty = true;
@@ -47,6 +49,17 @@ export async function overviewWrites(db: DB, writes: SummaryWrite[]) {
       const kind = match ? "items" : w.path.startsWith("proposals/") ? "proposals" : null;
       if (!kind) continue;
       const before = prior.get(w.path)?.data;
+      if ((match?.[1] ?? w.data?.boardId ?? before?.boardId) === boardId) {
+        const after = w.remove ? null : w.data;
+        if (kind === "items" || kind === "proposals") {
+          const type = kind === "items" ? "item.changed" : `proposal.${!before ? "created" : after?.state !== before.state ? after?.state ?? "removed" : "updated"}`;
+          const sequence = (summary.sequence ?? 0) + 1;
+          summary.sequence = sequence;
+          summary.events = [...(summary.events ?? []), { sequence, type, at: now(),
+            ...(kind === "items" ? { itemId: w.path.split("/").at(-1)! } : { proposalId: w.path.split("/").at(-1)!, itemId: after?.itemId ?? before?.itemId ?? "", state: after?.state ?? "removed" }),
+            department: after?.department ?? before?.department ?? "" }].slice(-100);
+        }
+      }
       if ((match?.[1] ?? before?.boardId) === boardId && summary.ready) overviewContribution(summary, kind, before, -1);
       if (!w.remove && (match?.[1] ?? w.data?.boardId) === boardId && summary.ready) overviewContribution(summary, kind, w.data, 1);
     }
@@ -75,8 +88,9 @@ export async function connectorOverview(db: DB, actor: Actor, pageToken = "") {
   return Response.json({ asOf: time.toISOString(), nextPageToken, boards: boards.map(board => {
     const summary = summaries.get(summaryPath(board.id));
     return { boardId: board.id, name: board.name,
-      ...(summary?.ready ? { ready: true, ...overviewNumbers(summary, time), updatedAt: [summary.updatedAt, board.updatedAt].sort().at(-1) }
-        : { ready: false, reason: "A mesa precisa preparar o resumo deste quadro no Farol." }) };
+      ...(summary?.ready && summary.version === 2 ? { ready: true, ...overviewNumbers(summary, time), updatedAt: [summary.updatedAt, board.updatedAt].sort().at(-1) }
+        : { ready: false, reason: "A mesa precisa preparar o resumo deste quadro no Farol.", readyAt: null,
+          action: { method: "POST", path: `/boards/${board.id}/connector-overview/prepare`, repeatUntil: "ready=true", requires: "mesa" } }) };
   }) }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -90,8 +104,9 @@ export async function rebuildOverview(request: Request, db: DB, actor: Actor, pa
   if (request.method !== "POST") throw new HttpError(405, "Use POST.");
   const board = await boardAccess(db, actor, match[1]), target = summaryPath(board.id);
   const version = await db.versioned<OverviewSummary>(target);
-  if (version?.data.ready) return Response.json({ ready: true });
-  const summary = structuredClone(!version || version.data.dirty ? emptyOverview() : version.data);
+  if (version?.data.ready && version.data.version === 2) return Response.json({ ready: true });
+  const summary = structuredClone(!version || version.data.dirty || version.data.version !== 2 ? { ...emptyOverview(),
+    events: version?.data.events ?? [], sequence: version?.data.sequence ?? 0, feedStartedAt: version?.data.feedStartedAt ?? now() } : version.data);
   const collection = summary.phase === "items" ? `boards/${board.id}/items` : "proposals";
   const rows = await db.scan<any>(collection, 50, summary.cursor, summary.phase === "proposals" ? [{field:"boardId",value:board.id}] : []);
   for (const row of rows) {

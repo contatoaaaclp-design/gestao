@@ -23,12 +23,12 @@ test("configura alcance futuro, execução direta e validade sem expiração", a
   await expect(page.getByRole("group", { name: "Quadros autorizados" })).toBeVisible();
 });
 
-test("oferece quatro autorizações e combina escrita sem exclusão com quadros selecionados e um ano", async ({page})=>{
+test("oferece autorizações separadas para arquivar e excluir e combina escrita com quadros selecionados e um ano", async ({page})=>{
   await page.goto("/demo");
   await page.getByRole("button",{name:"Configurações",exact:true}).click();
   await page.getByRole("button",{name:"Conector Muse",exact:true}).click();
   const authorization=page.getByRole("combobox",{name:"Autorização da API",exact:true});
-  await expect(authorization.locator("option")).toHaveCount(4);
+  await expect(authorization.locator("option")).toHaveCount(5);
   await authorization.selectOption("direct");
   await expect(page.getByText(/Esta credencial não pode excluir ou arquivar dados/)).toBeVisible();
   await expect(page.getByText("Execução direta autorizada",{exact:true})).toBeVisible();
@@ -59,4 +59,19 @@ test("caixa de entrada mostra nomes atual e novo da proposta de renomeação",as
   await expect(page.getByRole("heading",{name:"Renomear grupo",exact:true})).toBeVisible();
   const axe=await new AxeBuilder({page}).analyze();
   expect(axe.violations.filter(v=>["serious","critical"].includes(v.impact??""))).toEqual([]);
+});
+
+test("link canônico da proposta abre a caixa e preserva o destino após recarregar", async ({ page }) => {
+  await page.goto("/demo");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("gestao-demo-v1")!);
+    state.proposals = [{ id: "link-proposal", boardId: "projetos", itemId: "sample-0", userId: "demo", action: "update", state: "pending", createdAt: new Date().toISOString(), idempotencyKey: "link-proposal", payload: { status: "Em andamento" } }];
+    localStorage.setItem("gestao-demo-v1", JSON.stringify(state));
+  });
+  await page.goto("/demo?board=projetos&proposal=link-proposal");
+  await expect(page.getByRole("heading", { name: "Caixa de entrada", exact: true })).toBeVisible();
+  await expect(page.locator("#proposal-link-proposal")).toBeInViewport();
+  await expect(page.getByText(/Válida até/)).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#proposal-link-proposal")).toBeVisible();
 });

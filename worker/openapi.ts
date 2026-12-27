@@ -1,4 +1,5 @@
 import { directOpenapi } from "./openapi-direct";
+import { trackingOpenapi } from "./openapi-tracking";
 export function openapi(origin: string) {
   const response = {
     description: "Resultado da operação",
@@ -128,5 +129,5 @@ export function openapi(origin: string) {
       },
     },
   };
-  return directOpenapi(document);
+  return trackingOpenapi(directOpenapi(document));
 }

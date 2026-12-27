@@ -15,6 +15,7 @@ export type Actor = {
   boardIds: string[];
   tokenId?: string;
   boardScope?: "selected" | "all";
+  credential?: Pick<ConnectorCredential, "name" | "expiresAt" | "createdAt">;
 };
 export async function firebaseIdentity(request: Request, env: Env) {
   const token = request.headers.get("Authorization")?.replace(/^Bearer /i, "");
@@ -46,6 +47,7 @@ export async function authenticate(
     boardIds: string[] = [],
     tokenId: string | undefined;
   let boardScope: Actor["boardScope"] = "selected";
+  let credential: Actor["credential"];
   const connector = !!token?.startsWith("gst_");
   if (connector) {
     tokenId = await digest(token!);
@@ -53,6 +55,7 @@ export async function authenticate(
     if (!credentialActive(entry)) throw new HttpError(401, "Conector expirado ou revogado.");
     if (!entry) throw new HttpError(401, "Credencial indisponível.");
     boardScope = entry.boardScope ?? "selected";
+    credential = { name: entry.name, expiresAt: entry.expiresAt, createdAt: entry.createdAt };
     uid = entry.userId;
     scopes = entry.scopes;
     boardIds = entry.boardIds;
@@ -61,7 +64,7 @@ export async function authenticate(
   }
   const member = await db.get<Member>(`members/${uid}`);
   if (!member?.active) throw new HttpError(403, "Acesso não liberado.");
-  return { uid, member, connector, scopes, boardIds, tokenId, boardScope };
+  return { uid, member, connector, scopes, boardIds, tokenId, boardScope, credential };
 }
 export async function boardAccess(db: DB, actor: Actor, boardId: string) {
   const board = await db.get<Board>(`boards/${boardId}`);

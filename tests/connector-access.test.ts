@@ -8,6 +8,7 @@ import { DB, HttpError, digest, type Env } from "../worker/db";
 import { openapi } from "../worker/openapi";
 import { approveProposal } from "../worker/operations";
 import { emptyOverview, overviewContribution } from "../shared/connector-overview";
+import { clearConnectorCache } from "../worker/connector-cache";
 
 vi.mock("jose", async importOriginal => ({
   ...await importOriginal<typeof import("jose")>(),
@@ -21,6 +22,7 @@ const secret = "gst_test-token";
 let tokenId: string, records: Map<string, any>, db: DB;
 const env = { APP_ORIGIN: "https://farol.test" } as Env;
 beforeEach(async () => {
+  clearConnectorCache();
   tokenId = await digest(secret);
   records = new Map<string, any>([["boards/esportes", structuredClone(board)], ["members/mesa", structuredClone(member)], [`connectorTokens/${tokenId}`, { id: tokenId, name: "Muse", userId: "mesa", scopes: ["read", "propose", "write", "delete"], boardScope: "all", boardIds: [], expiresAt: null, revoked: false }]]);
   db = new DB(env);
@@ -34,6 +36,7 @@ beforeEach(async () => {
   vi.spyOn(DB.prototype, "page").mockImplementation(async p => ({ items: rows(p), nextPageToken: "" }));
   vi.spyOn(DB.prototype, "list").mockImplementation(async (p, n = 100) => rows(p).slice(0, n));
   vi.spyOn(DB.prototype, "query").mockImplementation(async (p, filters = []) => rows(p).filter(row => filters.every(f => row[f.field] === f.value)));
+  vi.spyOn(DB.prototype, "scan").mockImplementation(async (p, n, after = "", filters = []) => rows(p).filter(row => row.id > after && filters.every(f => row[f.field] === f.value)).sort((a, b) => a.id.localeCompare(b.id)).slice(0, n));
   vi.spyOn(DB.prototype, "queryVersions").mockImplementation(async (p, filters = [], n = 100) => rows(p).filter(row => filters.every(f => row[f.field] === f.value)).slice(0, n).map(data => ({data, updateTime:"v1"})));
   vi.spyOn(DB.prototype, "getMany").mockImplementation(async paths => new Map(paths.filter(p => records.has(p)).map(p => [p, structuredClone(records.get(p))])));
 });
@@ -41,6 +44,150 @@ afterEach(() => vi.restoreAllMocks());
 function request(path: string, method = "GET", input?: object) {
   return new Request("https://farol.test/api/v1" + path, { method, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, ...(input ? { body: JSON.stringify(input) } : {}) });
 }
+it("lista propostas de outras credenciais da diretoria, pagina e calcula expiração sem gravar", async () => {
+  records.set("members/mesa", { ...member, role: "member", department: "Esportes", teamIds: ["esportes"] });
+  const base = { boardId: board.id, userId: "outro-diretor", tokenId: "outro-token", credentialName: "Muse externo", action: "create", itemId: "destino", payload: { name: "Treino", department: "Esportes" }, state: "pending", createdAt: new Date().toISOString(), idempotencyKey: "outro-muse" };
+  records.set("proposals/a", { ...base, id: "a" });
+  records.set("proposals/b", { ...base, id: "b", createdAt: new Date(Date.now() - 8 * 86400000).toISOString() });
+  records.set("proposals/c", { ...base, id: "c", department: "Eventos", payload: { name: "Privado", department: "Eventos" } });
+  const result = await (await call("/connector/proposals?boardId=esportes")).json() as any;
+  expect(result.proposals).toHaveLength(1);
+  expect(result.proposals[0]).toMatchObject({ id: "a", state: "pending", ageSeconds: expect.any(Number), expiresAt: expect.any(String), origin: { name: "Muse externo" }, idempotencyKey: "outro-muse" });
+  expect(JSON.stringify(result)).not.toMatch(/outro-token|outro-diretor|Privado/);
+  const expired = await (await call("/connector/proposals?boardId=esportes&state=expired")).json() as any;
+  expect(expired.proposals.map((p: any) => p.id)).toEqual(["b"]);
+  expect(db.commit).not.toHaveBeenCalled();
+  await expect(call("/connector/proposals?boardId=financeiro")).rejects.toMatchObject({ status: 403 });
+});
+
+it("resolve nome do responsável, limita pessoas a id/nome e não exporta fichas operacionais", async () => {
+  records.set("boards/esportes/items/treino", { ...newItem(board.id, "Treino", "Novos"), id: "treino", owner: "mesa" });
+  records.set("boards/esportes/items/ficha", { ...newItem(board.id, "Nome particular", "Novos"), id: "ficha", managedRecord: { kind: "participant", id: "particular" } });
+  const people = await (await call("/connector/boards/esportes/people")).json() as any;
+  expect(people.people).toEqual([{ id: "mesa", name: "Mesa" }]);
+  expect(JSON.stringify(people)).not.toContain("example.test");
+  const items = await (await call("/connector/boards/esportes/items")).json() as any;
+  expect(items.items).toHaveLength(1);
+  expect(items.items[0]).toMatchObject({ owner: "mesa", ownerName: "Mesa", itemUrl: "https://farol.test/app?board=esportes&item=treino", calendarSync: { state: "not_sent" } });
+  await expect(call("/connector/boards/esportes/items/ficha")).rejects.toMatchObject({ status: 404 });
+});
+
+it("aplica grupo/prioridade/pessoa/prazo da proposta e repete confirmação com a mesma trilha", async () => {
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  records.get("boards/esportes").groups.push("Calendário");
+  const input = { boardId: board.id, action: "create", idempotencyKey: "trilha-grupo-2026", payload: { name: "Treino", group: "Calendário", priority: "Alta", owner: "mesa", due: "2027-01-15" } };
+  const p = await (await call("/connector/proposals", "POST", input)).json() as any;
+  const result = await approveProposal(db, session, p.id, true);
+  expect(result).toMatchObject({ state: "approved", itemId: p.itemId, itemExists: true, groupUrl: "https://farol.test/app?board=esportes&group=Calend%C3%A1rio", proposalId: p.id });
+  expect(records.get(`boards/esportes/items/${p.itemId}`)).toMatchObject(input.payload);
+  const replay = await (await call("/connector/proposals", "POST", input)).json() as any;
+  expect(replay).toMatchObject({ id: p.id, itemId: p.itemId, state: "approved" });
+  expect(await approveProposal(db, session, p.id, true)).toMatchObject({ itemId: p.itemId, state: "approved" });
+  await expect(call("/connector/proposals", "POST", { ...input, payload: { ...input.payload, name: "Outra operação" } })).rejects.toMatchObject({ status: 409 });
+  const groups = await (await call("/connector/boards/esportes/groups")).json() as any;
+  expect(groups.groups.map((g: any) => g.name)).toEqual(["Novos", "Calendário"]);
+});
+
+it("edita proposta com controle concorrente, mantém validade e impede editar depois de expirar", async () => {
+  const p = await (await call("/connector/proposals", "POST", { boardId: board.id, action: "create", idempotencyKey: "editar-proposta", payload: { name: "Treino" } })).json() as any;
+  const edit = (updatedAt: string) => route(new Request(`https://farol.test/api/v1/connector/proposals/${p.id}`, { method: "PATCH", headers: { Authorization: `Bearer ${secret}`, "If-Match": updatedAt }, body: JSON.stringify({ payload: { due: "2027-01-10", status: "Em andamento", owner: "mesa" } }) }), env);
+  await expect(call(`/connector/proposals/${p.id}`, "PATCH", { payload: { due: "2027-01-10" } })).rejects.toMatchObject({ status: 428 });
+  await expect(edit("versão-antiga")).rejects.toMatchObject({ status: 409 });
+  const edited = await (await edit(p.updatedAt)).json() as any;
+  expect(edited).toMatchObject({ id: p.id, expiresAt: p.expiresAt, idempotencyKey: p.idempotencyKey, payload: { name: "Treino", due: "2027-01-10", owner: "mesa" } });
+  expect([...records.keys()].filter(k => k.startsWith("boards/esportes/items/"))).toHaveLength(0);
+  records.get(`proposals/${p.id}`).createdAt = "2001-01-01T00:00:00Z";
+  await expect(edit(edited.updatedAt)).rejects.toMatchObject({ status: 409 });
+});
+
+it("arquivamento por proposta só se aplica com confirmação humana", async () => {
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  const item = { ...newItem(board.id, "Treino"), id: "a" };
+  records.set("boards/esportes/items/a", item);
+  const p = await (await call("/connector/proposals", "POST", { boardId: board.id, itemId: "a", action: "archive", idempotencyKey: "arquivar-proposta", payload: {} })).json() as any;
+  expect(records.get("boards/esportes/items/a").archived).toBe(false);
+  expect(await approveProposal(db, session, p.id, true)).toMatchObject({ state: "approved", itemId: "a" });
+  expect(records.get("boards/esportes/items/a")).toMatchObject({ archived: true, deleted: false });
+  await expect(call("/connector/boards/esportes/items/a", "DELETE")).rejects.toMatchObject({ status: 403 });
+});
+
+it("cache privado evita releitura da coleção e ETag não ignora revogação nem perda do quadro", async () => {
+  records.get(`connectorTokens/${tokenId}`).boardScope = "selected";
+  records.get(`connectorTokens/${tokenId}`).boardIds = ["esportes"];
+  const response = await call("/connector/boards/esportes/items");
+  const etag = response.headers.get("ETag")!;
+  expect(etag).toMatch(/^".+"$/);
+  const pages = vi.mocked(db.page).mock.calls.length;
+  const notModified = await route(new Request("https://farol.test/api/v1/connector/boards/esportes/items", { headers: { Authorization: `Bearer ${secret}`, "If-None-Match": etag } }), env);
+  expect(notModified.status).toBe(304);
+  expect(await notModified.text()).toBe("");
+  expect(notModified.headers.get("X-Farol-Cache")).toBe("hit");
+  expect(vi.mocked(db.page).mock.calls).toHaveLength(pages);
+  records.get(`connectorTokens/${tokenId}`).revoked = true;
+  await expect(call("/connector/boards/esportes/items")).rejects.toMatchObject({ status: 401 });
+  records.get(`connectorTokens/${tokenId}`).revoked = false;
+  records.delete("boards/esportes");
+  await expect(call("/connector/boards/esportes/items")).rejects.toMatchObject({ status: 403 });
+});
+
+it("resumo e feed usam apenas o documento materializado e indicam lacunas na retenção", async () => {
+  const summary = { ...emptyOverview(), ready: true, feedStartedAt: "2026-12-01T12:00:00Z", sequence: 105,
+    events: [{ sequence: 105, type: "proposal.approved", at: "2026-12-27T12:00:00Z", itemId: "a", proposalId: "p", state: "approved", department: "Esportes" }] };
+  overviewContribution(summary, "items", { ...newItem(board.id, "Treino"), department: "Esportes", owner: "mesa" }, 1);
+  records.set("connectorOverviews/esportes", summary);
+  const result = await (await call("/connector/boards/esportes/summary?department=Esportes")).json() as any;
+  expect(result).toMatchObject({ ready: true, total: 1, open: 1, withoutOwner: 0, withoutDue: 1, byOwner: { mesa: { total: 1 } } });
+  const feed = await (await call("/connector/boards/esportes/events?cursor=104")).json() as any;
+  expect(feed).toMatchObject({ resetRequired: false, cursor: "105", events: [{ type: "proposal.approved", itemUrl: "https://farol.test/app?board=esportes&item=a", proposalUrl: expect.stringContaining("proposal=p") }] });
+  const stale = await (await call("/connector/boards/esportes/events?cursor=1")).json() as any;
+  expect(stale).toMatchObject({ resetRequired: true, action: expect.any(String) });
+  expect(db.query).not.toHaveBeenCalled(); expect(db.scan).not.toHaveBeenCalled(); expect(db.page).not.toHaveBeenCalled();
+});
+
+it("avisa duplicidade normalizada e exige ciência antes de confirmar", async () => {
+  const summary = { ...emptyOverview(), ready: true };
+  overviewContribution(summary, "items", { ...newItem(board.id, "Cotação: camisetas!"), owner: "mesa", due: "2027-01-15" }, 1);
+  records.set("connectorOverviews/esportes", summary);
+  const p = await (await call("/connector/proposals", "POST", { boardId: board.id, action: "create", idempotencyKey: "duplicidade-2026", payload: { name: "cotacao camisetas", owner: "mesa", due: "2027-01-15" } })).json() as any;
+  expect(p.duplicateWarning).toMatchObject({ checked: true, count: 1 });
+  await expect(approveProposal(db, session, p.id, true)).rejects.toMatchObject({ status: 409 });
+  expect(records.get(`proposals/${p.id}`).state).toBe("pending");
+  expect(await approveProposal(db, session, p.id, true, true)).toMatchObject({ state: "approved" });
+});
+
+it("novas credenciais de diretoria duram um ano e não concedem execução direta", async () => {
+  const director: Actor = { ...session, member: { ...member, role: "member", department: "Esportes", teamIds: ["esportes"] } };
+  const created = await createCredential(db, director, { name: "Muse Esportes", boardIds: ["esportes"], scopes: ["read", "propose"] });
+  expect(Date.parse(created.expiresAt!) - Date.now()).toBeGreaterThan(364 * 86400000);
+  await expect(createCredential(db, director, { name: "Muse", boardIds: ["esportes"], scopes: ["read", "write"], expiresInDays: 365 })).rejects.toMatchObject({ status: 400 });
+  const permissions = await (await call("/connector/permissions")).json() as any;
+  expect(permissions).toMatchObject({ credential: { name: "Muse", expiresAt: null }, permissions: { read: true, propose: true, write: true, archive: true, delete: true } });
+});
+
+it("documenta os novos contratos no OpenAPI e fornece saúde sem endereço pessoal", async () => {
+  const spec = openapi("https://farol.test") as any;
+  expect(spec.info.version).toBe("1.3.0");
+  expect(spec.paths["/connector/proposals"].get).toBeTruthy();
+  expect(spec.paths["/connector/proposals/{proposalId}"].patch.parameters).toContainEqual(expect.objectContaining({ name: "If-Match", required: true }));
+  for (const suffix of ["people", "groups", "events", "summary"]) expect(spec.paths[`/connector/boards/{boardId}/${suffix}`].get).toBeTruthy();
+  records.set("integrations/mesa-google", { email: "privado@example.test", refreshToken: "segredo", scopes: [], reconnectRequired: true });
+  const health = await (await call("/connector/health")).json() as any;
+  expect(health).toMatchObject({ calendar: { connected: false, error: expect.any(String), nextAttemptAt: null } });
+  expect(JSON.stringify(health)).not.toMatch(/privado|segredo/);
+});
+
+it("diretor confirma demanda da própria diretoria no quadro compartilhado e não a de outra", async () => {
+  const shared = { ...board, id: "shared", accessPolicy: "shared", department: "", visibility: "team", teamIds: [] };
+  records.set("boards/shared", shared);
+  records.set("members/mesa", { ...member, role: "member", department: "Esportes", teamIds: ["esportes"] });
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  const p = await (await call("/connector/proposals", "POST", { boardId: "shared", action: "create", idempotencyKey: "diretor-shared", payload: { name: "Treino", owner: "mesa", department: "Esportes" } })).json() as any;
+  const director = { ...session, member: records.get("members/mesa") };
+  const outsider = { ...director, member: { ...director.member, department: "Eventos" } };
+  await expect(approveProposal(db, outsider, p.id, true)).rejects.toMatchObject({ status: 403 });
+  expect(await approveProposal(db, director, p.id, true)).toMatchObject({ state: "approved", itemId: p.itemId });
+  expect(records.get(`boards/shared/items/${p.itemId}`)).toMatchObject({ department: "Esportes", owner: "mesa" });
+});
 async function call(path: string, method = "GET", input?: object) { return route(request(path, method, input), env); }
 
 it("renomeia grupo por proposta com antes/depois, confirmação, modelos, formulário e histórico", async () => {
@@ -92,7 +239,7 @@ it("overview não consulta itens, não vaza quadros e sinaliza resumos ainda nã
   records.set("boards/eventos",{...board,id:"eventos",teamIds:["eventos"]});
   records.set("members/mesa",{...member,role:"member",department:"Esportes",teamIds:["esportes"]});
   const result=await (await call("/connector/overview")).json() as any;
-  expect(result.boards).toEqual([{boardId:"esportes",name:"Esportes",ready:false,reason:expect.any(String)}]);
+  expect(result.boards).toEqual([{boardId:"esportes",name:"Esportes",ready:false,reason:expect.any(String),readyAt:null,action:{method:"POST",path:"/boards/esportes/connector-overview/prepare",repeatUntil:"ready=true",requires:"mesa"}}]);
   expect(db.query).not.toHaveBeenCalled(); expect(db.list).not.toHaveBeenCalled();
   expect(db.page).toHaveBeenCalledWith("boards",100,"");
   expect(db.getMany).toHaveBeenCalledWith(["connectorOverviews/esportes"]);
@@ -272,7 +419,7 @@ it.each(["original", "reordered", "changed"])("aprova atualização de status vi
   }
   const approved = await approve();
   expect(approved.status).toBe(200);
-  expect(await approved.json()).toEqual({ state: "approved" });
+  expect(await approved.json()).toMatchObject({ state: "approved", itemId: "importado", itemExists: true, itemUrl: expect.stringContaining("item=importado") });
   expect(records.get(`proposals/${proposal.id}`)).toMatchObject({ state: "approved", reviewedBy: "mesa" });
   expect(records.get(itemPath)).toMatchObject({ status: "Feito", completedAt: expect.any(String) });
   expect(records.get("inboxSignals/mesa").revision).not.toBe(signalBefore);

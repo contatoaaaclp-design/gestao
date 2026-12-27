@@ -37,7 +37,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
     [boardIds, setBoardIds] = useState<string[]>([]),
     [authorization, setAuthorization] = useState("read"),
     [boardScope, setBoardScope] = useState("selected"),
-    [validity, setValidity] = useState("30"),
+    [validity, setValidity] = useState(member?.role === "admin" ? "30" : "365"),
     [connections, setConnections] = useState<Record<string, any>>({}),
     [repo, setRepo] = useState(""),
     [boardId, setBoardId] = useState(""),
@@ -372,7 +372,9 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
           <div aria-label="Serviços Google">
             {[['calendar', 'Agenda'], ['drive', 'Drive']].map(([key, label]) => <p key={key}><strong>{label}:</strong> {connections.google?.reconnectRequired ? 'Reconexão necessária' : connections.google?.[key]?.connected ? 'Conectado' : 'Não conectado'} · Conta: {connections.google?.email ?? 'nenhuma'} · Última sincronização: {connections.google?.[key]?.lastSync ? new Date(connections.google[key].lastSync).toLocaleString('pt-BR') : 'ainda não realizada'}</p>)}
             {connections.google?.reconnectRequired && <p role="alert">Reconecte a conta Google para voltar a sincronizar. O restante do Farol continua disponível.</p>}
-            <p>Gmail, Contatos, Sheets, Docs e Forms: não habilitados nesta etapa. Nenhuma sincronização cria eventos sem uma ação sua. Compartilhamento de arquivos continua manual, por diretoria.</p>
+            {connections.google?.calendar?.error && <p role="alert">Agenda: {connections.google.calendar.error}</p>}
+            {connections.google?.calendar?.nextAttemptAt && <p>Próxima tentativa da Agenda a partir de {new Date(connections.google.calendar.nextAttemptAt).toLocaleString("pt-BR")}.</p>}
+            <p>Gmail, Contatos, Sheets, Docs e Forms: não habilitados nesta etapa. Confirmar uma proposta com prazo também autoriza seu envio à Agenda. Compartilhamento de arquivos continua manual, por diretoria.</p>
           </div>
           {health?.integrations && (
             <p className="hint">
@@ -387,14 +389,14 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
           <span className="tag purple">MUSE · CUSTOM CONNECTOR</span>
           <h2>Converse no Muse. Execute no Farol.</h2>
           <p>
-            Escolha consulta, propostas com confirmação, escrita direta sem exclusão ou acesso completo.
+            {admin ? "Escolha consulta, propostas, escrita direta, arquivamento ou acesso completo." : "Escolha consulta ou propostas com confirmação da diretoria."}
             O Muse sempre respeita as permissões atuais da sua conta no Farol.
           </p>
           <div className="muse-flow">
             <span>Pedido no Muse</span>
             <span>Consulta autorizada</span>
-            <span>{["direct", "full"].includes(authorization) ? "Execução direta autorizada" : authorization === "read" ? "Somente consulta" : "Proposta no Farol"}</span>
-            <span>{["direct", "full"].includes(authorization) ? "Histórico no Farol" : authorization === "read" ? "Quadros autorizados" : "Sua confirmação"}</span>
+            <span>{["direct", "archive", "full"].includes(authorization) ? "Execução direta autorizada" : authorization === "read" ? "Somente consulta" : "Proposta no Farol"}</span>
+            <span>{["direct", "archive", "full"].includes(authorization) ? "Histórico no Farol" : authorization === "read" ? "Quadros autorizados" : "Sua confirmação"}</span>
           </div>
           <form
             className="token-form"
@@ -407,7 +409,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                     name: "Muse",
                     boardIds,
                     boardScope,
-                    scopes: authorization === "full" ? ["read", "propose", "write", "delete"] : authorization === "direct" ? ["read", "write"] : authorization === "propose" ? ["read", "propose"] : ["read"],
+                    scopes: authorization === "full" ? ["read", "propose", "write", "archive", "delete"] : authorization === "archive" ? ["read", "write", "archive"] : authorization === "direct" ? ["read", "write"] : authorization === "propose" ? ["read", "propose"] : ["read"],
                     expiresInDays: validity === "never" ? null : Number(validity),
                   }),
                 });
@@ -440,11 +442,12 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
                   </label>
                 ))}
             </fieldset>}
-            <label>Autorização da API<select value={authorization} onChange={e => setAuthorization(e.target.value)}><option value="read">Somente consulta</option><option value="propose">Consulta e propostas com confirmação</option><option value="direct">Escrita direta sem exclusão</option><option value="full">Acesso completo: execução direta e exclusão</option></select></label>
-            <p>{authorization === "full" ? "O Muse poderá criar, editar e excluir dados dos quadros sem confirmação na caixa de entrada. A mesa pode administrar quadros; diretorias continuam limitadas às suas permissões. Itens vão à lixeira e quadros são arquivados." : authorization === "direct" ? "O Muse poderá criar e editar sem confirmação. Esta credencial não pode excluir ou arquivar dados. Combine com os quadros selecionados e validade de 1 ano para a diretoria." : authorization === "propose" ? "Alterações são propostas para revisão no Farol." : "Esta credencial não permite alterações."}</p>
+            <label>Autorização da API<select value={authorization} onChange={e => setAuthorization(e.target.value)}><option value="read">Somente consulta</option><option value="propose">Consulta e propostas com confirmação</option>{admin && <><option value="direct">Escrita direta sem exclusão</option><option value="archive">Escrita e arquivamento sem exclusão</option><option value="full">Acesso completo: execução direta e exclusão</option></>}</select></label>
+            <p>{authorization === "full" ? "O Muse poderá criar, editar e excluir dados dos quadros sem confirmação na caixa de entrada. Itens vão à lixeira e quadros são arquivados." : authorization === "archive" ? "O Muse poderá criar, editar e arquivar. A exclusão continua bloqueada." : authorization === "direct" ? "O Muse poderá criar e editar sem confirmação. Esta credencial não pode excluir ou arquivar dados." : authorization === "propose" ? "Alterações são propostas para revisão no Farol." : "Esta credencial não permite alterações."}</p>
             <p>Somente o acesso completo permite exclusão. Exclusões definitivas são irreversíveis; itens na lixeira e quadros arquivados seguem as regras de restauração do Farol.</p>
-            {authorization === "direct" && <p>Para uma diretoria, selecione os seis quadros compartilhados e o quadro da própria diretoria. Financeiro e quadros de outras diretorias não entram nessa autorização.</p>}
-            <label>Validade da credencial<select value={validity} onChange={e => setValidity(e.target.value)}><option value="30">30 dias</option><option value="90">90 dias</option><option value="365">1 ano</option><option value="never">Sem expiração, até revogar</option></select></label>
+            {!admin && <p>Selecione os quadros compartilhados e o quadro da própria diretoria. Financeiro e quadros de outras diretorias ficam fora do acesso.</p>}
+            <label>Validade da credencial<select value={validity} onChange={e => setValidity(e.target.value)}>{admin && <><option value="30">30 dias</option><option value="90">90 dias</option></>}<option value="365">1 ano</option>{admin && <option value="never">Sem expiração, até revogar</option>}</select></label>
+            {!admin && <p>Credenciais de diretoria têm validade de um ano. As alterações precisam de proposta confirmada no Farol.</p>}
             <p>Revogar a credencial, suspender a conta ou perder acesso ao quadro interrompe o acesso correspondente, mesmo sem expiração.</p>
             <button className="primary" disabled={demo || (boardScope === "selected" && !boardIds.length)}>
               <KeyRound size={17} /> Gerar credencial · {validity === "never" ? "sem expiração" : validity + " dias"}

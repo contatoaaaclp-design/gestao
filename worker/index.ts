@@ -1,4 +1,6 @@
 import { emailRoute, emailCall } from "./email";
+import { connectorResponse, clearConnectorCache } from "./connector-cache";
+import { connectorTracking, presentProposal, presentItems, proposalVisible, validateProposalPayload, editProposal, duplicateWarning, proposalFingerprint } from "./connector-tracking";
 import { googleRoute } from "./google";
 import { disconnectProvider } from "./integrations";
 export { EmailQueue } from "./email-queue";
@@ -84,13 +86,14 @@ const json = (value: unknown, status = 200) =>
       "Referrer-Policy": "no-referrer",
     },
   });
-async function body(request: Request) {
+async function body(request: Request, allowEmpty = false) {
   if (Number(request.headers.get("Content-Length") ?? 0) > 1000000)
     throw new HttpError(413, "Solicitação muito grande.");
   const text = await request.text();
   if (text.length > 1000000)
     throw new HttpError(413, "Solicitação muito grande.");
   try {
+    if (allowEmpty && !text.trim()) return {};
     return JSON.parse(text);
   } catch {
     throw new HttpError(400, "JSON inválido.");
@@ -194,9 +197,19 @@ export async function route(request: Request, env: Env): Promise<Response> {
   if (path.startsWith("/connector/") && !path.startsWith("/connector/tokens")) {
     if (!actor.connector)
       throw new HttpError(403, "Use uma credencial de conector.");
-    return connector(request, db, actor, path, url);
+    return connectorResponse(request, db, actor, () => connector(request, db, actor, path, url));
   }
   interactive(actor);
+  if (!["GET", "HEAD"].includes(method)) clearConnectorCache();
+  const proposalEdit = path.match(/^\/proposals\/([\w-]+)$/);
+  if (proposalEdit && method === "PATCH") return json(await editProposal(request, db, actor, proposalEdit[1], await body(request)));
+  if (proposalEdit && method === "GET") {
+    const p = await db.get<Proposal>(`proposals/${proposalEdit[1]}`);
+    if (!p) throw new HttpError(404, "Proposta não encontrada.");
+    const board = await boardAccess(db, actor, p.boardId);
+    if (!canReviewProposal(board, actor.member, p.userId, p.department ?? String(p.payload.department ?? ""))) throw new HttpError(404, "Proposta não encontrada.");
+    return json({ ...presentProposal(p, db), ...(p.action === "create" ? { duplicateWarning: await duplicateWarning(db, board, p.payload) } : {}) });
+  }
   const emailResponse = await emailRoute(request, db, actor, path);
   if(emailResponse) return emailResponse;
   const overviewPreparation = await rebuildOverview(request, db, actor, path);
@@ -382,10 +395,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
     return json({ ok: true });
   }
   const proposal = path.match(/^\/proposals\/([\w-]+)\/(approve|reject)$/);
-  if (proposal && method === "POST")
+  if (proposal && method === "POST") {
+    const options = z.object({ allowDuplicate: z.boolean().optional() }).strict().parse(await body(request, true));
     return json(
-      await approveProposal(db, actor, proposal[1], proposal[2] === "approve"),
+      await approveProposal(db, actor, proposal[1], proposal[2] === "approve", options.allowDuplicate),
     );
+  }
   if (path === "/integrations" && method === "GET")
     return json(await integrationStatus(db, actor.uid));
   const start = path.match(/^\/integrations\/(google|github)\/start$/);
@@ -606,6 +621,8 @@ async function connector(
 ) {
   if (!actor.scopes.includes("read"))
     throw new HttpError(403, "Credencial sem permissão de leitura.");
+  const tracking = await connectorTracking(request, db, actor, path);
+  if (tracking) return tracking;
   if (request.method === "GET" && path === "/connector/overview") return connectorOverview(db, actor, url.searchParams.get("pageToken") ?? "");
   if (request.method === "GET" && path === "/connector/boards") {
     if (actor.boardScope === "all") {
@@ -626,28 +643,28 @@ async function connector(
     /^\/connector\/boards\/([\w-]+)\/items(?:\/([\w-]+))?$/,
   );
   if (itemRoute && request.method === "GET") {
-    await boardAccess(db, actor, itemRoute[1]);
+    const itemBoard = await boardAccess(db, actor, itemRoute[1]);
     if (itemRoute[2]) {
       const item = await db.get<Item>(
         `boards/${itemRoute[1]}/items/${itemRoute[2]}`,
       );
-      if (!item || item.deleted)
+      if (!item || item.deleted || item.managedRecord)
         throw new HttpError(404, "Item não encontrado.");
-      return json({ ...item, comments: await db.query(`boards/${itemRoute[1]}/comments`, [{field:"itemId",value:item.id}], 100), subtasks: await db.query(`boards/${itemRoute[1]}/items`, [{field:"parentId",value:item.id}], 100) });
+      return json({ ...(await presentItems(db, actor, itemBoard, [item]))[0], comments: await db.query(`boards/${itemRoute[1]}/comments`, [{field:"itemId",value:item.id}], 100), subtasks: await presentItems(db, actor, itemBoard, await db.query(`boards/${itemRoute[1]}/items`, [{field:"parentId",value:item.id}], 100)) });
     }
     const page = await db.page<Item>(
       `boards/${itemRoute[1]}/items`,
       100,
       url.searchParams.get("pageToken") ?? "",
     );
-    return json({ ...page, items: page.items.filter((i: Item) => !i.deleted && !i.archived &&
+    return json({ ...page, items: await presentItems(db, actor, itemBoard, page.items.filter((i: Item) => !i.deleted && !i.archived &&
       (!url.searchParams.get("status") || i.status === url.searchParams.get("status")) &&
       (!url.searchParams.get("department") || i.department === url.searchParams.get("department")) &&
       (!url.searchParams.get("owner") || i.owner === url.searchParams.get("owner")) &&
       (!url.searchParams.get("dueBefore") || (!!i.due && i.due <= url.searchParams.get("dueBefore")!)) &&
       (!url.searchParams.get("dueAfter") || (!!i.due && i.due >= url.searchParams.get("dueAfter")!)) &&
       (url.searchParams.get("overdue") !== "true" || overdue(i))
-    ) });
+    )) });
   }
   if (path === "/connector/proposals" && request.method === "POST") {
     if (!actor.scopes.includes("propose"))
@@ -656,15 +673,20 @@ async function connector(
       .object({
         boardId: z.string(),
         itemId: z.string().optional(),
-        action: z.enum(["create", "update", "comment", "rename_group"]),
+        action: z.enum(["create", "update", "comment", "rename_group", "archive"]),
         idempotencyKey: z.string().min(8).max(100),
         payload: z.record(z.string(), z.unknown()),
       })
       .parse(await body(request));
     const targetBoard = await boardAccess(db, actor, safeId(input.boardId));
     const proposalId = await digest(actor.tokenId! + input.idempotencyKey);
+    const requestFingerprint = await proposalFingerprint(input);
     const prior = await db.get<Proposal>(`proposals/${proposalId}`);
-    if (prior) { await boardAccess(db, actor, prior.boardId); return json(prior); }
+    if (prior) {
+      await boardAccess(db, actor, prior.boardId);
+      if ((prior.requestFingerprint && prior.requestFingerprint !== requestFingerprint) || prior.boardId !== input.boardId || prior.action !== input.action || (input.itemId && prior.itemId !== input.itemId)) throw new HttpError(409, "Esta chave de idempotência já identifica outra operação. Consulte a proposta original ou use outra chave.");
+      return json(presentProposal(prior, db));
+    }
     if (!["create", "rename_group"].includes(input.action) && !input.itemId)
       throw new HttpError(400, "Informe o item.");
     if (input.itemId) safeId(input.itemId);
@@ -678,12 +700,12 @@ async function connector(
       : null;
     if (
       !["create", "rename_group"].includes(input.action) &&
-      (!original || original.deleted || original.archived)
+      (!original || original.deleted || original.archived || original.managedRecord)
     )
       throw new HttpError(404, "Item não encontrado ou arquivado.");
     const museSchema = museInputForBoard(targetBoard);
     const payload: Record<string, unknown> =
-      input.action === "rename_group" ? renameGroupInput.parse(input.payload) : input.action === "comment"
+      input.action === "archive" ? z.object({}).strict().parse(input.payload) : input.action === "rename_group" ? renameGroupInput.parse(input.payload) : input.action === "comment"
         ? z
             .object({ text: z.string().min(1).max(10000) })
             .strict()
@@ -698,26 +720,28 @@ async function connector(
     } else itemWrite(actor, targetBoard, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? targetBoard.department ?? "") });
     if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department)
       throw new HttpError(403, "A proposta deve permanecer na sua diretoria.");
-    if (actor.member.role !== "admin" && payload.owner && payload.owner !== actor.uid && payload.owner !== original?.owner)
-      throw new HttpError(403, "A mesa atribui responsáveis de outras diretorias.");
+    if (["create", "update"].includes(input.action)) await validateProposalPayload(db, actor, targetBoard, payload);
     await rateLimit(db, actor.uid + "proposals", 30);
     const p = {
       ...input,
+      requestFingerprint,
       payload,
       boardName: targetBoard.name,
       itemName: input.action === "rename_group" ? String(payload.group) : original?.name ?? String(payload.name ?? ""),
-      ...(input.action === "update" && original
+      ...( ["update", "archive"].includes(input.action) && original
         ? { sourceUpdatedAt: original.updatedAt }
         : {}),
       id: proposalId,
       userId: actor.uid,
+      department: String(payload.department ?? original?.department ?? targetBoard.department ?? actor.member.department ?? ""),
       itemId: input.itemId ?? "muse-" + proposalId.slice(0, 32),
       tokenId: actor.tokenId,
-      credentialName: (await db.get<any>(`connectorTokens/${actor.tokenId}`))?.name ?? "a confirmar",
+      credentialName: actor.credential?.name ?? "Muse",
       before: input.action === "rename_group" ? { group: payload.group, newName: payload.group } : Object.fromEntries(Object.keys(payload).map(key => [key, (original as any)?.[key] ?? null])),
       after: { ...payload, ...(payload.values ? {values:{...(original?.values ?? {}),...(payload.values as Item["values"])}} : {}) },
       state: "pending",
       createdAt: now(),
+      updatedAt: now(),
     };
     try {
       await db.commit([
@@ -725,23 +749,26 @@ async function connector(
         ...await proposalNoticeWrites(db, targetBoard, p),
       ]);
     } catch (e) {
-      if (e instanceof HttpError && e.status === 409)
-        return json(await db.get(`proposals/${proposalId}`));
+      if (e instanceof HttpError && e.status === 409) {
+        const winner = await db.get<Proposal>(`proposals/${proposalId}`);
+        if (!winner || (winner.requestFingerprint && winner.requestFingerprint !== requestFingerprint)) throw e;
+        return json(presentProposal(winner, db));
+      }
       throw e;
     }
-    return json(p, 201);
+    return json({ ...presentProposal(p as Proposal, db), ...(input.action === "create" ? { duplicateWarning: await duplicateWarning(db, targetBoard, payload) } : {}) }, 201);
   }
   const p = path.match(/^\/connector\/proposals\/([\w-]+)$/);
+  if (p && request.method === "PATCH") return json(await editProposal(request, db, actor, p[1], await body(request)));
   if (p && request.method === "GET") {
     const proposal = await db.get<Proposal>(`proposals/${p[1]}`);
     if (
       !proposal ||
-      proposal.userId !== actor.uid ||
-      (proposal as any).tokenId !== actor.tokenId
+      !proposalVisible(actor, await boardAccess(db, actor, proposal.boardId), proposal)
     )
       throw new HttpError(404, "Proposta não encontrada.");
     await boardAccess(db, actor, proposal.boardId);
-    return json(proposal);
+    return json({ ...presentProposal(proposal, db), ...(proposal.action === "create" && proposal.state === "pending" ? { duplicateWarning: await duplicateWarning(db, await boardAccess(db, actor, proposal.boardId), proposal.payload) } : {}) });
   }
   const operation = await connectorOperations(request, db, actor, path);
   if (operation) return operation;
@@ -776,7 +803,11 @@ export default {
           },
           400,
         );
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      if (e instanceof HttpError) {
+        const response = json({ error: e.message, ...(e.status === 429 ? { action: "Aguarde o tempo de Retry-After e aumente o intervalo entre tentativas." } : {}) }, e.status);
+        if (e.status === 429 || e.status === 503) response.headers.set("Retry-After", "600");
+        return response;
+      }
       console.error(
         "request_failed",
         e instanceof Error ? e.name : "UnknownError",

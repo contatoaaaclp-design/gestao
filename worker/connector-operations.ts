@@ -34,6 +34,10 @@ export async function connectorOperations(request: Request, db: DB, actor: Actor
     boardScope: actor.boardScope ?? "selected", boardIds: actor.boardIds, scopes: actor.scopes,
     role: actor.member.role, department: actor.member.department ?? "", canCreateBoards: actor.boardScope === "all" && actor.member.role === "admin" && actor.scopes.includes("write"),
     writesRequireConfirmation: !actor.scopes.includes("write"),
+    credential: actor.credential ?? null,
+    expiresSoon: !!actor.credential?.expiresAt && Date.parse(actor.credential.expiresAt) - Date.now() < 30 * 86400000,
+    permissions: { read: actor.scopes.includes("read"), propose: actor.scopes.includes("propose"),
+      write: actor.scopes.includes("write"), archive: actor.scopes.includes("archive") || actor.scopes.includes("delete"), delete: actor.scopes.includes("delete") },
   });
   const relative = path.replace(/^\/connector/, "");
   if (!/^\/(boards(?:\/|$)|marine\/boards\/)/.test(relative)) return null;
@@ -56,7 +60,7 @@ export async function connectorOperations(request: Request, db: DB, actor: Actor
     // PUT can create a board at a client-generated ID, under the same creation policy.
     if (!suffix && method === "PUT") {
       const input = await body(request);
-      if (input.archived === true && !actor.scopes.includes("delete")) throw new HttpError(403, "Arquivar exige exclusão autorizada.");
+      if (input.archived === true && !actor.scopes.includes("archive") && !actor.scopes.includes("delete")) throw new HttpError(403, "Arquivar exige escopo archive.");
       const previous = await db.get<Board>(`boards/${boardId}`);
       if (previous && input.groups && previous.groups.some(g => !input.groups.includes(g))) throw new HttpError(403, "Use a operação de renomear grupo; exclusão de grupo não está disponível no conector.");
       if (previous && input.columns && previous.columns.some(c => !input.columns.some((n: any) => n.id === c.id)) && !actor.scopes.includes("delete")) throw new HttpError(403, "Remover coluna exige exclusão autorizada.");
@@ -69,7 +73,7 @@ export async function connectorOperations(request: Request, db: DB, actor: Actor
     if (!suffix && method === "GET") return json({ ...board, permissions: { editBoard: canEditBoard(board, actor.member), write: actor.scopes.includes("write"), delete: actor.scopes.includes("delete") } });
     if (!suffix && method === "PATCH") {
       const patch = await body(request);
-      if (patch.archived === true && !actor.scopes.includes("delete")) throw new HttpError(403, "Arquivar exige exclusão autorizada.");
+      if (patch.archived === true && !actor.scopes.includes("archive") && !actor.scopes.includes("delete")) throw new HttpError(403, "Arquivar exige escopo archive.");
       if (patch.groups && board.groups.some(g => !patch.groups.includes(g))) throw new HttpError(403, "Use a operação de renomear grupo; exclusão de grupo não está disponível no conector.");
       if (patch.columns && board.columns.some(c => !patch.columns.some((n: any) => n.id === c.id)) && !actor.scopes.includes("delete")) throw new HttpError(403, "Remover coluna exige exclusão autorizada.");
       const updated = await saveBoard(db, actor, boardId, { ...board, ...patch });
@@ -145,7 +149,8 @@ export async function connectorOperations(request: Request, db: DB, actor: Actor
       if (!["POST", "PUT", "PATCH"].includes(method) || (method === "PATCH" && !previous)) throw new HttpError(405, "Método não permitido.");
       if (method === "POST" && resourceId) throw new HttpError(405, "POST deve usar a coleção.");
       const input = await body(request);
-      if ((kind === "items") && (input.deleted === true || input.archived === true) && !actor.scopes.includes("delete")) throw new HttpError(403, "Excluir ou arquivar exige permissão de exclusão.");
+      if (kind === "items" && input.deleted === true && !actor.scopes.includes("delete")) throw new HttpError(403, "Excluir exige escopo delete.");
+      if (kind === "items" && input.archived === true && !actor.scopes.includes("archive") && !actor.scopes.includes("delete")) throw new HttpError(403, "Arquivar exige escopo archive.");
       if (["items", "comments", "automations", "documents"].includes(kind)) {
         const value = kind === "items" ? { ...previous, ...input, ...(input.values ? { values: { ...(previous?.values ?? {}), ...input.values } } : {}) } : { ...previous, ...input };
         const result = await saveChild(db, actor, board, kind, targetId, value, request.headers.get("If-Match") ?? undefined);

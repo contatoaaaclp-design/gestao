@@ -30,3 +30,20 @@ test("Google mockado: conectar, evento, arquivo, desconectar e reconectar", asyn
     expect(f.calls.every(c => c.url.startsWith("https://www.googleapis.com/") || c.url.startsWith("https://oauth2.googleapis.com/") || c.url.startsWith("https://openidconnect.googleapis.com/"))).toBe(true);
   } finally { globalThis.fetch = original; }
 });
+
+test("item informa Agenda de destino, fallback na mesa e motivo sem oferecer escrita na demo", async ({ page }) => {
+  await page.goto("/demo");
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("gestao-demo-v1")!);
+    const item = state.items.find((i: any) => i.id === "sample-0");
+    item.department = "Esportes";
+    item.googleCalendar = { userId: "mesa", eventId: "teste", enabled: true, fingerprint: "", syncState: "synced", intendedDepartment: "Esportes", actualDepartment: "Mesa", fallbackReason: "Agenda de Esportes não conectada. Evento mantido na Agenda da mesa até a conexão da diretoria.", nextAttemptAt: "2027-01-10T12:00:00Z" };
+    localStorage.setItem("gestao-demo-v1", JSON.stringify(state));
+  });
+  await page.goto("/demo?board=projetos&item=sample-0");
+  const google = page.getByRole("region", { name: "Google do item" });
+  await expect(google).toContainText("Agenda de destino: Esportes");
+  await expect(google).toContainText("Evento na Agenda: Mesa");
+  await expect(google.getByRole("status")).toContainText("não conectada");
+  await expect(google.getByRole("button", { name: "Atualizar / tentar novamente na Agenda" })).toBeDisabled();
+});

@@ -74,6 +74,7 @@ export function Table({
         return (
           <section
             className="item-group"
+              id={`group-${encodeURIComponent(group)}`}
             key={group}
             style={{ "--group-color": color } as React.CSSProperties}
           >

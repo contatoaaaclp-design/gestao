@@ -1,5 +1,13 @@
 # Consumo de leituras e cotas gratuitas
 
+## Agenda e lembretes — 27/12/2026
+
+A nova regra de Agenda reutiliza o scanner e os itens já carregados. Item sem vínculo ou vínculo sem mudança não consulta membros/Google novamente. Um fallback na mesa só volta a conferir a conexão da diretoria após pelo menos 15 minutos; falhas temporárias usam backoff e limite de tentativas. Não há varredura periódica adicional nem novo serviço pago.
+
+Migrações reais exigem leituras de conta, validação do vínculo e gravações de reserva/estado. Esses custos não são zero. O scanner para após uma sincronização que consuma o orçamento, retomando o mesmo item para terminar os lembretes em outra rodada. Lotes de itens antigos só gravam a intenção, até 20 por ação; não fazem 20 sincronizações externas na mesma requisição.
+
+Lembretes e escalações usam a passagem existente. IDs determinísticos, marcadores no cursor (até 250) e criação condicional evitam avisos repetidos. O aviso antes da expiração usa o scanner já existente e preserva o prazo original. Medição com contas e consumo reais continua necessária; testes locais não garantem o total faturado em produção.
+
 ## Conector: visão agregada e renomeação — 22/12/2026
 
 `GET /api/v1/connector/overview` lê documentos privados `connectorOverviews/{boardId}`, mantidos atomicamente na gravação. Não lê itens, propostas, notas, comentários ou anexos. Conta/credencial e permissões atuais são verificadas em cada chamada. Alcance selected: **2 + 2B leituras** (credencial, membro, B quadros e B resumos); sete quadros custam até 16 leituras. Alcance all: **2 + P + B**, com P quadros na página e B autorizados não arquivados; os 12 quadros cabem numa chamada, até 26 leituras se todos autorizados. P é limitado a 100; seguir nextPageToken quando houver mais quadros. Consultas vazias/documentos ausentes têm cobrança mínima; não há cache de autorização ou polling novo.

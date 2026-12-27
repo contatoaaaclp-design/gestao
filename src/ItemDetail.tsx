@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { departments, marine } from "../shared/marine";
+import { departments } from "../shared/marine";
 import {
   type Board,
   type Item,
@@ -227,24 +227,7 @@ export function ItemDetail({
             onChange={(e) => patch({ name: e.target.value })}
             maxLength={240}
           />
-          {board.accessPolicy && (
-            <label>
-              Pessoa responsável (sem criar conta)
-              <input
-                list="marine-people"
-                value={draft.responsiblePerson ?? ""}
-                placeholder="a confirmar"
-                onChange={(e) => patch({ responsiblePerson: e.target.value })}
-              />
-              <datalist id="marine-people">
-                {marine.officers.map(([role, name]) => (
-                  <option key={name} value={name}>
-                    {role}
-                  </option>
-                ))}
-              </datalist>
-            </label>
-          )}
+          {board.accessPolicy && draft.responsiblePerson && !draft.owner && <p>Responsável importado: {draft.responsiblePerson}. Vincule uma pessoa na lista de responsáveis.</p>}
           {board.accessPolicy && (
             <label>
               Diretoria
@@ -253,13 +236,17 @@ export function ItemDetail({
                 value={draft.department ?? ""}
                 onChange={(e) => patch({ department: e.target.value })}
               >
-                <option value="">a confirmar</option>
+                <option value="" disabled>Selecione a diretoria</option>
                 {departments.map((d) => (
                   <option key={d}>{d}</option>
                 ))}
               </select>
             </label>
           )}
+          {board.accessPolicy && ["Bloqueado", "Parado"].includes(draft.status) && <>
+            <label>Motivo do bloqueio<input value={draft.blockedReason ?? ""} maxLength={2000} onChange={e => patch({ blockedReason: e.target.value })} /></label>
+            <label>Próximo passo<input value={draft.nextStep ?? ""} maxLength={2000} onChange={e => patch({ nextStep: e.target.value })} /></label>
+          </>}
           {board.id === "marine-2027-atas" && (
             <label>
               Data da reunião (opcional)
@@ -337,6 +324,7 @@ export function ItemDetail({
                 value={draft.due}
                 onChange={(e) => patch({ due: e.target.value })}
               />
+              {!draft.due && <span className="hint">Prazo a definir. A diretoria receberá um lembrete semanal até combinar uma data.</span>}
             </label>
             <label>
               Estimativa (horas)

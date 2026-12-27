@@ -13,6 +13,8 @@ type Connection = {
   scopes?: string[];
   reconnectRequired?: boolean;
   lastCalendarSync?: string;
+  calendarError?: string;
+  calendarNextAttemptAt?: string | null;
   lastDriveSync?: string;
   repo?: string;
   boardId?: string;
@@ -183,6 +185,7 @@ export async function providerToken(db: DB, uid: string, provider: string) {
     const c = config(db.env, provider);
     const response = await fetch(c.token, {
       method: "POST",
+      signal: AbortSignal.timeout(10000),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         client_id: c.id!,
@@ -456,7 +459,8 @@ export async function integrationStatus(db: DB, uid: string) {
         connected: !c.reconnectRequired,
         reconnectRequired: !!c.reconnectRequired,
         email: c.email,
-        calendar: { connected: !c.reconnectRequired && !!c.scopes?.includes("https://www.googleapis.com/auth/calendar.events"), lastSync: c.lastCalendarSync ?? null },
+          calendar: { connected: !c.reconnectRequired && !!c.scopes?.includes("https://www.googleapis.com/auth/calendar.events"), lastSync: c.lastCalendarSync ?? null,
+            error: c.calendarError || null, nextAttemptAt: c.calendarNextAttemptAt ?? null },
         drive: { connected: !c.reconnectRequired && !!c.scopes?.includes("https://www.googleapis.com/auth/drive.file"), lastSync: c.lastDriveSync ?? null },
         connectedAt: c.connectedAt,
         repo: c.repo,

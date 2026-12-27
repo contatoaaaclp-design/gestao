@@ -199,7 +199,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const self = { ...snapshot.data(), id: user.uid } as Member;
         setState((s) => {
           const boards=s.boards.filter(b=>canAccess(b,self.id,self.role,self.teamIds)),allowed=new Set(boards.map(b=>b.id));
-          return {...s,boards,items:s.items.filter(i=>allowed.has(i.boardId)),comments:s.comments.filter(i=>allowed.has(i.boardId)),attachments:s.attachments.filter(i=>allowed.has(i.boardId)),activities:s.activities.filter(i=>allowed.has(i.boardId)),documents:s.documents.filter(i=>allowed.has(i.boardId)),automations:s.automations.filter(i=>allowed.has(i.boardId)),notifications:s.notifications.filter(i=>i.userId===self.id&&allowed.has(i.boardId)),proposals:s.proposals.filter(p=>{const b=boards.find(b=>b.id===p.boardId);return!!b&&(p.userId===self.id||canReviewProposal(b,self,p.userId));}),members:[...s.members.filter(m=>m.id!==self.id),self]};
+          return {...s,boards,items:s.items.filter(i=>allowed.has(i.boardId)),comments:s.comments.filter(i=>allowed.has(i.boardId)),attachments:s.attachments.filter(i=>allowed.has(i.boardId)),activities:s.activities.filter(i=>allowed.has(i.boardId)),documents:s.documents.filter(i=>allowed.has(i.boardId)),automations:s.automations.filter(i=>allowed.has(i.boardId)),notifications:s.notifications.filter(i=>i.userId===self.id&&allowed.has(i.boardId)),proposals:s.proposals.filter(p=>{const b=boards.find(b=>b.id===p.boardId);return!!b&&(p.userId===self.id||canReviewProposal(b,self,p.userId,p.department ?? String(p.payload?.department ?? "")));}),members:[...s.members.filter(m=>m.id!==self.id),self]};
         });
         setError("");
         setLoading(false);

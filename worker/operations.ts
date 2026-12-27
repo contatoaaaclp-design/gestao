@@ -1,5 +1,9 @@
 type ProposalWrite = { path: string; data: object; create?: boolean; updateTime?: string };
 import { emailCall, emailEvent, emailOutbox } from "./email";
+import { proposalResult } from "../shared/connector-links";
+import { duplicateWarning, validateProposalPayload } from "./connector-tracking";
+import { automaticCalendarIntent, scanGoogleCalendar } from "./calendar-sync";
+import { calendarSyncStatus } from "../shared/calendar";
 import { renameConnectorGroup } from "./connector-groups";
 import { credentialActive } from "../shared/connector";
 import { itemSnapshot } from "../shared/weekly";
@@ -178,8 +182,6 @@ export async function saveItem(
   if (actor.member.role !== "admin" && board.accessPolicy) {
     if (input.department !== undefined && input.department !== previous?.department && input.department !== actor.member.department)
       throw new HttpError(403, "Uma diretoria não pode reatribuir demandas para outra diretoria.");
-    if (board.accessPolicy === "shared" && input.owner && input.owner !== previous?.owner && input.owner !== actor.uid)
-      throw new HttpError(403, "A mesa atribui responsáveis de outras diretorias.");
   }
   if (expectedUpdatedAt && previous?.updatedAt !== expectedUpdatedAt)
     throw new HttpError(
@@ -201,6 +203,12 @@ export async function saveItem(
   };
   if (!board.groups.includes(item.group))
     throw new HttpError(400, "Grupo inválido.");
+  if (board.accessPolicy && input.responsiblePerson && input.responsiblePerson !== previous?.responsiblePerson && !item.owner)
+    throw new HttpError(400, "Selecione uma pessoa na lista de responsáveis; nomes livres novos não são aceitos.");
+  if (board.accessPolicy) {
+    if (!item.department) item.department = board.department || actor.member.department || "Mesa";
+    item.dueToDefine = !item.due;
+  }
   try { validateColumnValues(board, item.values); } catch (e) { throw new HttpError(400, (e as Error).message); }
   if (item.start && item.due && item.start > item.due)
     throw new HttpError(400, "O prazo deve ser igual ou posterior ao início.");
@@ -210,6 +218,11 @@ export async function saveItem(
       throw new HttpError(400, "Responsável inválido.");
     const member = await db.get<Member>(`members/${item.owner}`);
     if (!member?.active) throw new HttpError(400, "Responsável inválido.");
+    if (board.accessPolicy) item.responsiblePerson = member.name;
+    if (board.accessPolicy && (!input.department || (previous && input.owner !== previous.owner)) && board.accessPolicy === "shared" && member.department)
+      item.department = member.department;
+    if (actor.member.role !== "admin" && board.accessPolicy === "shared" && item.owner !== previous?.owner && member.department !== actor.member.department)
+      throw new HttpError(403, "A mesa atribui responsáveis de outras diretorias.");
     emailDepartment ||= member.department;
     if (
       board.visibility === "private" &&
@@ -256,6 +269,8 @@ export async function saveItem(
   if (item.status === "Feito" && previous?.status !== "Feito")
     item.completedAt = now();
   if (item.status !== "Feito") delete item.completedAt;
+  const confirmedProposal = proposalWrites.some(w => w.path.startsWith("proposals/") && (w.data as Proposal).state === "approved");
+  if (confirmedProposal && !item.deleted && !item.archived && item.status !== "Feito") item.googleCalendar = automaticCalendarIntent(item);
   const activity = {
     changeKind: previous ? "updated" : "created",
     ...(previous ? {before:itemSnapshot(previous)} : {}),
@@ -332,6 +347,12 @@ export async function saveItem(
     writes.push(...emailOutbox(emailEvent(`assignment-${board.id}-${item.id}-${item.updatedAt}`, "assignment", board, item, emailDepartment)));
   }
   await db.commit(writes);
+  if (item.googleCalendar && (confirmedProposal || previous?.googleCalendar) && db.env.GOOGLE_CLIENT_ID) {
+    try {
+      const calendar = await scanGoogleCalendar(db, board, item);
+      if (calendar) item.googleCalendar = calendar;
+    } catch { /* The saved intent remains available to the bounded scanner. */ }
+  }
   return item;
 }
 export async function comment(
@@ -660,15 +681,16 @@ export async function approveProposal(
   actor: Actor,
   proposalId: string,
   approve: boolean,
+  allowDuplicate = false,
 ) {
   interactive(actor);
   const p = await db.versioned<Proposal>(`proposals/${proposalId}`);
   if (!p)
     throw new HttpError(404, "Proposta não encontrada.");
   const reviewBoard = await boardAccess(db, actor, p.data.boardId).catch(() => { throw new HttpError(404, "Proposta não encontrada."); });
-  if (!canReviewProposal(reviewBoard, actor.member, p.data.userId)) throw new HttpError(403, "Sem permissão para confirmar esta proposta.");
-  if (proposalExpired(p.data)) { await expireProposal(db, p.data); return { state: "expired" }; }
-  if (p.data.state !== "pending") return { state: p.data.state };
+  if (!canReviewProposal(reviewBoard, actor.member, p.data.userId, p.data.department ?? String(p.data.payload?.department ?? ""))) throw new HttpError(403, "Sem permissão para confirmar esta proposta.");
+  if (proposalExpired(p.data)) { await expireProposal(db, p.data); return proposalResult({ ...p.data, state: "expired" }, db.env.APP_ORIGIN); }
+  if (p.data.state !== "pending") return proposalResult(p.data, db.env.APP_ORIGIN);
   const tokenId = String((p.data as any).tokenId ?? "");
   const token = tokenId
     ? await db.get<any>(`connectorTokens/${tokenId}`)
@@ -683,6 +705,7 @@ export async function approveProposal(
     if (!proposer?.active) throw new HttpError(403, "Acesso de origem revogado.");
     const originActor: Actor = { uid: proposer.id, member: proposer, connector: true, scopes: token.scopes ?? [], boardIds: token.boardIds ?? [], boardScope: token.boardScope ?? "selected", tokenId };
     const sourceBoard = await boardAccess(db, originActor, p.data.boardId);
+    if (["create", "update"].includes(p.data.action)) await validateProposalPayload(db, originActor, sourceBoard, p.data.payload);
     if (p.data.action === "rename_group") boardWrite(originActor, sourceBoard);
     else {
       const sourceItem = p.data.action === "create" ? { owner: String(p.data.payload.owner ?? ""), department: String(p.data.payload.department ?? sourceBoard.department ?? "") } : await db.get<Item>(`boards/${sourceBoard.id}/items/${p.data.itemId}`);
@@ -690,37 +713,44 @@ export async function approveProposal(
       itemWrite(originActor, sourceBoard, sourceItem);
     }
   }
-  const signals = await proposalSignals(db, reviewBoard, p.data.userId);
+  if (approve && p.data.action === "create" && !allowDuplicate) {
+    const warning = await duplicateWarning(db, reviewBoard, p.data.payload);
+    if (warning.count) throw new HttpError(409, "Há demanda aberta semelhante. Confira o quadro e confirme conscientemente com allowDuplicate=true.");
+  }
+  const signals = await proposalSignals(db, reviewBoard, p.data.userId, p.data.department ?? String(p.data.payload?.department ?? ""));
   if (!approve) {
     await db.commit([
       {
         path: `proposals/${proposalId}`,
-        data: { ...p.data, state: "rejected", reviewedBy: actor.uid, reviewedAt: now() },
+        data: { ...p.data, state: "rejected", reviewedBy: actor.uid, reviewedAt: now(), updatedAt: now() },
         updateTime: p.updateTime,
       },
       ...signals,
     ]);
-    return { state: "rejected" };
+    return proposalResult({ ...p.data, state: "rejected", reviewedAt: now(), updatedAt: now() }, db.env.APP_ORIGIN);
   }
   const board = reviewBoard;
   const proposal = p.data;
   // The effect and review share one Firestore commit, guarded by the pending version.
   // No intermediate state can hide an unexecuted proposal or strand it on timeout.
   const writes: ProposalWrite[] = [{ path: `proposals/${proposalId}`, data: {
-    ...proposal, state: "approved", executedAt: now(), reviewedBy: actor.uid, reviewedAt: now(),
+    ...proposal, state: "approved", executedAt: now(), reviewedBy: actor.uid, reviewedAt: now(), updatedAt: now(),
   }, updateTime: p.updateTime }, ...signals];
+  let appliedItem: Item | undefined;
   if (proposal.action === "rename_group") {
     await renameConnectorGroup(db, actor, board.id, proposal.payload, proposal.id, writes);
   } else if (proposal.action === "comment") {
     await comment(db, actor, board.id, proposal.itemId, String(proposal.payload.text ?? ""), proposal.id, writes);
   } else {
-    const previous = proposal.action === "update"
+    const previous = ["update", "archive"].includes(proposal.action)
       ? await db.get<Item>(`boards/${board.id}/items/${proposal.itemId}`) : null;
-    if (proposal.action === "update" && !previous) throw new HttpError(404, "Item não encontrado.");
-    await saveItem(db, actor, board, proposal.itemId, {
+    if (["update", "archive"].includes(proposal.action) && (!previous || previous.deleted || previous.archived)) throw new HttpError(404, "Item não encontrado ou arquivado.");
+    appliedItem = await saveItem(db, actor, board, proposal.itemId, {
       ...previous, ...proposal.payload,
+      ...(proposal.action === "archive" ? { archived: true } : {}),
       ...(proposal.payload.values ? { values: { ...(previous?.values ?? {}), ...(proposal.payload.values as Item["values"]) } } : {}),
     }, true, proposal.sourceUpdatedAt, undefined, writes, proposal.action === "create");
   }
-  return { state: "approved" };
+  return { ...proposalResult(writes[0].data as Proposal, db.env.APP_ORIGIN),
+    ...(appliedItem ? { calendarSync: calendarSyncStatus(appliedItem, ["synced", "removed"].includes(appliedItem.googleCalendar?.syncState ?? "")) } : {}) };
 }

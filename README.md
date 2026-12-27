@@ -12,6 +12,7 @@ Sistema interno em português para projetos, CRM, desenvolvimento e atendimento.
 
 | Documento | Conteúdo |
 | --- | --- |
+| [Melhorias das diretorias](docs/MELHORIAS-DIRETORIAS-2026-12-26.md) | API de propostas, feed, contagens, Agenda por diretoria e validação por fase |
 | [Guia do Farol](docs/GUIA-DO-GESTAO.md) | Uso diário, primeiro acesso e pendências operacionais |
 | [Desenvolvimento](docs/DESENVOLVIMENTO.md) | Estrutura do código, frontend/API locais e comandos de verificação |
 | [Configuração Cloudflare + Firebase](docs/CONFIGURAR-CLOUDFLARE-FIREBASE.md) | Variáveis, segredos, banco e autenticação |

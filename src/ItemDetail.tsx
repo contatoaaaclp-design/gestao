@@ -60,6 +60,7 @@ export function ItemDetail({
     [minutes, setMinutes] = useState(""),
     [subtask, setSubtask] = useState(""),
     [dirty, setDirty] = useState(restored?.dirty ?? false);
+  const [transferTarget, setTransferTarget] = useState("");
   useEffect(() => {
     writeDraft(draftStorage(), storageKey, { draft, dirty, text });
   }, [storageKey, draft, dirty, text]);
@@ -242,6 +243,36 @@ export function ItemDetail({
                 ))}
               </select>
             </label>
+          )}
+          {board.accessPolicy === "shared" && member?.role !== "admin" && item.department === member?.department && (
+            <div className="hint">
+              <label>
+                Transferir para outra diretoria
+                <select aria-label="Diretoria de destino da transferência" value={transferTarget} onChange={(e) => setTransferTarget(e.target.value)}>
+                  <option value="">Escolha o destino</option>
+                  {departments.filter((d) => d !== item.department).map((d) => (
+                    <option key={d}>{d}</option>
+                  ))}
+                </select>
+              </label>{" "}
+              <button
+                type="button"
+                className="secondary small"
+                disabled={!transferTarget || demo}
+                onClick={() =>
+                  act(async () => {
+                    await api(`/boards/${board.id}/items/${item.id}/transfer-proposal`, {
+                      method: "POST",
+                      body: JSON.stringify({ department: transferTarget }),
+                    });
+                    setTransferTarget("");
+                  }, `Transferência proposta para ${transferTarget}. A demanda só muda de diretoria quando ${transferTarget} confirmar na caixa de entrada.`)
+                }
+              >
+                Propor transferência
+              </button>
+              <p>Uma diretoria não reatribui direto: a de destino confirma na caixa dela. Se recusar, a demanda continua aqui.</p>
+            </div>
           )}
           {board.accessPolicy && ["Bloqueado", "Parado"].includes(draft.status) && <>
             <label>Motivo do bloqueio<input value={draft.blockedReason ?? ""} maxLength={2000} onChange={e => patch({ blockedReason: e.target.value })} /></label>

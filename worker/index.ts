@@ -44,6 +44,7 @@ import {
   canAccess,
   canEditItem,
   canReviewProposal,
+  isDepartmentTransfer,
   localDate,
   overdue,
 } from "../shared/model";
@@ -51,6 +52,7 @@ import {
   saveBoard,
   saveChild,
   approveProposal,
+  proposeDepartmentTransfer,
   processAutomationEvent,
 } from "./operations";
 import {
@@ -486,6 +488,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
   }
   if (boardRoute && method === "PUT")
     return json(await saveBoard(db, actor, boardRoute[1], await body(request)));
+  const transferRoute = path.match(/^\/boards\/([\w-]+)\/items\/([\w-]+)\/transfer-proposal$/);
+  if (transferRoute && method === "POST") {
+    const board = await boardAccess(db, actor, transferRoute[1]);
+    const input = z.object({ department: z.string().min(1).max(50) }).strict().parse(await body(request));
+    return json(await proposeDepartmentTransfer(db, actor, board, transferRoute[2], input.department), 201);
+  }
   const child = path.match(
     /^\/boards\/([\w-]+)\/(items|comments|automations|documents)\/([\w-]+)$/,
   );
@@ -718,11 +726,14 @@ async function connector(
       if (input.itemId) throw new HttpError(400, "Renomeação não recebe item.");
       boardWrite(actor, targetBoard); validateGroupRename(targetBoard, payload as any);
     } else itemWrite(actor, targetBoard, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? targetBoard.department ?? "") });
-    if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department)
-      throw new HttpError(403, "A proposta deve permanecer na sua diretoria.");
-    if (["create", "update"].includes(input.action)) await validateProposalPayload(db, actor, targetBoard, payload);
+    const transfer = !!original && isDepartmentTransfer(input.action, payload, original.department) &&
+      (actor.member.role === "admin" || original.department === actor.member.department);
+    if (!transfer && actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department)
+      throw new HttpError(403, "A proposta deve permanecer na sua diretoria. Para passar uma demanda a outra diretoria, proponha a transferência mudando só o campo department; a diretoria de destino confirma na caixa dela.");
+    if (["create", "update"].includes(input.action)) await validateProposalPayload(db, actor, targetBoard, payload, transfer);
     await rateLimit(db, actor.uid + "proposals", 30);
     const p = {
+      source: "connector" as const,
       ...input,
       requestFingerprint,
       payload,

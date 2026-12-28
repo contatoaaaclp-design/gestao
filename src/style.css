@@ -3544,3 +3544,7 @@ legend {
 .widget-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:16px}.widget-grid article{min-width:0;overflow-wrap:anywhere}.widget-grid dl>div{display:flex;justify-content:space-between;gap:12px}.location-cell{min-width:180px;display:grid;gap:5px}.offline-banner{position:fixed;bottom:0;left:0;right:0;z-index:10000;background:#fff2cc;color:#4c3700;padding:10px;text-align:center;border-top:2px solid #806000}
 
 .offline-banner{pointer-events:none}
+
+.push-invitation{display:flex;gap:16px;padding:20px;margin:0 0 24px;border:2px solid #204d49;border-radius:18px;background:#fff2d6;color:#20413e;box-shadow:4px 4px 0 #d4b883}
+.push-invitation>svg{flex-shrink:0;margin-top:5px}.push-invitation h2{margin:0 0 8px;font-size:1.2rem}.push-invitation p{margin:0 0 16px}.push-actions{display:flex;gap:10px;flex-wrap:wrap}.push-invitation .primary{background:#204d49;color:#fff}.push-invitation .secondary{background:#fffaf0;color:#20413e;border:1px solid #204d49}.push-invitation button:focus-visible,.push-settings button:focus-visible{outline:3px solid #204d49;outline-offset:4px}.push-settings{padding:20px;border:1px solid var(--border);border-radius:14px;margin:20px 0;background:white}.push-feedback{padding:12px 16px;background:#fff2d6;color:#20413e;border-radius:10px}
+@media(max-width:700px){.push-invitation{padding:16px;gap:10px}.push-actions{flex-direction:column;align-items:stretch}.push-actions button{min-height:44px}}

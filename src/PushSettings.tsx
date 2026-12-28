@@ -1,88 +1,20 @@
-import { useEffect, useState } from "react";
+import { usePush } from "./DevicePush";
 import { useData } from "./data";
-import { act } from "./ui";
 export function PushSettings() {
-  const { api, demo } = useData();
-  const [config, setConfig] = useState<{
-      enabled: boolean;
-      publicKey: string;
-    }>(),
-    [active, setActive] = useState(false);
-  const supported =
-    "serviceWorker" in navigator &&
-    "PushManager" in window &&
-    "Notification" in window;
-  useEffect(() => {
-    if (!demo && supported)
-      act(async () => {
-        setConfig(await api("/push"));
-        const registration = await navigator.serviceWorker.ready;
-        setActive(!!(await registration.pushManager.getSubscription()));
-      });
-  }, [demo]);
+  const push = usePush();
+  const { demo } = useData();
   if (demo) return null;
-  return (
-    <section>
-      <h3>Notificações no dispositivo</h3>
-      <p>
-        As notificações internas ficam disponíveis na caixa de entrada. Web Push
-        é opcional e funciona em um dispositivo por conta.
-      </p>
-      {!supported ? (
-        <p>
-          Este navegador não oferece Web Push. No iPhone, instale o app na tela
-          inicial.
-        </p>
-      ) : (
-        <>
-          {!config?.enabled && (
-            <p>
-              A ativação aguarda a configuração das chaves institucionais no
-              servidor.
-            </p>
-          )}
-          <button
-            className="secondary"
-            disabled={!config?.enabled && !active}
-            onClick={() =>
-              act(async () => {
-                const registration = await navigator.serviceWorker.ready;
-                if (active) {
-                  await api("/push", { method: "DELETE" });
-                  await (
-                    await registration.pushManager.getSubscription()
-                  )?.unsubscribe();
-                  setActive(false);
-                  return;
-                }
-                if ((await Notification.requestPermission()) !== "granted")
-                  throw Error(
-                    "Permissão de notificação não concedida. A caixa de entrada continua disponível.",
-                  );
-                const raw = atob(
-                  config!.publicKey.replaceAll("-", "+").replaceAll("_", "/"),
-                );
-                const key = Uint8Array.from(raw, (char) => char.charCodeAt(0));
-                const subscription =
-                  (await registration.pushManager.getSubscription()) ??
-                  (await registration.pushManager.subscribe({
-                    userVisibleOnly: true,
-                    applicationServerKey: key,
-                  }));
-                await api("/push", {
-                  method: "POST",
-                  body: JSON.stringify(subscription.toJSON()),
-                });
-                setActive(true);
-              })
-            }
-          >
-            {active
-              ? "Desativar Web Push"
-              : "Ativar Web Push neste dispositivo"}
-          </button>
-        </>
-      )}
-    </section>
-  );
+  return <section className="push-settings" aria-labelledby="push-settings-title">
+    <h2 id="push-settings-title">Notificações neste aparelho</h2>
+    {!push.supported ? <p>Este navegador não oferece Web Push. No iPhone, instale o Farol na tela inicial e abra pelo ícone do app.</p> : <>
+      <p><strong>{!push.ready ? "Verificando notificações…" : push.permission === "denied" ? "Bloqueado pelo navegador" : push.active ? "Ativo neste aparelho" : "Desativado"}</strong></p>
+      <p>Receba avisos de propostas novas e prazos da sua diretoria. A caixa de entrada continua disponível. O envio funciona em um aparelho por conta; ativar aqui substitui o aparelho anterior.</p>
+      {push.permission === "denied" ? <p>Para liberar, abra as configurações do navegador ou do app, permita notificações para o Farol e reabra o aplicativo.</p> : <>
+        {push.ready && !push.enabled && !push.active && <p>A ativação aguarda a configuração institucional do serviço.</p>}
+        <button type="button" className="secondary" disabled={push.busy || !push.ready || (!push.enabled && !push.active)} onClick={() => void (push.active ? push.deactivate() : push.activate())}>
+          {push.active ? "Desativar notificações" : "Ativar notificações"}
+        </button>
+      </>}
+    </>}
+  </section>;
 }

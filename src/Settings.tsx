@@ -71,6 +71,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
         <p>Pessoas, conexões e os cuidados com seus dados.</p>
         <a href="/privacidade">Privacidade</a>
       </div>
+      <PushSettings />
       {!demo && <MarineGovernance/>}
       <EmailSettings />
       <div className="settings-tabs">
@@ -600,7 +601,6 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
             documentado no repositório.
           </p>
           <BackupSettings />
-          <PushSettings />
           <h3>Quadros arquivados</h3>
           {state.boards
             .filter((b) => b.archived)

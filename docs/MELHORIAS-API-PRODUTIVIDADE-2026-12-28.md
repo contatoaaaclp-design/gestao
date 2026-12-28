@@ -46,7 +46,7 @@ Configurações permite escolher propostas e prazos/outros avisos, para todos os
 
 ## Homologação real pendente
 
-Não foram encontradas credenciais de serviço de backend no ambiente de execução ou `.dev.vars`. A tentativa de acessar o navegador conectado retornou indisponibilidade do canal nativo. Nenhum evento, proposta, arquivo ou conexão real foi criado nesta entrega.
+O usuário forneceu uma credencial local fora do repositório, validada com acesso real de leitura ao Firebase em 28/12/2026. As seis contas institucionais estão ativas e têm escopos de Agenda/Drive registrados, sem marca de reconexão ou erro no registro da conexão. Há última sincronização de Agenda registrada para Mesa, Esportes, Marketing e Produtos; não há esse registro para Eventos/Sociocultural. Drive tem última sincronização registrada somente para Mesa. Esses estados vêm do Firestore, não de consulta ao Google em tempo real. A tentativa de acessar o navegador conectado retornou indisponibilidade do canal nativo. Nenhum evento, proposta, arquivo ou conexão real foi criado nesta entrega.
 
 Após publicar a versão revisada:
 

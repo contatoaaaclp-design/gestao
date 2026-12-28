@@ -10,7 +10,9 @@ Correções encontradas durante a validação: rótulo acessível dos comandos/m
 
 Inspeção visual: cartões e detalhes em desktop/celular; PDF de teste com cinco páginas renderizadas e conferidas, com cabeçalho, acentos, parágrafos e paginação, sem linha de continuação isolada. Arquivos de evidência ignorados pelo Git em `artifacts/productivity-*` e `artifacts/productivity/`.
 
-Não houve publicação, criação de dados reais, revogação de chave ou alteração OAuth nesta validação. Testes Google/Push usam transportes simulados. Acesso nativo ao navegador indisponível. Modelo de credencial criado fora do repositório a pedido do usuário; homologação real depende da credencial válida e das autorizações dos titulares, sem publicar chaves em chat ou Git. Os PRs de dependências foram revisados e mantidos separados; não foram mesclados.
+Não houve publicação, criação de dados reais, revogação de chave ou alteração OAuth nesta validação. Testes Google/Push usam transportes simulados. Acesso nativo ao navegador indisponível. Os PRs de dependências foram revisados e mantidos separados; não foram mesclados.
+
+Após fornecimento do JSON pelo usuário fora do repositório, a credencial foi validada e o acesso de leitura real ao Firebase foi aprovado. Consulta limitada a membros e às seis conexões Google, com trava local contra métodos de gravação e relatório sem tokens, chaves, e-mails ou UIDs. As seis contas têm Agenda/Drive registrados sem reconexão requerida ou erro no registro de conexão. Há sincronização de Agenda registrada para Mesa/Esportes/Marketing/Produtos e de Drive para Mesa. Ausência de registro para os demais não comprova falha. A consulta não acessou Calendar/Drive ao vivo e não substitui homologação com os titulares. Evidência mínima ignorada: `artifacts/productivity/google-health-real.json`. Credencial e conteúdo original não foram copiados para o Git ou para a documentação.
 
 ## Página pública de privacidade — 23/12/2026
 

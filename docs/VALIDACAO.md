@@ -1,5 +1,13 @@
 # Verificação da versão inicial
 
+## Contraste durante animações — preparação da publicação de 28/12/2026
+
+O PR #51 foi mesclado em `6876fb2`. O [pipeline da main 52409472841](https://github.com/contatoaaaclp-design/gestao/actions/runs/52409472841) aprovou servidor, build, Worker e regras, mas bloqueou a publicação por contraste insuficiente no toast enquanto sua animação alterava a opacidade. Um teste novo congela a animação em 30% do tempo e executa axe: falhou nos dois perfis antes da correção, com contraste 1,83:1. O comportamento anterior também fazia o toast perder temporariamente a centralização horizontal.
+
+A correção mantém opacidade total durante a entrada de modais/avisos e preserva `translateX(-50%)` no toast. Movimento curto e preferência de movimento reduzido permanecem. **38 testes focados** (feedback e fase 1, desktop/celular) e build aprovados localmente após a correção; a CI repete toda a suíte, agora com **154 E2E**. Nenhum timeout, exclusão ou auditoria foi flexibilizado. A primeira tentativa da main publicou zero alterações.
+
+Antes da mesclagem foi criada cópia JSON privada de 12 quadros e 310 registros, fora do repositório, com acesso local restrito. Não inclui binários nem contas Firebase Auth e representa leitura paginada, sem transação global. O navegador conectado permaneceu indisponível. A homologação autenticada do conector usará uma credencial gerada pela interface do Farol; a conta de serviço não foi usada para simular uma sessão humana ou criar tokens do conector fora do fluxo normal.
+
 ## API 1.4 e produtividade — validação local em 28/12/2026
 
 Implementação na branch `feat/api-productivity-20261228`, baseada em `510eb70`. Escopo, contratos, limites e roteiro real em [API e produtividade](MELHORIAS-API-PRODUTIVIDADE-2026-12-28.md). Inclui prévia/continuação idempotente de lotes com uma gravação por chamada, erros estruturados, busca/contexto e documentos textuais Muse, saúde institucional e pendências Google, horários explícitos, PDF/TXT de atas, visualizações pessoais/compartilhadas, comandos, cartões, painel lateral e até cinco aparelhos Push com preferências/diagnóstico.

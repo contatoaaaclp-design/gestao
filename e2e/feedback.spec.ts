@@ -1,6 +1,22 @@
 import { test, expect, type Page } from "@playwright/test";
 import { seed, demoMembers } from "../src/seed";
 import { mkdir, writeFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+
+test("aviso mantém contraste durante a animação de entrada", async ({ page }) => {
+  await page.goto("/demo");
+  await page.addStyleTag({ content: ".toast { animation-duration:100s!important; animation-timing-function:linear!important; animation-fill-mode:both!important; }" });
+  await page.getByLabel("Status de Definir objetivos do trimestre", { exact: true }).selectOption("Em andamento");
+  const toast = page.locator(".toast");
+  await expect(toast).toBeVisible();
+  await toast.evaluate(async element => {
+    const animation = element.getAnimations()[0];
+    if (!animation) throw Error("A animação de entrada precisa estar ativa neste teste.");
+    await animation.ready; animation.pause(); animation.currentTime = 30000;
+  });
+  const audit = await new AxeBuilder({ page }).analyze();
+  expect(audit.violations.filter(v => ["serious", "critical"].includes(v.impact ?? ""))).toEqual([]);
+});
 
 // Real React components/provider, mocked auth/Firestore transport and API.
 // No institutional data, writes, tokens or billable reads.

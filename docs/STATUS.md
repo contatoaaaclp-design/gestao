@@ -311,3 +311,11 @@ Commit: `7e1d996f929812d0bd042cddc6ce4f383851abfff34c990829753a142d6cc5e7` · pu
 ## Publicação registrada
 
 Commit: `294924deedf2b472e5299c6e5074eada06d7dcf75f26dbb7055bc9478911f521` · publicação: 2026-12-28T04:16:27Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Dependabot consolidado — 28/12/2026
+
+O [PR #35](https://github.com/contatoaaaclp-design/gestao/pull/35), criado a partir da `main` `ed7a967e6dd7`, reúne TypeScript **7.1.2**, `@cloudflare/workers-types` **5.20261217.1** (fixo) e `@types/node` **26.6.12**, sem mudança de código-fonte, comportamento, permissões ou dados de produção. Node permanece na major **24**; tipos 26 não autorizam uso de APIs exclusivas do Node 26. Compatibilidade, lockfile e limites da auditoria de globais constam em [VALIDACAO.md](VALIDACAO.md).
+
+Validação local em Node 24.24.0 e [CI do novo PR](https://github.com/contatoaaaclp-design/gestao/actions/runs/52283938828) aprovadas: **272 unitários/de servidor**, **15 regras/transporte REST em emulador**, **120 E2E desktop/celular**, **38 acessibilidade**, **15 PWA** e **3 exclusões preexistentes por perfil**, além de TypeScript/Vite, dry-run Worker e comparação do artefato na CI. Sem aumento de timeout ou redução de cobertura; não foram necessárias correções de fonte, novos ignores ou flexibilização de tipos.
+
+Após essa CI verde, os PRs **#13, #14 e #15 foram fechados como substituídos pelo #35**, com comentário e evidência em cada um. Nenhum merge ou deploy manual foi executado. A atualização aguarda revisão/merge do PR #35; a produção permanece na publicação registrada acima, e o fluxo normal fará a publicação e o smoke público posterior. A CI repete a verificação ao receber este registro documental.

@@ -337,3 +337,7 @@ Homologação real iniciada com Android/PWA fechado e Configurações em **Ativo
 Sondagem direta com as chaves existentes recebeu 403 “invalid JWT provided”; sondagens posteriores receberam 201, inclusive uma repetição da biblioteca original. Vinícius confirmou recebimento com o app fechado após a sondagem aceita às 09h29min47s. Isso comprova a entrega direta e a exibição no Android, **não a correção do cron**. Não há evidência suficiente para trocar chaves ou atribuir a causa ao assinador.
 
 O envio passa a registrar, no próprio aviso, data, status HTTP, resultado e etapa/classe de falha, sem conteúdo de exceção, JWT, chave ou endpoint. Trata-se de diagnóstico para localizar a divergência no Worker real, mantendo destinatários, texto, cron e três tentativas. **Causa raiz e homologação automática ainda pendentes**. Nenhuma alteração no convite, nas credenciais ou nas permissões. Verificação local inicial: 285 unitários/servidor e TypeScript aprovados; suíte completa será repetida na CI antes de publicar pelo fluxo normal.
+
+## Publicação registrada
+
+Commit: `c4a66573eab3770516b98bb0156845398e0b7d25e7e562a12869145c2b877758` · publicação: 2026-12-28T12:49:02Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

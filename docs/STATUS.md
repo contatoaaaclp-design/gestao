@@ -345,3 +345,7 @@ Diagnóstico publicado pelo [PR #42](https://github.com/contatoaaaclp-design/ges
 No segundo teste exclusivamente automático, proposta `3e64c1…9f3f13` criada às 09h51min25s, o Worker registrou **TypeError na requisição, sem status HTTP**. Reprodução no `workerd` mostrou que `redirect: "error"` exige a flag `fetch_redirect_error`, ausente na configuração publicada. A requisição era rejeitada antes de chegar ao FCM, mesmo com inscrição e destinatário corretos.
 
 Correção mínima: usar **`redirect: "manual"`**, tratando redirecionamento como rejeição HTTP e sem seguir nem enviar autorização a outro destino. Sem alterar VAPID, assinador, convite, destinatários, mensagens ou cron. Duas regressões no runtime real falharam antes da correção e passaram depois: envio 201 para a mesa e recusa de redirecionamento 302 sem segundo host. **287 unitários/servidor em 40 arquivos** aprovados localmente. CI/publicação da correção e teste automático final no Android ainda pendentes neste registro.
+
+## Publicação registrada
+
+Commit: `3fb7315b28a7c5095a1f9fbe4f939643e4490468d08cf1e7040064c78f28fe18` · publicação: 2026-12-28T13:11:51Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

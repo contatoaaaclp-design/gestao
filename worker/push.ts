@@ -90,7 +90,15 @@ export async function flushPush(db: DB) {
       "pending";
   let state = "done";
   const attempts = (queued.pushAttempts ?? 0) + 1;
+  let result = "skipped";
+  let httpStatus: number | null = null;
+  let failureStage: string | null = null;
+  let errorName: string | null = null;
+  let providerError: string | null = null;
+  let providerDate: string | null = null;
+  const attemptedAt = send ? now() : null;
   if (send) {
+    let stage = "payload";
     try {
       const payload = await buildPushPayload(
         {
@@ -108,23 +116,49 @@ export async function flushPush(db: DB) {
           subject: db.env.VAPID_SUBJECT,
         },
       );
+      stage = "request";
       const response = await fetch(subscription.endpoint, {
         ...payload,
         body: payload.body as BodyInit,
         redirect: "error",
         signal: AbortSignal.timeout(10000),
       });
-      if (response.status === 404 || response.status === 410)
+      httpStatus = response.status;
+      const date = response.headers.get("date");
+      if (date && Number.isFinite(Date.parse(date))) providerDate = new Date(date).toISOString();
+      let consumed = false;
+      if (response.status === 404 || response.status === 410) {
         await db.remove(`pushSubscriptions/${queued.userId}`);
-      else if (!response.ok) state = attempts < 3 ? "pending" : "failed";
-      await response.body?.cancel();
-    } catch {
+        result = "subscription-expired";
+      } else if (!response.ok) {
+        state = attempts < 3 ? "pending" : "failed";
+        result = state === "pending" ? "retry" : "failed";
+        failureStage = "provider";
+        const detail = await response.text();
+        consumed = true;
+        providerError = /invalid.*jwt|jwt.*invalid/i.test(detail) ? "invalid-jwt"
+          : /vapid.*mismatch|mismatch.*vapid/i.test(detail) ? "vapid-key-mismatch" : "rejected";
+      } else result = "accepted";
+      if (!consumed) await response.body?.cancel();
+    } catch (error) {
       state = attempts < 3 ? "pending" : "failed";
+      result = state === "pending" ? "retry" : "failed";
+      failureStage = stage;
+      // Never persist exception messages, which may contain JWTs or endpoints.
+      const name = error instanceof Error ? error.name : "Error";
+      errorName = ["DataError", "InvalidCharacterError", "TypeError", "TimeoutError", "AbortError", "NotSupportedError"].includes(name) ? name : "Error";
     }
   }
   await db.set(`notifications/${queued.id}`, {
     ...queued,
     pushState: state,
     pushAttempts: attempts,
+    pushLastAttemptAt: attemptedAt,
+    pushLastResult: result,
+    pushLastHttpStatus: httpStatus,
+    pushLastFailureStage: failureStage,
+    pushLastErrorName: errorName,
+    pushLastProviderError: providerError,
+    pushLastProviderDate: providerDate,
   });
 }

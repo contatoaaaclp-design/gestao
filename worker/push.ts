@@ -120,7 +120,9 @@ export async function flushPush(db: DB) {
       const response = await fetch(subscription.endpoint, {
         ...payload,
         body: payload.body as BodyInit,
-        redirect: "error",
+        // Workers rejects "error" without fetch_redirect_error. Never follow
+        // redirects from a Push endpoint or forward its authorization elsewhere.
+        redirect: "manual",
         signal: AbortSignal.timeout(10000),
       });
       httpStatus = response.status;

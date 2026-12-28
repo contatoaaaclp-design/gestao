@@ -369,3 +369,7 @@ Publicações pelo pipeline normal: diagnóstico #42 às **09h49min02s**, corre�
 A pedido do usuário, o ícone colorido do aviso e os ícones do PWA são preservados. Somente a barra recebe um farol simplificado branco com transparência, fornecido por `badge` em `showNotification`. Fonte vetorial `notification-badge.svg`, exportação PNG 96×96 e script reproduzível separados das artes coloridas existentes. A apresentação final e a cor são decididas pelo Android/navegador.
 
 O PNG entra no cache público e no hash de versão do service worker. É necessário atualizar o app/service worker; a personalização vale para notificações novas. Build TypeScript/Vite, dry-run e 15 PWA (3 exclusões preexistentes por perfil) aprovados localmente, incluindo disponibilidade, dimensões e presença do badge no cache. Arte conferida em 96, 24 e 16 pixels e validada com pixels brancos e fundo transparente. Publicação pela CI e aparência final no Android ainda pendentes neste registro. Nenhuma mudança no envio, mensagem, assinatura, permissão ou ícone colorido.
+
+## Publicação registrada
+
+Commit: `95c934ea7cc7d8f103334a6be4879496e8c82a22a596251ca962ca57df489959` · publicação: 2026-12-28T17:29:01Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

@@ -33,8 +33,12 @@ export async function boardReadRoute(
     );
   }
   const item = await db.get<Item>(`boards/${boardId}/items/${itemId}`);
-  if (!item || item.deleted)
-    throw new HttpError(404, "Item não encontrado ou removido.");
+  if (!item) throw new HttpError(404, "Item não encontrado.");
+  // A direct link to a trashed item returns it (deleted: true) so the screen
+  // can offer restore instead of an indistinguishable not-found error.
+  // History subresources of a trashed item stay unavailable.
+  if (item.deleted && kind)
+    throw new HttpError(404, "Item na lixeira.");
   if (!kind) return json(item);
   return json(
     await db.queryPage(

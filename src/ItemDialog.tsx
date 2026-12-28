@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import type { Board, Item } from "../shared/model";
+import { canEditItem, type Board, type Item } from "../shared/model";
 import { useData } from "./data";
-import { Modal } from "./ui";
+import { Modal, act } from "./ui";
 const ItemDetail = lazy(() =>
   import("./ItemDetail").then((m) => ({ default: m.ItemDetail })),
 );
@@ -15,19 +15,20 @@ export function ItemDialog({
   itemId: string;
   close: () => void;
 }) {
-  const { state, demo, api } = useData();
+  const { state, demo, api, put, member } = useData();
   const returnFocus = useRef(document.activeElement as HTMLElement | null);
   const [remote, setRemote] = useState<Item | null>(null);
   const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  const [restored, setRestored] = useState<Item | null>(null);
   const local = state.items.find(
     (i) => i.boardId === board.id && i.id === itemId,
   );
+  const hasLocal = !!local;
   useEffect(() => {
+    if (demo || hasLocal) return;
     const controller = new AbortController();
-    setRemote(null);
-    setError("");
-    if (demo || local) return;
+    // One fetch per direct link: a trashed or missing item is a stable final
+    // state, never a retry loop.
     api<Item>(`/boards/${board.id}/items/${itemId}`, {
       signal: controller.signal,
     })
@@ -41,9 +42,9 @@ export function ItemDialog({
           );
       });
     return () => controller.abort();
-  }, [board.id, itemId, demo, api, attempt, !!local]);
-  const item = local ?? (remote?.id === itemId ? remote : null);
-  if (!error && item && !item.deleted)
+  }, [board.id, itemId, demo, api, hasLocal]);
+  const item = restored ?? local ?? (remote?.id === itemId ? remote : null);
+  if (item && !item.deleted)
     return (
       <Suspense fallback={<p role="status">Abrindo item…</p>}>
         <ItemDetail
@@ -55,6 +56,7 @@ export function ItemDialog({
         />
       </Suspense>
     );
+  const canRestore = !!item && !!member && canEditItem(board, item, member);
   return (
     <Modal
       title="Detalhes do item"
@@ -62,14 +64,42 @@ export function ItemDialog({
       returnFocus={returnFocus.current}
     >
       <div className="modal-body">
-        {error || (demo && !item) || item?.deleted ? (
+        {item?.deleted ? (
           <>
-            <p role="alert">{error || "Item não encontrado ou removido."}</p>
-            {!demo && (
-              <button onClick={() => setAttempt((n) => n + 1)}>
-                Tentar novamente
+            <p role="alert">
+              Este item está na lixeira: “{item.name}”. Ele não aparece no
+              quadro até ser restaurado.
+            </p>
+            {canRestore ? (
+              <button
+                className="primary"
+                onClick={() =>
+                  act(async () => {
+                    const next = {
+                      ...item,
+                      deleted: false,
+                      archived: false,
+                      updatedAt: new Date().toISOString(),
+                    };
+                    await put("items", next);
+                    setRestored(next);
+                  }, "Item restaurado.")
+                }
+              >
+                Restaurar item
               </button>
-            )}
+            ) : (
+              <p className="hint">
+                Sua diretoria não pode restaurar este item; peça à diretoria
+                responsável ou à mesa.
+              </p>
+            )}{" "}
+            <button onClick={close}>Voltar ao quadro</button>
+          </>
+        ) : error || demo ? (
+          <>
+            <p role="alert">{error || "Item não encontrado."}</p>
+            <button onClick={close}>Voltar ao quadro</button>
           </>
         ) : (
           <p role="status">Carregando item…</p>

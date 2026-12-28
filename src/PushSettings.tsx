@@ -1,8 +1,10 @@
 import { usePush } from "./DevicePush";
 import { useData } from "./data";
+import { useEffect } from "react";
 export function PushSettings() {
   const push = usePush();
   const { demo } = useData();
+  useEffect(() => { push.refresh(); }, [push.refresh]);
   if (demo) return null;
   return <section className="push-settings" aria-labelledby="push-settings-title">
     <h2 id="push-settings-title">Notificações neste aparelho</h2>

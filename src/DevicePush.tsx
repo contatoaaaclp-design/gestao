@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell } from "lucide-react";
 import { useData } from "./data";
 import { claimPushInvitation } from "./push-invitation";
@@ -18,10 +18,16 @@ function useDevicePush() {
   const [invitation, setInvitation] = useState(false);
   const registration = useRef<ServiceWorkerRegistration | null>(null);
   const locked = useRef(false);
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => {
+    if (!locked.current) setRevision(value => value + 1);
+  }, []);
 
   useEffect(() => {
     if (!supported) return;
     let cancelled = false;
+    setReady(false);
+    setActive(false);
     void (async () => {
       try {
         const [settings, worker] = await Promise.all([
@@ -31,6 +37,7 @@ function useDevicePush() {
         if (cancelled) return;
         registration.current = worker;
         setConfig(settings);
+        setError("");
         setPermission(Notification.permission);
         setActive(Notification.permission === "granted" && !!subscription && settings.registeredEndpoint === subscription.endpoint);
         setReady(true);
@@ -41,10 +48,14 @@ function useDevicePush() {
         }
       }
     })();
-    const refreshPermission = () => setPermission(Notification.permission);
+    const refreshPermission = () => {
+      setPermission(Notification.permission);
+      // A permission dialog may refocus the app while activation is in flight.
+      if (!locked.current) refresh();
+    };
     window.addEventListener("focus", refreshPermission);
     return () => { cancelled = true; window.removeEventListener("focus", refreshPermission); };
-  }, [supported]);
+  }, [supported, revision, refresh]);
 
   useEffect(() => {
     if (ready && config?.enabled && permission === "default" && !active && registration.current) {
@@ -69,8 +80,14 @@ function useDevicePush() {
       }
       const raw = atob(config.publicKey.replaceAll("-", "+").replaceAll("_", "/"));
       const key = Uint8Array.from(raw, char => char.charCodeAt(0));
-      const subscription = (await registration.current.pushManager.getSubscription()) ??
-        await registration.current.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      let subscription = await registration.current.pushManager.getSubscription();
+      // A local endpoint missing from the server may have been removed after
+      // 404/410. Renew it on this explicit activation instead of restoring it.
+      if (subscription && config.registeredEndpoint !== subscription.endpoint) {
+        await subscription.unsubscribe();
+        subscription = null;
+      }
+      subscription ??= await registration.current.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       await api("/push", { method: "POST", body: JSON.stringify(subscription.toJSON()) });
       setActive(true); setInvitation(false);
       setMessage("Notificações ativas neste aparelho.");
@@ -93,7 +110,7 @@ function useDevicePush() {
   }
   return { supported, ready, enabled: !!config?.enabled, permission,
     active: active && permission === "granted", busy, error, message, invitation,
-    activate, deactivate, dismiss: () => setInvitation(false) };
+    activate, deactivate, refresh, dismiss: () => setInvitation(false) };
 }
 const PushContext = createContext<ReturnType<typeof useDevicePush> | null>(null);
 export function DevicePushProvider({ children }: { children: ReactNode }) {

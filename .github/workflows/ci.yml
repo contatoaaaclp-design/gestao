@@ -135,4 +135,4 @@ jobs:
           git commit -m "docs: registrar publicação $GITHUB_SHA"
           gh auth setup-git
           git push origin "HEAD:$release_branch"
-          gh pr create --base main --head "$release_branch" --title "docs: registrar publicação ${GITHUB_SHA:0:7}" --body-file docs/STATUS.md
+          gh pr create --base main --head "$release_branch" --title "docs: registrar publicação ${GITHUB_SHA:0:7}" --body "Registra a publicação do commit $GITHUB_SHA em docs/STATUS.md. Pipeline: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. A validação funcional pendente permanece registrada no documento."

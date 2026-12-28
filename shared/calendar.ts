@@ -16,6 +16,8 @@ export function calendarDepartment(board: Board, item: Pick<Item, "department" |
   if (board.accessPolicy === "mesa" || /(?:^|-)(atas|financeiro)(?:-|$)/i.test(board.id)) return "Mesa";
   if (board.accessPolicy === "department") return directorates.includes(board.department ?? "") ? board.department! : "Mesa";
   if (ownerDepartment === "Mesa") return "Mesa";
+  // A confirmed transfer changes the owning department even when the person stays.
+  if (directorates.includes(item.department ?? "")) return item.department!;
   if (directorates.includes(ownerDepartment)) return ownerDepartment;
   return directorates.includes(item.department ?? "") ? item.department! : "Mesa";
 }

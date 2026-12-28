@@ -9,6 +9,7 @@ import { proposalExpired } from "./proposal-notifications";
 import { proposalSignals } from "./inbox-signals";
 import { calendarFingerprint } from "./google";
 import { calendarSyncStatus } from "../shared/calendar";
+import { isDepartmentTransfer } from "../shared/department-transfer";
 
 export const proposalVisible = (actor: Actor, board: Board, p: Proposal) => actor.member.role === "admin" ||
   p.userId === actor.uid || (p.department || p.payload.department || board.department) === actor.member.department;
@@ -35,9 +36,10 @@ export async function presentItems(db: DB, actor: Actor, board: Board, items: It
     calendarSync: calendarSyncStatus(item, item.googleCalendar?.fingerprint === await calendarFingerprint(item)),
   })));
 }
-export async function validateProposalPayload(db: DB, actor: Actor, board: Board, payload: Record<string, unknown>) {
+export async function validateProposalPayload(db: DB, actor: Actor, board: Board, payload: Record<string, unknown>, original?: Item | null, action?: Proposal["action"]) {
   if (payload.group !== undefined && !board.groups.includes(String(payload.group))) throw new HttpError(400, "Grupo inválido. Consulte os grupos deste quadro.");
-  if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department) throw new HttpError(403, "A proposta deve permanecer na sua diretoria.");
+  if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department &&
+    !(original?.department === actor.member.department && isDepartmentTransfer(board, action!, payload, original))) throw new HttpError(403, "Para transferir uma demanda da sua diretoria, proponha somente a troca de diretoria para o destino confirmar.");
   if (payload.responsiblePerson && !payload.owner) {
     const people = await boardPeople(db, actor, board);
     const matches = people.filter(p => p.name === payload.responsiblePerson);
@@ -70,8 +72,8 @@ export async function editProposal(request: Request, db: DB, actor: Actor, propo
   const { payload: patch } = z.object({ payload: z.record(z.string(), z.unknown()) }).strict().parse(raw);
   if (!["create", "update"].includes(p.action)) throw new HttpError(400, "Edição disponível para propostas de criação ou atualização de item.");
   const payload = museInputForBoard(board, p.action === "update").parse({ ...p.payload, ...patch });
-  await validateProposalPayload(db, actor, board, payload);
   const original = p.action === "update" ? await db.get<Item>(`boards/${board.id}/items/${p.itemId}`) : null;
+  await validateProposalPayload(db, actor, board, payload, original, p.action);
   itemWrite(actor, board, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? p.department ?? board.department ?? "") });
   if (p.action === "update" && (!original || original.deleted || original.archived)) throw new HttpError(404, "Item indisponível.");
   const updated = { ...p, payload, department: String(payload.department ?? p.department ?? board.department ?? ""), after: { ...payload, ...(payload.values ? { values: { ...(original?.values ?? {}), ...payload.values } } : {}) },

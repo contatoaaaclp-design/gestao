@@ -108,6 +108,7 @@ export function openapi(origin: string) {
         post: {
           operationId: "proposeChange",
           summary: "Propor alteração para confirmação no Farol em até sete dias",
+          description: "Em quadros compartilhados, a diretoria de origem pode propor update com payload contendo somente department de outra diretoria. O destino confirma ou recusa no Farol; até a confirmação, o item permanece na origem. Alterações de outros campos continuam restritas à diretoria atual. Atas e Financeiro permanecem restritos à mesa.",
           security,
           requestBody: {
             required: true,

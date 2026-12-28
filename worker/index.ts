@@ -76,6 +76,7 @@ import { recurrenceRoute, scanRecurrences } from "./recurrence";
 import { navigationRoute } from "./navigation";
 import { proposalNoticeWrites, scanProposalExpiry, proposalExpired } from "./proposal-notifications";
 import { departmentAccounts } from "../shared/marine";
+import { proposeTransfer } from "./department-transfer";
 const json = (value: unknown, status = 200) =>
   Response.json(value, {
     status,
@@ -413,6 +414,8 @@ export async function route(request: Request, env: Env): Promise<Response> {
   }
   if (/^\/integrations\/google\/(activity|tickets|tickets\/sync|send|events)$/.test(path)) throw new HttpError(409, "Use as ações de Agenda e Drive no item. Gmail não faz parte desta conexão.");
   const googleResponse = await googleRoute(request, db, actor, path);
+  const transferRoute = path.match(/^\/boards\/([\w-]+)\/items\/([\w-]+)\/transfer$/);
+  if (transferRoute && request.method === "POST") return json(await proposeTransfer(db, actor, transferRoute[1], transferRoute[2], await body(request)), 201);
   if (googleResponse) return googleResponse;
   if (path === "/integrations/github/sync" && method === "POST") {
     const input = z
@@ -718,9 +721,7 @@ async function connector(
       if (input.itemId) throw new HttpError(400, "Renomeação não recebe item.");
       boardWrite(actor, targetBoard); validateGroupRename(targetBoard, payload as any);
     } else itemWrite(actor, targetBoard, original ?? { owner: String(payload.owner ?? ""), department: String(payload.department ?? targetBoard.department ?? "") });
-    if (actor.member.role !== "admin" && payload.department !== undefined && payload.department !== actor.member.department)
-      throw new HttpError(403, "A proposta deve permanecer na sua diretoria.");
-    if (["create", "update"].includes(input.action)) await validateProposalPayload(db, actor, targetBoard, payload);
+    if (["create", "update"].includes(input.action)) await validateProposalPayload(db, actor, targetBoard, payload, original, input.action);
     await rateLimit(db, actor.uid + "proposals", 30);
     const p = {
       ...input,

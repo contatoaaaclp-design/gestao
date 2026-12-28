@@ -808,7 +808,7 @@ function Workspace() {
           ))}
           {state.proposals.length > 0 && (
             <p>
-              {state.proposals.length} ação(ões) do Muse aguardando sua
+              {state.proposals.length} proposta(s) aguardando sua
               confirmação.
             </p>
           )}
@@ -1027,7 +1027,7 @@ function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) 
       {editing && <ProposalEditor proposal={editing} close={() => setEditing(null)} />}
       {state.proposals.map((p) => (
         <article className="proposal" key={p.id} id={`proposal-${p.id}`}>
-          <span className="tag">MUSE · AGUARDA CONFIRMAÇÃO</span>
+          <span className="tag">{p.source === "farol" ? "TRANSFERÊNCIA" : "MUSE"} · AGUARDA CONFIRMAÇÃO</span>
           <h3>
             {p.action === "create"
               ? "Criar tarefa"
@@ -1114,7 +1114,7 @@ function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) 
             >
               Confirmar alteração
             </button>
-            {["create", "update"].includes(p.action) && <button className="secondary" disabled={demo} onClick={() => setEditing(p)}>Editar proposta</button>}
+            {["create", "update"].includes(p.action) && p.source !== "farol" && <button className="secondary" disabled={demo} onClick={() => setEditing(p)}>Editar proposta</button>}
             <button
               className="secondary"
               onClick={() =>

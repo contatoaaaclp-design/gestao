@@ -184,6 +184,7 @@ export type Member = {
 };
 export type Team = { id: string; name: string; memberIds: string[] };
 export type Proposal = {
+  source?: "farol";
   expiryReminderAt?: string;
   requestFingerprint?: string;
   updatedAt?: string;
@@ -333,7 +334,8 @@ export function canEditItem(board: Board, item: Pick<Item, "owner" | "department
   if (board.readOnly) return false;
   if (!member.active || !canAccess(board, member.id, member.role, member.teamIds)) return false;
   if (member.role === "admin") return true;
-  if (board.accessPolicy === "shared") return !!memberDepartment(member) && (item.department === memberDepartment(member) || item.owner === member.id);
+  if (board.accessPolicy === "shared") return !!memberDepartment(member) &&
+    (item.department ? item.department === memberDepartment(member) : item.owner === member.id);
   return canEditBoard(board, member);
 }
 export function dependsOnCycle(

@@ -30,6 +30,7 @@ import {
   canReviewProposal,
 } from "../shared/model";
 import { expireProposal, proposalExpired } from "./proposal-notifications";
+import { isDepartmentTransfer } from "../shared/department-transfer";
 export const boardInput = z.object({
   accessPolicy: z.enum(["shared", "department", "mesa"]).optional(),
   department: z.string().max(50).optional(),
@@ -178,10 +179,16 @@ export async function saveItem(
   const previous = version?.data;
   if (createOnly && previous) throw new HttpError(409, "Já existe um item com o identificador desta proposta. Confira o quadro antes de tentar novamente.");
   if(previous?.managedRecord)throw new HttpError(403,"Use o painel deste registro para preservar seus controles e histórico.");
-  itemWrite(actor, board, previous ?? { owner: input.owner ?? "", department: input.department ?? board.department ?? "" });
-  if (actor.member.role !== "admin" && board.accessPolicy) {
+  const transferReview = previous && proposalWrites.some(w => {
+    const p = w.data as Proposal;
+    return w.path === `proposals/${p.id}` && p.state === "approved" && p.boardId === board.id && p.itemId === itemId &&
+      p.reviewedBy === actor.uid && p.payload.department === actor.member.department && input.department === p.payload.department &&
+      isDepartmentTransfer(board, p.action, p.payload, previous);
+  });
+  if (!transferReview) itemWrite(actor, board, previous ?? { owner: input.owner ?? "", department: input.department ?? board.department ?? "" });
+  if (!transferReview && actor.member.role !== "admin" && board.accessPolicy) {
     if (input.department !== undefined && input.department !== previous?.department && input.department !== actor.member.department)
-      throw new HttpError(403, "Uma diretoria não pode reatribuir demandas para outra diretoria.");
+      throw new HttpError(403, "Proponha a transferência para a diretoria de destino confirmar na caixa de entrada.");
   }
   if (expectedUpdatedAt && previous?.updatedAt !== expectedUpdatedAt)
     throw new HttpError(
@@ -219,7 +226,7 @@ export async function saveItem(
     const member = await db.get<Member>(`members/${item.owner}`);
     if (!member?.active) throw new HttpError(400, "Responsável inválido.");
     if (board.accessPolicy) item.responsiblePerson = member.name;
-    if (board.accessPolicy && (!input.department || (previous && input.owner !== previous.owner)) && board.accessPolicy === "shared" && member.department)
+    if (board.accessPolicy && ((!input.department && !previous?.department) || (previous && input.owner !== undefined && input.owner !== previous.owner)) && board.accessPolicy === "shared" && member.department)
       item.department = member.department;
     if (actor.member.role !== "admin" && board.accessPolicy === "shared" && item.owner !== previous?.owner && member.department !== actor.member.department)
       throw new HttpError(403, "A mesa atribui responsáveis de outras diretorias.");
@@ -695,7 +702,8 @@ export async function approveProposal(
   const token = tokenId
     ? await db.get<any>(`connectorTokens/${tokenId}`)
     : null;
-  if (approve && (!token || !credentialActive(token) || !token.scopes?.includes("propose")))
+  const sessionTransfer = p.data.source === "farol" && !tokenId && isDepartmentTransfer(reviewBoard, p.data.action, p.data.payload);
+  if (approve && !sessionTransfer && (!token || !credentialActive(token) || !token.scopes?.includes("propose")))
     throw new HttpError(
       403,
       "A credencial que criou esta proposta foi revogada ou expirou.",
@@ -703,21 +711,28 @@ export async function approveProposal(
   if (approve) {
     const proposer = await db.get<Member>(`members/${p.data.userId}`);
     if (!proposer?.active) throw new HttpError(403, "Acesso de origem revogado.");
-    const originActor: Actor = { uid: proposer.id, member: proposer, connector: true, scopes: token.scopes ?? [], boardIds: token.boardIds ?? [], boardScope: token.boardScope ?? "selected", tokenId };
+    const originActor: Actor = { uid: proposer.id, member: proposer, connector: !sessionTransfer, scopes: token?.scopes ?? [], boardIds: token?.boardIds ?? [], boardScope: token?.boardScope ?? "selected", tokenId };
     const sourceBoard = await boardAccess(db, originActor, p.data.boardId);
-    if (["create", "update"].includes(p.data.action)) await validateProposalPayload(db, originActor, sourceBoard, p.data.payload);
     if (p.data.action === "rename_group") boardWrite(originActor, sourceBoard);
     else {
       const sourceItem = p.data.action === "create" ? { owner: String(p.data.payload.owner ?? ""), department: String(p.data.payload.department ?? sourceBoard.department ?? "") } : await db.get<Item>(`boards/${sourceBoard.id}/items/${p.data.itemId}`);
       if (!sourceItem) throw new HttpError(404, "Item de origem não encontrado.");
       itemWrite(originActor, sourceBoard, sourceItem);
+      if (["create", "update"].includes(p.data.action)) await validateProposalPayload(db, originActor, sourceBoard, p.data.payload, p.data.action === "update" ? sourceItem as Item : null, p.data.action);
     }
   }
   if (approve && p.data.action === "create" && !allowDuplicate) {
     const warning = await duplicateWarning(db, reviewBoard, p.data.payload);
     if (warning.count) throw new HttpError(409, "Há demanda aberta semelhante. Confira o quadro e confirme conscientemente com allowDuplicate=true.");
   }
-  const signals = await proposalSignals(db, reviewBoard, p.data.userId, p.data.department ?? String(p.data.payload?.department ?? ""));
+  const signals: ProposalWrite[] = await proposalSignals(db, reviewBoard, p.data.userId, p.data.department ?? String(p.data.payload?.department ?? ""));
+  if (isDepartmentTransfer(reviewBoard, p.data.action, p.data.payload)) {
+    const noticeId = `transfer-${p.data.id}-${approve ? "approved" : "rejected"}`;
+    signals.push(inboxSignal(p.data.userId));
+    // Resolution notices remain visible after the pending proposal leaves the inbox.
+    signals.push({ path: `notifications/${noticeId}`, data: { id: noticeId, userId: p.data.userId, boardId: reviewBoard.id,
+      text: `Transferência de ${p.data.itemName || "demanda"} para ${p.data.payload.department} ${approve ? "confirmada" : "recusada"}.`, read: false, createdAt: now() } });
+  }
   if (!approve) {
     await db.commit([
       {
@@ -745,6 +760,9 @@ export async function approveProposal(
     const previous = ["update", "archive"].includes(proposal.action)
       ? await db.get<Item>(`boards/${board.id}/items/${proposal.itemId}`) : null;
     if (["update", "archive"].includes(proposal.action) && (!previous || previous.deleted || previous.archived)) throw new HttpError(404, "Item não encontrado ou arquivado.");
+    if (actor.member.role !== "admin" && previous && reviewBoard.accessPolicy === "shared" && previous.department !== actor.member.department &&
+      !(proposal.payload.department === actor.member.department && isDepartmentTransfer(board, proposal.action, proposal.payload, previous)))
+      throw new HttpError(403, "Você só pode aceitar demandas de outra diretoria quando a proposta altera somente a diretoria.");
     appliedItem = await saveItem(db, actor, board, proposal.itemId, {
       ...previous, ...proposal.payload,
       ...(proposal.action === "archive" ? { archived: true } : {}),

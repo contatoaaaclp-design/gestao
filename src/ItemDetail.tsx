@@ -52,6 +52,7 @@ export function ItemDetail({
     readDraft(draftStorage(), storageKey, item),
   );
   const [draft, setDraft] = useState(restored?.dirty ? restored.draft : item),
+    [transferDepartment, setTransferDepartment] = useState(""),
     [text, setText] = useState(restored?.text ?? ""),
     [tab, setTab] = useState("updates"),
     [busy, setBusy] = useState(false),
@@ -233,6 +234,7 @@ export function ItemDetail({
               Diretoria
               <select
                 aria-label="Diretoria"
+                disabled={member?.role !== "admin"}
                 value={draft.department ?? ""}
                 onChange={(e) => patch({ department: e.target.value })}
               >
@@ -243,6 +245,21 @@ export function ItemDetail({
               </select>
             </label>
           )}
+          {board.accessPolicy === "shared" && member && member.role !== "admin" && item.department === member.department && canEditItem(board, item, member) && <div>
+            <p>Proponha a transferência para a diretoria de destino confirmar na caixa de entrada. A demanda permanece aqui até a confirmação.</p>
+            <label>Diretoria de destino<select aria-label="Diretoria de destino" value={transferDepartment} onChange={e => setTransferDepartment(e.target.value)}>
+              <option value="">Selecione a diretoria</option>
+              {departments.filter(d => d !== "Mesa" && d !== item.department).map(d => <option key={d}>{d}</option>)}
+            </select></label>
+            <button className="secondary" disabled={demo || busy || !transferDepartment || dirty} onClick={() => act(async () => {
+              setBusy(true);
+              try {
+                await api(`/boards/${board.id}/items/${item.id}/transfer`, { method: "POST", body: JSON.stringify({ department: transferDepartment, sourceUpdatedAt: item.updatedAt }) });
+                setTransferDepartment("");
+              } finally { setBusy(false); }
+            }, "Transferência proposta. Aguarde a decisão da diretoria de destino.")}>Propor transferência</button>
+            {dirty && <p>Salve as alterações antes de propor a transferência.</p>}
+          </div>}
           {board.accessPolicy && ["Bloqueado", "Parado"].includes(draft.status) && <>
             <label>Motivo do bloqueio<input value={draft.blockedReason ?? ""} maxLength={2000} onChange={e => patch({ blockedReason: e.target.value })} /></label>
             <label>Próximo passo<input value={draft.nextStep ?? ""} maxLength={2000} onChange={e => patch({ nextStep: e.target.value })} /></label>

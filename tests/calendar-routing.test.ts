@@ -3,7 +3,7 @@ import { googleFixture } from "./google-fixture";
 import { departmentAccounts } from "../shared/marine";
 import { calendarDepartment } from "../shared/calendar";
 import { googleRoute, scanGoogleCalendar } from "../worker/google";
-import { approveProposal } from "../worker/operations";
+import { approveProposal, saveItem } from "../worker/operations";
 import { newItem, type Member } from "../shared/model";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -60,7 +60,7 @@ it("refresh revogado na diretoria faz fallback à mesa antes de remover qualquer
 });
 it("mudar a pessoa migra para sua nova diretoria e remove o evento antigo antes de criar", async () => {
   const f = await fixture(); await f.call(); const oldId = f.current().googleCalendar.eventId;
-  f.records.set(f.itemPath, { ...f.current(), owner: "events" });
+  await saveItem(f.db, f.actor, f.board, f.item.id, { ...f.current(), owner: "events" });
   await scanGoogleCalendar(f.db, f.board, f.current());
   expect(f.current().googleCalendar).toMatchObject({ actualDepartment: "Eventos", userId: "events" });
   expect(f.events.size).toBe(1); expect(f.events.has(oldId)).toBe(false);
@@ -75,7 +75,7 @@ it("atribuir à própria mesa prevalece sobre a diretoria antiga do item", async
 });
 it("falha ao remover o evento anterior bloqueia a criação da cópia e permite retomar", async () => {
   const f = await fixture(); await f.call(); const oldId = f.current().googleCalendar.eventId;
-  f.records.set(f.itemPath, { ...f.current(), owner: "events" });
+  f.records.set(f.itemPath, { ...f.current(), owner: "events", department: "Eventos" });
   vi.stubGlobal("fetch", async (u: any, init: any) => init?.method === "DELETE" && String(u).includes("calendar/") ? new Response(null, { status: 503 }) : f.mockFetch(u, init));
   await scanGoogleCalendar(f.db, f.board, f.current());
   expect(f.current().googleCalendar).toMatchObject({ syncState: "error", previous: { eventId: oldId }, error: expect.any(String) });
@@ -84,7 +84,7 @@ it("falha ao remover o evento anterior bloqueia a criação da cópia e permite 
   expect(f.events.size).toBe(1); expect(f.events.has(oldId)).toBe(false); expect(f.current().googleCalendar.actualDepartment).toBe("Eventos");
 });
 it("resposta perdida depois de excluir preserva a migração e repetir não duplica", async () => {
-  const f = await fixture(); await f.call(); f.records.set(f.itemPath, { ...f.current(), owner: "events" });
+  const f = await fixture(); await f.call(); f.records.set(f.itemPath, { ...f.current(), owner: "events", department: "Eventos" });
   let fail = true;
   vi.stubGlobal("fetch", async (u: any, init: any) => {
     const response = await f.mockFetch(u, init);
@@ -104,7 +104,7 @@ it("resposta perdida na criação reutiliza o ID, mesmo se a atribuição mudar 
   });
   await expect(f.call()).rejects.toThrow(); const oldId = f.current().googleCalendar.eventId;
   expect(f.events.has(oldId)).toBe(true);
-  f.records.set(f.itemPath, { ...f.current(), owner: "events" }); await f.call();
+  f.records.set(f.itemPath, { ...f.current(), owner: "events", department: "Eventos" }); await f.call();
   expect(f.events.size).toBe(1); expect(f.events.has(oldId)).toBe(false); expect(f.current().googleCalendar.actualDepartment).toBe("Eventos");
 });
 it("não cria evento nem oculta a falha se mesa e diretoria não tiverem conexão", async () => {
@@ -133,7 +133,8 @@ it("troca de responsável durante o envio interrompe a criação antiga e retoma
     return f.mockFetch(u, init);
   });
   const first = f.call(); await beginning;
-  await f.db.patch(f.itemPath, { owner: "events" }); release();
+  // Simulate the atomic owner + department update performed by saveItem.
+  await f.db.patch(f.itemPath, { owner: "events", department: "Eventos" }); release();
   await expect(first).rejects.toMatchObject({ status: 409 }); expect(f.events.size).toBe(0);
   await scanGoogleCalendar(f.db, f.board, f.current());
   expect(f.current().googleCalendar.actualDepartment).toBe("Eventos"); expect(f.events.size).toBe(1);

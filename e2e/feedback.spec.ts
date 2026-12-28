@@ -4,13 +4,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 // Real React components/provider, mocked auth/Firestore transport and API.
 // No institutional data, writes, tokens or billable reads.
-async function harness(page: Page) {
+async function harness(page: Page, transfer = false) {
   page.on("pageerror", error => console.error("harness page error:", error.message));
   const fixture = seed();
   const board = fixture.boards[0], item = fixture.items.find(i => i.boardId === board.id)!;
+  if (transfer) { board.accessPolicy = "shared"; board.department = ""; item.department = "Marketing"; item.owner = ""; }
   await page.addInitScript(({ board, item, member }) => {
     (window as any).feedbackFixture = { board, item, member, subscriptions: [], delivered: 0 };
-  }, { board, item, member: demoMembers[0] });
+  }, { board, item, member: transfer ? { ...demoMembers[0], role: "member", department: "Marketing" } : demoMembers[0] });
   await page.route(/\/firebase_auth\.js/, route => route.fulfill({ contentType: "text/javascript", body: `
     const user={uid:'demo',getIdToken:async()=> 'local-test'};
     export const getAuth=()=>({currentUser:user}); export class GoogleAuthProvider {}
@@ -78,6 +79,22 @@ async function harness(page: Page) {
   await expect(page.getByLabel("Status atual")).toBeVisible();
   return { board, item, requests };
 }
+
+test("origem propõe transferência pela tela sem salvar alteração direta", async ({ page }) => {
+  const { board, item, requests } = await harness(page, true);
+  let payload: any;
+  await page.route(`**/api/v1/boards/${board.id}/items/${item.id}/transfer`, async route => {
+    payload = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: { state: "pending" } });
+  });
+  await page.getByRole("button", { name: "Abrir item", exact: true }).click();
+  await expect(page.getByLabel("Diretoria", { exact: true })).toBeDisabled();
+  await page.getByLabel("Diretoria de destino", { exact: true }).selectOption("Produtos");
+  await page.getByRole("button", { name: "Propor transferência", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Transferência proposta" })).toBeVisible();
+  expect(payload).toEqual({ department: "Produtos", sourceUpdatedAt: item.updatedAt });
+  expect(requests).not.toContain(`PUT /boards/${board.id}/items/${item.id}`);
+});
 
 test("status dá feedback imediato, bloqueia duplicação e reverte falha sem reler quadro", async ({ page }) => {
   const { board, item, requests } = await harness(page);

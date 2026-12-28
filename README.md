@@ -198,6 +198,8 @@ Troca de gestão (item 5): checklist administrativo retomável em Configuraçõe
 
 Notificações (item 6): propostas avisam revisores, expiram em sete dias e registram rejeição; todos os quadros Marine têm lembretes em D−3/D/D+1. Web Push opcional em Configurações, mediante chaves institucionais; [configuração e limites](docs/NOTIFICACOES.md).
 
+Reatribuição entre diretorias: em quadros compartilhados, a origem usa **Propor transferência** nos detalhes do item ou envia uma proposta Muse `update` com apenas `payload: { department: "Produtos" }` (substitua pelo destino). O destino confirma ou recusa na caixa em até sete dias; até confirmar, a demanda e o evento permanecem na origem. A decisão avisa quem propôs. A mesa também pode confirmar, recusar e reatribuir diretamente. Propostas com outros campos não habilitam edição de demandas alheias. A diretoria explícita prevalece sobre o responsável antigo para permissões e Agenda; Atas e Financeiro continuam na mesa.
+
 Financeiro (item 7): registro exclusivo da mesa com entradas/saídas em centavos, saldo, totais do mês, filtros e CSV; comprovantes por link HTTPS. Lançamentos integram backup e restauração. O conector continua exigindo autorização explícita do quadro.
 
 Deploy (item 8): CI publica apenas pushes em main depois das suítes, pelo ambiente production e segredos Cloudflare. Sobre mostra commit/data da publicação (ou build local identificado); publicação concluída gera registro de STATUS em PR. [Configuração institucional e comandos manuais](docs/DEPLOY.md).

@@ -534,3 +534,31 @@ it.each(["group", "collision"])("não fecha proposta nem sobrescreve dados com d
   expect(records.get(`proposals/${proposal.id}`).state).toBe("pending");
   if (kind === "collision") expect(records.get(itemPath).name).toBe("Já existente");
 });
+
+it("conector da origem propõe somente department e destino confirma sem permissões extras", async () => {
+  const shared = { ...board, accessPolicy: "shared", visibility: "team", department: "" };
+  records.set(`boards/${board.id}`, shared);
+  const marketing = { ...member, role: "member", department: "Marketing" };
+  const products = { ...member, id: "produtos", role: "member", department: "Produtos" } as Member;
+  records.set("members/mesa", marketing); records.set("members/produtos", products);
+  records.get(`connectorTokens/${tokenId}`).scopes = ["read", "propose"];
+  const original = { ...newItem(board.id, "Campanha", "Novos"), id: "transfer", department: "Marketing" };
+  records.set(`boards/${board.id}/items/transfer`, original);
+  const input = { boardId: board.id, itemId: original.id, action: "update", idempotencyKey: "transfer-connector", payload: { department: "Produtos" } };
+  const p = await (await call("/connector/proposals", "POST", input)).json() as any;
+  expect(p.state).toBe("pending");
+  expect(records.get(`boards/${board.id}/items/transfer`)).toEqual(original);
+  await expect(call("/connector/proposals", "POST", { ...input, idempotencyKey: "mixed-transfer", payload: { department: "Produtos", name: "Extra" } })).rejects.toMatchObject({ status: 403 });
+  await approveProposal(db, { ...session, uid: products.id, member: products }, p.id, true);
+  expect(records.get(`boards/${board.id}/items/transfer`)).toMatchObject({ department: "Produtos", name: original.name });
+  records.set(`boards/${board.id}/items/screen-transfer`, { ...original, id: "screen-transfer" });
+  const screen = await route(new Request(`https://farol.test/api/v1/boards/${board.id}/items/screen-transfer/transfer`, {
+    method: "POST", headers: { Authorization: "Bearer firebase-session", "Content-Type": "application/json" },
+    body: JSON.stringify({ department: "Produtos", sourceUpdatedAt: original.updatedAt }),
+  }), env);
+  expect(screen.status).toBe(201);
+  const screenProposal = await screen.json() as any;
+  expect(screenProposal).toMatchObject({ source: "farol", state: "pending", payload: { department: "Produtos" } });
+  await approveProposal(db, { ...session, uid: products.id, member: products }, screenProposal.id, false);
+  expect(records.get(`boards/${board.id}/items/screen-transfer`).department).toBe("Marketing");
+});

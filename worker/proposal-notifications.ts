@@ -12,7 +12,7 @@ export const proposalExpired = (p: Pick<Proposal, "state" | "createdAt">) =>
 export async function proposalNoticeWrites(
   db: DB,
   board: Board,
-  p: Pick<Proposal, "id" | "userId"> & Partial<Pick<Proposal,"itemId"|"itemName"|"department">>,
+  p: Pick<Proposal, "id" | "userId"> & Partial<Pick<Proposal,"itemId"|"itemName"|"department"|"source">>,
   expired = false,
   expiring = false,
 ) {
@@ -31,7 +31,7 @@ export async function proposalNoticeWrites(
           proposalEvent: expired ? "expired" : expiring ? "expiring" : "pending",
           text: expired
             ? "Proposta Muse expirada após sete dias."
-            : expiring ? "Proposta Muse expira em até um dia. Revise antes do fim da validade." : "Nova proposta Muse aguardando sua confirmação.",
+            : expiring ? "Proposta expira em até um dia. Revise antes do fim da validade." : p.source === "farol" ? "Nova proposta de transferência aguardando sua confirmação." : "Nova proposta Muse aguardando sua confirmação.",
           read: false,
           createdAt: now(),
           pushState: "pending",

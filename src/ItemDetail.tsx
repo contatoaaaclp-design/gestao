@@ -1,4 +1,5 @@
 import { GoogleItemActions } from "./GoogleItemActions";
+import { EventTimeFields } from "./EventTimeFields";
 import { ColumnValue } from "./ColumnValue";
 import { MeetingReview } from "./MeetingReview";
 import {
@@ -40,11 +41,13 @@ export function ItemDetail({
   board,
   close,
   returnFocus,
+  navigate,
 }: {
   item: Item;
   board: Board;
   close: () => void;
   returnFocus?: HTMLElement | null;
+  navigate?: (id: string) => void;
 }) {
   const { state, put, member, api, demo } = useData();
   const storageKey = draftKey(demo ? "demo" : member!.id, item);
@@ -115,8 +118,10 @@ export function ItemDetail({
       close={close}
       returnFocus={returnFocus}
       wide
+      side
     >
       <div className="detail-body">
+        {navigate && <div className="detail-navigation">{[-1, 1].map(direction => { const siblings = state.items.filter(i => i.boardId === board.id && !i.deleted && !i.archived).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)); const target = siblings[siblings.findIndex(i => i.id === item.id) + direction]; return <button key={direction} className="secondary small" disabled={!target || dirty || !!text.trim() || running} onClick={() => navigate(target.id)}>{direction === -1 ? "← Item anterior" : "Próximo item →"}</button>; })}{(dirty || text.trim() || running) && <span className="hint">Salve o trabalho para navegar entre itens.</span>}</div>}
         <button
           className="secondary small"
           onClick={() =>
@@ -344,7 +349,7 @@ export function ItemDetail({
               {!draft.due && <span className="hint">Prazo a definir. A diretoria receberá um lembrete semanal até combinar uma data.</span>}
             </label>
             <label>
-              Estimativa (horas)
+                Estimativa (horas)
               <input
                 type="number"
                 min="0"
@@ -546,6 +551,7 @@ export function ItemDetail({
               </button>
             )}
           </div>
+          <EventTimeFields item={draft} patch={patch} />
         </fieldset>
         <MeetingReview item={item} />
         <GoogleItemActions item={item} board={board} dirty={dirty} />

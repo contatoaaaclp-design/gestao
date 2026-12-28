@@ -1,5 +1,6 @@
 // Explicit collection allowlists: credentials and authentication data never enter exports.
 export const boardBackupKinds = [
+  "savedViews",
   "items",
   "comments",
   "automations",

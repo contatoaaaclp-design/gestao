@@ -81,7 +81,7 @@ export async function syncCalendar(db: DB, board: Board, snapshot: Item) {
     await db.patch(`integrations/${ref.userId}-google`, { lastCalendarSync: now(), calendarError: "", calendarNextAttemptAt: null });
   };
   try {
-    const removing = !link.enabled || item.deleted || item.archived || item.status === "Feito" || (!item.due && !item.meetingDate) || board.archived;
+    const removing = !link.enabled || item.deleted || item.archived || item.status === "Feito" || (!item.due && !item.meetingDate && !item.eventStartAt) || board.archived;
     // Finish any previously recorded removal before selecting another target.
     if (link.previous) { await remove(link.previous); await persist({ previous: undefined }); }
     if (removing) {
@@ -102,11 +102,11 @@ export async function syncCalendar(db: DB, board: Board, snapshot: Item) {
       if (previous) { await remove(previous); await persist({ previous: undefined, actualDepartment: undefined }); }
     }
     await guard();
-    const body = JSON.stringify(calendarPayload(item));
+    const body = JSON.stringify(calendarPayload(item, db.env.APP_ORIGIN));
     const updated = await googleCall(db, link.userId, eventPath(link.eventId), { method: "PUT", body }, [404], target.accessToken);
     if (updated.status === 404) {
       await guard();
-      const created = await googleCall(db, link.userId, "calendar/v3/calendars/primary/events", { method: "POST", body: JSON.stringify({ ...calendarPayload(item), id: link.eventId }) }, [409], target.accessToken);
+      const created = await googleCall(db, link.userId, "calendar/v3/calendars/primary/events", { method: "POST", body: JSON.stringify({ ...calendarPayload(item, db.env.APP_ORIGIN), id: link.eventId }) }, [409], target.accessToken);
       if (created.status === 409) { await guard(); await googleCall(db, link.userId, eventPath(link.eventId), { method: "PUT", body }, [], target.accessToken); }
     }
     const syncedAt = now();
@@ -136,7 +136,7 @@ export async function syncCalendar(db: DB, board: Board, snapshot: Item) {
 }
 
 export function automaticCalendarIntent(item: Item): CalendarLink | undefined {
-  if (!item.due && !item.meetingDate) return item.googleCalendar;
+  if (!item.due && !item.meetingDate && !item.eventStartAt) return item.googleCalendar;
   return { ...(item.googleCalendar ?? { userId: "", eventId: "", generation: 0 }), enabled: true, automatic: true,
     fingerprint: "", syncState: "pending", error: "", attempts: 0, nextAttemptAt: null };
 }

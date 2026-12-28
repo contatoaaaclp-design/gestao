@@ -62,7 +62,16 @@ export function Table({
   const [editingColumn, setEditingColumn] = useState<Column | null>(null);
   const { state, member } = useData();
   return (
-    <div className="groups">
+    <div className="groups" onKeyDown={event => {
+      if (!event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+      const cell = (event.target as HTMLElement).closest("td");
+      const row = cell?.parentElement as HTMLTableRowElement | null;
+      if (!row || !cell) return;
+      const target = (event.key === "ArrowDown" ? row.nextElementSibling : row.previousElementSibling) as HTMLTableRowElement | null;
+      const control = target?.cells[(cell as HTMLTableCellElement).cellIndex]?.querySelector<HTMLElement>("button:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex='0']");
+      if (control) { event.preventDefault(); control.focus(); }
+    }}>
+      <p className="hint keyboard-hint">Tab navega pelas células. Alt + ↑/↓ muda de linha na mesma coluna.</p>
       {editingColumn && <ColumnOptions board={board} column={editingColumn} close={() => setEditingColumn(null)} />}
       {board.columns.filter(c => c.type === "currency").map(c => <p key={c.id}>Total {c.name}: {columnText(c, currencySum(items, c.id))}</p>)}
 

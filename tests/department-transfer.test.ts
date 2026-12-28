@@ -72,7 +72,7 @@ it("criar ou trocar responsável continua atribuindo sua diretoria quando não h
   expect(created.department).toBe("Marketing");
   const moved = await saveItem(f.db, f.actor, f.board, created.id, { name: created.name, owner: "produtos" });
   expect(moved.department).toBe("Produtos");
-  expect(moved.updatedAt).toBe(created.updatedAt);
+  expect(moved.updatedAt > created.updatedAt).toBe(true);
   const notices = [...f.records.values()].filter(value => value.emailOnly && value.email?.itemId === created.id);
   expect(notices).toHaveLength(2);
   expect(new Set(notices.map(value => value.id)).size).toBe(2);

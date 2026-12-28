@@ -112,12 +112,14 @@ export function Modal({
   children,
   close,
   wide = false,
+  side = false,
   returnFocus,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   wide?: boolean;
+  side?: boolean;
   returnFocus?: HTMLElement | null;
 }) {
   const dialogRef = useRef<HTMLElement>(null);
@@ -171,7 +173,7 @@ export function Modal({
   }, []);
   return (
     <div
-      className="overlay"
+      className={"overlay" + (side ? " side-overlay" : "")}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}

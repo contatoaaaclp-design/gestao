@@ -171,7 +171,7 @@ it("novas credenciais de diretoria duram um ano e não concedem execução diret
 
 it("documenta os novos contratos no OpenAPI e fornece saúde sem endereço pessoal", async () => {
   const spec = openapi("https://farol.test") as any;
-  expect(spec.info.version).toBe("1.3.0");
+  expect(spec.info.version).toBe("1.4.0");
   expect(spec.paths["/connector/proposals"].get).toBeTruthy();
   expect(spec.paths["/connector/proposals/{proposalId}"].patch.parameters).toContainEqual(expect.objectContaining({ name: "If-Match", required: true }));
   for (const suffix of ["people", "groups", "events", "summary"]) expect(spec.paths[`/connector/boards/{boardId}/${suffix}`].get).toBeTruthy();

@@ -4,6 +4,7 @@ import { proposalResult } from "../shared/connector-links";
 import { duplicateWarning, validateProposalPayload } from "./connector-tracking";
 import { automaticCalendarIntent, scanGoogleCalendar } from "./calendar-sync";
 import { calendarSyncStatus } from "../shared/calendar";
+import { calendarFingerprint } from "./google";
 import { renameConnectorGroup } from "./connector-groups";
 import { credentialActive } from "../shared/connector";
 import { itemSnapshot } from "../shared/weekly";
@@ -31,6 +32,7 @@ import {
 } from "../shared/model";
 import { expireProposal, proposalExpired } from "./proposal-notifications";
 import { isDepartmentTransfer } from "../shared/department-transfer";
+import { validateEventTime } from "../shared/event-time";
 export const boardInput = z.object({
   accessPolicy: z.enum(["shared", "department", "mesa"]).optional(),
   department: z.string().max(50).optional(),
@@ -148,7 +150,7 @@ export async function saveBoard(
     ...input,
     id: boardId,
     createdAt: previous?.createdAt ?? now(),
-    updatedAt: now(),
+    updatedAt: new Date(Math.max(Date.now(), (Date.parse(previous?.updatedAt ?? "") || 0) + 1)).toISOString(),
   };
   if (board.publicForm) board.publicForm = { ...board.publicForm, fields: board.publicForm.fields.map(f => {
     const column = board.columns.find(c => c.id === f.target && ["select", "tags"].includes(c.type));
@@ -168,6 +170,7 @@ export async function saveItem(
   chain?: { revision: number; writes: { path: string; data: object; updateTime?: string; create?: boolean }[] },
   proposalWrites: ProposalWrite[] = [],
   createOnly = false,
+  deferCalendar = false,
 ) {
   operational(actor);
   const input = itemInput.parse(body);
@@ -206,7 +209,7 @@ export async function saveItem(
     id: itemId,
     boardId: board.id,
     createdAt: previous?.createdAt ?? now(),
-    updatedAt: now(),
+    updatedAt: new Date(Math.max(Date.now(), (Date.parse(previous?.updatedAt ?? "") || 0) + 1)).toISOString(),
   };
   if (!board.groups.includes(item.group))
     throw new HttpError(400, "Grupo inválido.");
@@ -219,6 +222,7 @@ export async function saveItem(
   try { validateColumnValues(board, item.values); } catch (e) { throw new HttpError(400, (e as Error).message); }
   if (item.start && item.due && item.start > item.due)
     throw new HttpError(400, "O prazo deve ser igual ou posterior ao início.");
+  try { validateEventTime(item); } catch (error) { throw new HttpError(400, (error as Error).message); }
   let emailDepartment = item.department || board.department;
   if (item.owner) {
     if (!/^[\w-]{1,180}$/.test(item.owner))
@@ -278,6 +282,8 @@ export async function saveItem(
   if (item.status !== "Feito") delete item.completedAt;
   const confirmedProposal = proposalWrites.some(w => w.path.startsWith("proposals/") && (w.data as Proposal).state === "approved");
   if (confirmedProposal && !item.deleted && !item.archived && item.status !== "Feito") item.googleCalendar = automaticCalendarIntent(item);
+  if (deferCalendar && item.googleCalendar?.enabled && item.googleCalendar.fingerprint !== await calendarFingerprint(item))
+    item.googleCalendar = { ...item.googleCalendar, syncState: "pending" };
   const activity = {
     changeKind: previous ? "updated" : "created",
     ...(previous ? {before:itemSnapshot(previous)} : {}),
@@ -355,7 +361,7 @@ export async function saveItem(
     writes.push(...emailOutbox(emailEvent(`assignment-${board.id}-${item.id}-${activity.id}`, "assignment", board, item, emailDepartment)));
   }
   await db.commit(writes);
-  if (item.googleCalendar && (confirmedProposal || previous?.googleCalendar) && db.env.GOOGLE_CLIENT_ID) {
+  if (!deferCalendar && item.googleCalendar && (confirmedProposal || previous?.googleCalendar) && db.env.GOOGLE_CLIENT_ID) {
     try {
       const calendar = await scanGoogleCalendar(db, board, item);
       if (calendar) item.googleCalendar = calendar;

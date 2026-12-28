@@ -471,9 +471,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           ...options.headers,
         },
       });
-      const body = (await res.json()) as { error?: string };
+      const body = (await res.json()) as { error?: string; code?: string; requestId?: string; retryable?: boolean; action?: string };
       recordPerformance(`api:${options.method ?? "GET"}:${path.split("/")[1]}`, started);
-      if (!res.ok) throw Error(body.error ?? "Falha na operação.");
+      if (!res.ok) throw Object.assign(Error(body.error ?? "Falha na operação."), { code: body.code, requestId: body.requestId, retryable: body.retryable, action: body.action, status: res.status });
       const decision = path.match(/^\/proposals\/([^/]+)\/(approve|reject)$/);
       if (options.method === "POST" && decision && ["approved", "rejected", "expired"].includes((body as {state?: string}).state ?? ""))
         setState(old => ({ ...old, proposals: old.proposals.filter(p => p.id !== decision[1]) }));

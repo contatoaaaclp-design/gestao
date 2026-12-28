@@ -8,10 +8,12 @@ export function ItemDialog({
   board,
   itemId,
   close,
+  navigate,
 }: {
   board: Board;
   itemId: string;
   close: () => void;
+  navigate?: (id: string) => void;
 }) {
   const { state, demo, api, put, member } = useData();
   const returnFocus = useRef(document.activeElement as HTMLElement | null);
@@ -50,6 +52,7 @@ export function ItemDialog({
         board={board}
         close={close}
         returnFocus={returnFocus.current}
+        navigate={navigate}
       />
     );
   const canRestore = !!item && !!member && canEditItem(board, item, member);

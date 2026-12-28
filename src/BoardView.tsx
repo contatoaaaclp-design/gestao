@@ -1,6 +1,11 @@
 import { choices, columnText, parseColumnCsv, validateColumnValues } from "../shared/columns";
 import { PublicFormSettings } from "./PublicFormSettings";
 import { AutomationRecipe } from "./AutomationRecipe";
+import { BatchEditor } from "./BatchEditor";
+import { SavedViews } from "./SavedViews";
+import { ItemCards } from "./ItemCards";
+import { CalendarQueue } from "./CalendarQueue";
+import { CalendarBatch } from "./CalendarBatch";
 import { GuestViews } from "./GuestViews";
 import{EventOperations}from"./EventOperations";
 import{ProductOperations}from"./ProductOperations";
@@ -73,6 +78,7 @@ const Documents = lazy(() =>
 );
 type View =
   | "table"
+  | "cards"
   | "kanban"
   | "calendar"
   | "gantt"
@@ -82,6 +88,7 @@ type View =
   | "templates";
 const tabs: { id: View; name: string; icon: typeof Table2 }[] = [
   { id: "table", name: "Quadro principal", icon: Table2 },
+  { id: "cards", name: "Cartões", icon: Columns3 },
   { id: "kanban", name: "Kanban", icon: Columns3 },
   { id: "calendar", name: "Calendário", icon: CalendarDays },
   { id: "gantt", name: "Gantt", icon: GanttChart },
@@ -97,12 +104,16 @@ export function BoardView({
   toggleFavorite,
   itemId,
   openItem,
+  createRequested = false,
+  consumeCreate,
 }: {
   board: Board;
   favorite: boolean;
   toggleFavorite: () => void;
   itemId: string;
   openItem: (id: string | null) => void;
+  createRequested?: boolean;
+  consumeCreate?: () => void;
 }) {
   const { state, put, member, itemsLoading, itemsError, refresh, demo, api } =
     useData();
@@ -169,6 +180,9 @@ export function BoardView({
   }, [board.id, view]);
   const file = useRef<HTMLInputElement>(null);
   const [guestViews, setGuestViews] = useState(false);
+  const [batch, setBatch] = useState<Partial<Item> | null>(null);
+  const [calendarBatch, setCalendarBatch] = useState(false);
+  useEffect(() => { if (createRequested) { setAdd(true); consumeCreate?.(); } }, [createRequested]);
   const all = state.items.filter((i) => i.boardId === board.id);
   let items = (
     trash ? all.filter((i) => i.deleted || i.archived) : visibleItems(all)
@@ -340,6 +354,8 @@ export function BoardView({
   return (
     <>
       {loadStatus}
+      {batch && <BatchEditor board={board} items={all.filter(i => selected.includes(i.id))} initial={batch} close={() => { setBatch(null); setSelected([]); }} />}
+      {calendarBatch && <CalendarBatch board={board} items={all.filter(i => selected.includes(i.id))} close={() => setCalendarBatch(false)} />}
       <EventOperations key={`event-${board.id}`} board={board}/>
       <ProductOperations key={`products-${board.id}`} board={board}/>
       <InstitutionalOperations key={`institutional-${board.id}`} board={board}/>
@@ -451,6 +467,8 @@ export function BoardView({
             </button>
           ))}
         </nav>
+        <SavedViews key={board.id} board={board} config={{ view, search, filter, owner, sort: sort as "created" | "due" | "priority", groupBy, categoryFilters }} apply={config => { setView(config.view); setSearch(config.search); setFilter(config.filter); setOwner(config.owner); setSort(config.sort); setGroupBy(config.groupBy); setCategoryFilters(config.categoryFilters); }} />
+        <CalendarQueue key={`queue-${board.id}`} board={board} open={setDetail} />
         <div className="board-toolbar">
           <div>
             <button className="primary small" onClick={() => setAdd(true)}>
@@ -617,16 +635,7 @@ export function BoardView({
             <select
               aria-label="Alterar status em lote"
               defaultValue=""
-              onChange={(e) => {
-                if (e.target.value)
-                  act(async () => {
-                    for (const i of items.filter((i) =>
-                      selected.includes(i.id),
-                    ))
-                      await update(i, { status: e.target.value as Status });
-                    setSelected([]);
-                  });
-              }}
+              onChange={(e) => { if (e.target.value) { setBatch({ status: e.target.value as Status }); e.target.value = ""; } }}
             >
               <option value="">Alterar status</option>
               {statuses.map((s) => (
@@ -634,16 +643,12 @@ export function BoardView({
               ))}
             </select>
             <button
-              onClick={() =>
-                act(async () => {
-                  for (const i of items.filter((i) => selected.includes(i.id)))
-                    await update(i, { archived: true });
-                  setSelected([]);
-                })
-              }
+              onClick={() => setBatch({ archived: true })}
             >
               <Archive size={15} /> Arquivar
             </button>
+            <button onClick={() => setBatch({})}>Editar lote…</button>
+            {!demo && <button onClick={() => setCalendarBatch(true)}>Enviar selecionados à Agenda…</button>}
             <button onClick={() => setSelected([])}>Cancelar seleção</button>
           </div>
         )}
@@ -687,7 +692,7 @@ export function BoardView({
               update={update}
             />
           </Suspense>
-        ) : view === "kanban" ? (
+        ) : view === "cards" ? <ItemCards board={board} items={items} open={setDetail} update={update} /> : view === "kanban" ? (
           <Suspense fallback={<p role="status">Carregando Kanban...</p>}>
             <Kanban
               categoryColumn={categoryGroup}
@@ -749,6 +754,7 @@ export function BoardView({
           itemId={detail}
           board={board}
           close={() => setDetail(null)}
+          navigate={setDetail}
         />
       )}{" "}
       {add && (

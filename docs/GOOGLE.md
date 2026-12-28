@@ -1,5 +1,9 @@
 # Google: Agenda e Drive no plano gratuito
 
+## Evolução de 28/12/2026
+
+A implementação descrita em [API e produtividade](MELHORIAS-API-PRODUTIVIDADE-2026-12-28.md) acrescenta horários explícitos no fuso do aparelho, link de retorno nos eventos, PDF/TXT de atas, consulta administrativa das seis contas e acompanhamento paginado das pendências por quadro. Sem horários, o prazo continua sendo dia inteiro. PDF é arquivo privado no Drive, sem habilitar Google Docs ou escopos adicionais. Estes recursos dependem da publicação desta entrega; as evidências históricas abaixo se referem às versões anteriores.
+
 ## Branding do OAuth — Farol
 
 Em Google Auth Platform → Branding, usar:

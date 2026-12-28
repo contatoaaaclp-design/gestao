@@ -465,6 +465,9 @@ describe("isolamento de dados Firestore", () => {
       "boards/private/offices/letter",
       "boards/private/retrospective/event",
       "officeCounters/2027",
+      "batchOperations/receipt",
+      "boards/private/savedViews/personal",
+      "pushSubscriptions/admin",
     ])
       await assertFails(getDoc(doc(db, path)));
   });

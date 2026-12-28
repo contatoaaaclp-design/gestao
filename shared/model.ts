@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { eventTimeFields } from "./event-time";
 export const modules = ["work", "crm", "dev", "service"] as const;
 export type Module = (typeof modules)[number];
 export const statuses = [
@@ -75,6 +76,9 @@ export type Board = {
   updatedAt: string;
 };
 export type Item = {
+  eventStartAt?: string;
+  eventEndAt?: string;
+  eventTimeZone?: string;
   dueToDefine?: boolean;
   blockedReason?: string;
   nextStep?: string;
@@ -210,6 +214,7 @@ export type Proposal = {
   idempotencyKey: string;
 };
 export const itemInput = z.object({
+  ...eventTimeFields,
   dueToDefine: z.boolean().optional(),
   blockedReason: z.string().max(2000).optional(),
   nextStep: z.string().max(2000).optional(),
@@ -252,6 +257,9 @@ export const museItemInput = itemInput
     due: true,
     department: true,
     responsiblePerson: true,
+    eventStartAt: true,
+    eventEndAt: true,
+    eventTimeZone: true,
   })
   .extend({values:z.object({notes:z.string().max(10000).optional(),link:z.union([z.literal(""),z.url().refine(value=>["https:","http:"].includes(new URL(value).protocol))]).optional()}).strict().optional()})
   .strict();

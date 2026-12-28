@@ -375,3 +375,7 @@ O [PR #48](https://github.com/contatoaaaclp-design/gestao/pull/48) foi mesclado 
 O pipeline falhou somente depois da publicação, ao propor o registro: o STATUS inteiro ultrapassou o limite de 65.536 caracteres da descrição de PR do GitHub. O workflow passa a usar resumo curto com commit, link do pipeline e referência ao documento, mantendo o registro completo versionado e todas as verificações/condições de deploy. Reexecução desse fluxo com a correção ainda pendente neste registro.
 
 Na CI dessa correção, o GitHub também retornou duas vezes “None of the provided artifact IDs were found” imediatamente após upload, embora a API confirmasse os IDs existentes. Adicionada uma única repetição do download após cinco segundos em check/deploy, sempre pelo mesmo ID, com o mesmo download verificado. A última tentativa e a comparação continuam obrigatórias; não há fallback para outro artefato nem flexibilização dos testes. Nenhum timeout de teste foi alterado.
+
+## Publicação registrada
+
+Commit: `6e66feae134ffd58bad6f0c896ee5a4cf9c2bf4d6d26c16982d3c920a36b6ae2` · publicação: 2026-12-28T17:54:55Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

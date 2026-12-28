@@ -351,3 +351,7 @@ Correção mínima: usar **`redirect: "manual"`**, tratando redirecionamento com
 Além da correção de transporte do [PR #44](https://github.com/contatoaaaclp-design/gestao/pull/44), revalida-se a inscrição ao abrir Configurações e ao retornar ao app. Durante a consulta, a tela informa Verificando, sem manter um Ativo antigo. Inscrição removida do servidor passa a Desativado; ao clicar para reativar, uma inscrição local sem registro correspondente é renovada em vez de restaurar um endpoint possivelmente vencido. Sem polling ou solicitação automática de permissão; convite, intervalo e teto preservados.
 
 24 cenários de Push desktop/celular aprovados localmente, incluindo retorno a Configurações, retorno de foco e renovação após remoção no servidor sem repetir permissão já concedida. Esses quatro casos novos ampliam a suíte integral para 144 E2E. Não há mudança de chave VAPID, credencial ou suporte a múltiplos aparelhos; permanece um aparelho por conta. Publicação desta revalidação e teste final automático ainda pendentes neste registro.
+
+## Publicação registrada
+
+Commit: `2e9effdeb6ee74587f5b5d18d9c1c06262a0e73ad4125a9f6c556083d65c0bee` · publicação: 2026-12-28T13:23:56Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

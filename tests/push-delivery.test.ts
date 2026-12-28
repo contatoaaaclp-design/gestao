@@ -99,3 +99,18 @@ it("em repetição envia somente ao aparelho que falhou", async () => {
   expect(save.mock.calls.at(-1)![1]).toMatchObject({ pushState: "done" });
   expect(JSON.stringify(save.mock.calls)).not.toContain("secret-token");
 });
+
+it("cliente antigo preserva aparelhos novos e respeita o limite de cinco", async () => {
+  const f = googleFixture(), path = `pushSubscriptions/${f.actor.uid}`;
+  Object.assign(f.env, { VAPID_PUBLIC_KEY: "public", VAPID_PRIVATE_KEY: "private", VAPID_SUBJECT: "mailto:test@example.test" });
+  const keys = { p256dh: "A".repeat(87), auth: "B".repeat(22) };
+  const devices = Object.fromEntries([1, 2, 3, 4, 5].map(n => [`d${n}`, { endpoint: `https://fcm.googleapis.com/device-${n}`, keys }]));
+  f.records.set(path, { userId: f.actor.uid, devices });
+  const request = (endpoint: string) => new Request("https://farol.example.test/api/v1/push", { method: "POST", body: JSON.stringify({ endpoint, keys }) });
+  await expect(pushRoute(request("https://fcm.googleapis.com/sixth"), f.db, f.actor, "/push")).rejects.toMatchObject({ status: 409 });
+  await pushRoute(request("https://fcm.googleapis.com/device-1"), f.db, f.actor, "/push");
+  expect(Object.keys(f.records.get(path).devices)).toHaveLength(5);
+  expect(f.records.get(path).devices.d2.endpoint).toBe("https://fcm.googleapis.com/device-2");
+  const state = await (await pushRoute(new Request("https://farol.example.test/api/v1/push"), f.db, f.actor, "/push"))!.json() as any;
+  expect(state.registeredEndpoint).toBe("https://fcm.googleapis.com/device-1");
+});

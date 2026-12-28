@@ -58,7 +58,7 @@ export async function pushRoute(
   const deviceId = deviceKey(request);
   if (request.method === "GET") {
     const saved = await db.get<any>(`pushSubscriptions/${actor.uid}`);
-    const selected = deviceId && saved?.devices ? saved.devices[deviceId] ?? saved.devices.legacy : saved;
+    const selected = saved?.devices ? saved.devices[deviceId ?? "legacy"] ?? saved.devices.legacy : saved;
     return Response.json(
       { enabled: enabled(db), publicKey: db.env.VAPID_PUBLIC_KEY ?? "",
         registeredEndpoint: selected?.endpoint ?? "", ...(deviceId ? { deviceCount: saved?.devices ? Object.keys(saved.devices).length : saved?.endpoint ? 1 : 0, preferences: saved?.preferences ?? { proposals: true, deadlines: true } } : {}) },
@@ -92,18 +92,17 @@ export async function pushRoute(
       }),
     })
     .parse(await request.json());
-  if (deviceId) {
+  {
+    const targetDevice = deviceId ?? "legacy";
     await updateDevices(db, actor.uid, value => {
       const devices = { ...(value.devices ?? (value.endpoint ? { legacy: { endpoint: value.endpoint, keys: value.keys, expirationTime: value.expirationTime ?? null } } : {})) };
       // Move the same endpoint instead of notifying it twice during migration.
       for (const [key, device] of Object.entries(devices) as [string, any][]) if (device.endpoint === subscription.endpoint) delete devices[key];
-      if (!devices[deviceId] && Object.keys(devices).length >= 5) throw new HttpError(409, "Limite de cinco aparelhos. Desative um deles antes de ativar outro.");
-      devices[deviceId] = { ...subscription, createdAt: now() };
+      if (!devices[targetDevice] && Object.keys(devices).length >= 5) throw new HttpError(409, "Limite de cinco aparelhos. Desative um deles antes de ativar outro.");
+      devices[targetDevice] = { ...subscription, createdAt: now() };
       return { userId: actor.uid, devices, preferences: value.preferences ?? { proposals: true, deadlines: true } };
     });
-  } else await updateDevices(db, actor.uid, value => value.devices
-    ? { ...value, devices: { ...value.devices, legacy: { ...subscription, createdAt: now() } } }
-    : { ...value, ...subscription, userId: actor.uid, createdAt: now() });
+  }
   return Response.json({ ok: true });
 }
 export async function flushPush(db: DB) {

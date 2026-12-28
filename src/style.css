@@ -42,10 +42,12 @@ select[aria-busy="true"], input[aria-busy="true"] { outline: 2px solid var(--pur
   border-radius: 20px;
   font-size: 14px;
 }
-.modal, .toast { animation: feedback-enter 160ms ease-out; }
+.modal { animation: feedback-enter 160ms ease-out; }
+.toast { animation: toast-enter 160ms ease-out; }
 .settings-tabs button, .view-tabs button { transition: background-color 160ms ease-out, color 160ms ease-out; }
 @keyframes action-spin { to { transform: rotate(360deg); } }
-@keyframes feedback-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes feedback-enter { from { transform: translateY(5px); } to { transform: translateY(0); } }
+@keyframes toast-enter { from { transform: translate(-50%, 5px); } to { transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) {
   .modal, .toast, button[aria-busy="true"]::after { animation: none; }
   .settings-tabs button, .view-tabs button { transition: none; }

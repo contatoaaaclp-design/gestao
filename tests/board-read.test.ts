@@ -76,19 +76,26 @@ it("revalida acesso antes de consultar item ou histórico", async () => {
   expect(db.get).toHaveBeenCalledTimes(1);
   expect(db.queryPage).not.toHaveBeenCalled();
 });
-it("não abre itens removidos", async () => {
+it("link direto devolve item na lixeira para restaurar, sem histórico", async () => {
   const db = new DB({} as Env);
   vi.spyOn(db, "get").mockImplementation(async (path) =>
     path === "boards/board"
       ? ({ visibility: "team", memberIds: [] } as any)
       : { deleted: true },
   );
+  const response = await boardReadRoute(
+    new Request("https://app"),
+    db,
+    actor,
+    "/boards/board/items/removed",
+  );
+  expect(await response!.json()).toEqual({ deleted: true });
   await expect(
     boardReadRoute(
       new Request("https://app"),
       db,
       actor,
-      "/boards/board/items/removed",
+      "/boards/board/items/removed/comments",
     ),
   ).rejects.toMatchObject({ status: 404 });
 });

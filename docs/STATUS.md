@@ -355,3 +355,11 @@ Além da correção de transporte do [PR #44](https://github.com/contatoaaaclp-d
 ## Publicação registrada
 
 Commit: `2e9effdeb6ee74587f5b5d18d9c1c06262a0e73ad4125a9f6c556083d65c0bee` · publicação: 2026-12-28T13:23:56Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Entrega automática de Push homologada no Android — 28/12/2026
+
+**Vinícius confirmou recebimento real com o Farol fechado**, sem sondagem direta, no teste final criado pelo conector para revisão da mesa. Proposta `f6f547…fc4c05` criada às **13h54min34s**; o cron enviou às **13h54min43s**, na primeira tentativa, com **FCM 201**, resultado accepted, estado done e fila pendente vazia. Mesma inscrição do Android usada desde o início do diagnóstico. As três propostas de teste foram conferidas na API como rejected, sem confirmar a criação dos itens.
+
+Causa corrigida pelo [PR #44](https://github.com/contatoaaaclp-design/gestao/pull/44): `redirect: "error"` era inválido no Workers sem a flag correspondente e lançava TypeError antes do HTTP. `manual` envia normalmente e continua sem seguir redirecionamentos. O [PR #45](https://github.com/contatoaaaclp-design/gestao/pull/45) corrige a indicação antiga de Ativo após remoção no servidor e permite renovar a inscrição pelo clique de ativação. O convite não foi refeito; nenhum destinatário, horário, mensagem, chave ou permissão foi alterado.
+
+Publicações pelo pipeline normal: diagnóstico #42 às **09h49min02s**, correção do transporte #44 às **10h11min51s**, revalidação de estado #45 às **10h23min56s**. Último commit publicado: `2e9effd`, Worker `19a23d2f-2cd4-4803-9786-626bac53df7f`, [pipeline 52303173583](https://github.com/contatoaaaclp-design/gestao/actions/runs/52303173583). Suíte final: **287 unitários/servidor (40 arquivos), 15 regras, 144 E2E, 38 acessibilidade e 15 PWA (3 exclusões preexistentes)**, build/dry-run e comparação do artefato aprovados. Smoke público 19/19 aprovado. Sem deploy manual, serviço/dependência nova ou mudança de credencial. Essa homologação comprova o caso Android/mesa testado, não todos os aparelhos ou entrega garantida em qualquer condição de rede.

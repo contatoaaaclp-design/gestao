@@ -527,6 +527,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         !canEditItem(board, value as Item, member)
       )
         throw Error("Demanda em modo de leitura.");
+      if (kind === "items" && board?.accessPolicy && member.role !== "admin") {
+        const item = value as Item;
+        const prior = state.items.find((i) => i.id === item.id && i.boardId === item.boardId);
+        if (prior && item.department !== prior.department && item.department !== member.department)
+          throw Error("Uma diretoria não reatribui demandas direto para outra. Proponha a transferência na tela do item para a diretoria de destino confirmar na caixa dela.");
+      }
       if (kind === "boards" && !canEditBoard(board!, member))
         throw Error("Quadro em modo de leitura.");
       if (kind === "items") {

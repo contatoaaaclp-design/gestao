@@ -323,3 +323,9 @@ Validação local completa: **280 unitários/de servidor**, **15 regras/transpor
 ## Publicação registrada
 
 Commit: `629639a403a81d014979e653b2791aafad4287a993632dbbea8924332e1398da` · publicação: 2026-12-28T12:02:09Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Convite Push publicado — 28/12/2026, 09h02 (São Paulo)
+
+O [PR #36](https://github.com/contatoaaaclp-design/gestao/pull/36) foi mesclado após CI verde. O [pipeline 52290005379](https://github.com/contatoaaaclp-design/gestao/actions/runs/52290005379) repetiu **280 unitários/servidor, 15 regras, 140 E2E, 38 acessibilidade e 15 PWA (3 exclusões preexistentes)**, build/dry-run e comparação do artefato, e publicou o commit acima. Worker `0e25dbda-dcca-4e94-ba40-60a9300357ef`. Não houve deploy manual.
+
+Smoke público às 09h02: versões frontend/API iguais ao commit publicado; app, demo, manifesto, service worker e bundles 200; texto do convite, ações e três estados de Configurações presentes nos arquivos publicados; `/api/v1/push` protegido com 401 anônimo. Evidência local: `artifacts/push-smoke-20261228.json`. Não foi criada inscrição, enviada notificação ou consultado dado institucional autenticado. A ativação pelo diálogo nativo e o recebimento real no celular continuam com Vinícius, conforme roteiro em VALIDACAO.md. Este registro confirma a publicação que estava pendente na entrada de implementação acima.

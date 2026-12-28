@@ -190,3 +190,32 @@ test("abertura sem login não convida nem consulta inscrição", async ({ page }
   await expect(page.getByRole("button", { name: "Entrar", exact: true }).first()).toBeVisible();
   await expect(card(page)).toHaveCount(0); expect(requests.some(r => r.includes("/push"))).toBe(false);
 });
+
+test("revalida inscrição no servidor ao voltar a Configurações após expiração", async ({ page }) => {
+  await harness(page, "granted");
+  await expect(await settings(page)).toContainText("Ativo neste aparelho");
+  await page.getByRole("button", { name: "Gestão do trabalho", exact: true }).click();
+  await page.route("**/api/v1/push", route => route.request().method() === "GET"
+    ? route.fulfill({ json: { enabled: true, publicKey: "BA".repeat(43), registeredEndpoint: "" } }) : route.fallback());
+  await expect(await settings(page)).toContainText("Desativado");
+  await page.unroute("**/api/v1/push");
+  const panel = page.getByRole("region", { name: "Notificações neste aparelho", exact: true });
+  await panel.getByRole("button", { name: "Ativar notificações" }).click();
+  await expect(panel).toContainText("Ativo neste aparelho");
+  expect(await page.evaluate(() => {
+    const f = (window as any).pushFixture;
+    return { subscribed: f.subscribed, unsubscribed: f.unsubscribed };
+  })).toEqual({ subscribed: 1, unsubscribed: 1 });
+  expect(await page.evaluate(() => (window as any).pushFixture.requests)).toBe(0);
+});
+
+test("revalida inscrição ao retornar ao app sem manter estado ativo antigo", async ({ page }) => {
+  await harness(page, "granted");
+  const panel = await settings(page);
+  await expect(panel).toContainText("Ativo neste aparelho");
+  await page.route("**/api/v1/push", route => route.request().method() === "GET"
+    ? route.fulfill({ json: { enabled: true, publicKey: "BA".repeat(43), registeredEndpoint: "" } }) : route.fallback());
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(panel).toContainText("Desativado");
+  expect(await page.evaluate(() => (window as any).pushFixture.requests)).toBe(0);
+});

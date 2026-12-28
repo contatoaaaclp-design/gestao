@@ -1027,7 +1027,7 @@ function InboxView({ open }: { open: (board: Board, itemId?: string) => void }) 
       {editing && <ProposalEditor proposal={editing} close={() => setEditing(null)} />}
       {state.proposals.map((p) => (
         <article className="proposal" key={p.id} id={`proposal-${p.id}`}>
-          <span className="tag">MUSE · AGUARDA CONFIRMAÇÃO</span>
+          <span className="tag">{p.source === "interactive" ? "TRANSFERÊNCIA · AGUARDA CONFIRMAÇÃO" : "MUSE · AGUARDA CONFIRMAÇÃO"}</span>
           <h3>
             {p.action === "create"
               ? "Criar tarefa"

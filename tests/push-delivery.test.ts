@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { buildPushPayload } from "@block65/webcrypto-web-push";
 import { DB, type Env } from "../worker/db";
-import { flushPush } from "../worker/push";
+import { flushPush, pushRoute } from "../worker/push";
+import { googleFixture } from "./google-fixture";
 import { marineBoards } from "../shared/marine";
 
 vi.mock("@block65/webcrypto-web-push", () => ({ buildPushPayload: vi.fn() }));
@@ -56,8 +57,45 @@ it("registra aceite 201 para a mesa sem mudar conteúdo ou TTL", async () => {
 });
 it("remove assinatura vencida em 410 e registra expiração", async () => {
   const { db, save, remove } = setup();
+  vi.spyOn(db, "versioned").mockResolvedValue({ data: { endpoint: "https://fcm.googleapis.com/test-device" }, updateTime: "v1" });
+  const commit = vi.spyOn(db, "commit").mockResolvedValue(undefined);
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 410 })));
   await flushPush(db);
-  expect(remove).toHaveBeenCalledWith("pushSubscriptions/mesa");
+  expect(remove).not.toHaveBeenCalled();
+  expect(commit).toHaveBeenCalledWith([expect.objectContaining({ path: "pushSubscriptions/mesa", updateTime: "v1", data: expect.objectContaining({ devices: {} }) })]);
   expect(save).toHaveBeenCalledWith("notifications/notice", expect.objectContaining({ pushLastResult: "subscription-expired", pushLastHttpStatus: 410 }));
+});
+
+it("migra inscrição antiga, mantém dois aparelhos e desativa somente o escolhido", async () => {
+  const f = googleFixture();
+  const path = `pushSubscriptions/${f.actor.uid}`;
+  const keys = { p256dh: "A".repeat(87), auth: "B".repeat(22) };
+  f.records.set(path, { endpoint: "https://fcm.googleapis.com/old", keys });
+  const request = (device: string, method: string, body?: object) => new Request("https://farol.example.test/api/v1/push", { method, headers: { "X-Farol-Device": device }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  Object.assign(f.env, { VAPID_PUBLIC_KEY: "public", VAPID_PRIVATE_KEY: "private", VAPID_SUBJECT: "mailto:test@example.test" });
+  await pushRoute(request("desktop", "POST", { endpoint: "https://fcm.googleapis.com/desktop", keys }), f.db, f.actor, "/push");
+  expect(Object.keys(f.records.get(path).devices)).toEqual(["legacy", "desktop"]);
+  await pushRoute(request("phone", "POST", { endpoint: "https://fcm.googleapis.com/old", keys }), f.db, f.actor, "/push");
+  expect(Object.keys(f.records.get(path).devices)).toEqual(["desktop", "phone"]);
+  const state = await (await pushRoute(request("phone", "GET"), f.db, f.actor, "/push"))!.json() as any;
+  expect(state.registeredEndpoint).toBe("https://fcm.googleapis.com/old"); expect(state.deviceCount).toBe(2);
+  expect(JSON.stringify(state)).not.toContain("desktop");
+  await pushRoute(request("phone", "DELETE"), f.db, f.actor, "/push");
+  expect(Object.keys(f.records.get(path).devices)).toEqual(["desktop"]);
+});
+
+it("em repetição envia somente ao aparelho que falhou", async () => {
+  const { db, save } = setup();
+  const previous = vi.mocked(db.get).getMockImplementation()!;
+  vi.mocked(db.get).mockImplementation(async path => path.startsWith("pushSubscriptions/") ? { devices: { phone: { endpoint: "https://fcm.googleapis.com/phone" }, desktop: { endpoint: "https://fcm.googleapis.com/desktop" } } } : previous(path));
+  const send = vi.fn().mockImplementation(async url => new Response(null, { status: String(url).endsWith("phone") ? 201 : 503 })); vi.stubGlobal("fetch", send);
+  await flushPush(db);
+  const notification = save.mock.calls.at(-1)![1] as any;
+  expect(notification.pushDelivery.phone).toMatchObject({ pushState: "done", pushAttempts: 1 });
+  expect(notification.pushDelivery.desktop).toMatchObject({ pushState: "pending", pushAttempts: 1 });
+  vi.mocked(db.query).mockResolvedValue([notification]); send.mockClear(); send.mockResolvedValue(new Response(null, { status: 201 }));
+  await flushPush(db);
+  expect(send).toHaveBeenCalledTimes(1); expect(String(send.mock.calls[0][0])).toContain("desktop");
+  expect(save.mock.calls.at(-1)![1]).toMatchObject({ pushState: "done" });
+  expect(JSON.stringify(save.mock.calls)).not.toContain("secret-token");
 });

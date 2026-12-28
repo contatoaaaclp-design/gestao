@@ -10,6 +10,7 @@ export function GoogleItemActions({ item, board, dirty = false }: { item: Item; 
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [year, setYear] = useState("2027");
+  const [format, setFormat] = useState("pdf");
   const [consent, setConsent] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [operation, setOperation] = useState(crypto.randomUUID());
@@ -38,8 +39,8 @@ export function GoogleItemActions({ item, board, dirty = false }: { item: Item; 
     await api(base + "/drive", { method: "POST", body: JSON.stringify({ operationId: operation, name: file.name, type: file.type || "application/octet-stream", content }) });
     setFile(null); setOperation(crypto.randomUUID());
   }
-  return <section className="settings-panel" aria-label="Google do item">
-    <h3>Agenda e Drive</h3>
+  return <section className="settings-panel" aria-label="Google do item"><details open>
+    <summary><h3 style={{ display: "inline" }}>Agenda e Drive</h3> <span className={"sync-chip" + (calendar?.error ? " error" : "")}>{calendar?.error ? "Precisa de atenção" : calendar?.syncState === "synced" ? "Sincronizado" : calendar?.enabled ? "Pendente" : "Sem vínculo"}</span></summary>
     <p>Agenda de destino: {intendedDepartment}. {calendar?.actualDepartment ? `Evento na Agenda: ${calendar.actualDepartment}.` : "Ainda não enviada à Agenda."}</p>
     <p>Drive: {department}. Conecte a conta correspondente em Configurações → Integrações.</p>
     {dirty && <p role="status">Salve as alterações do item antes de usar o Google.</p>}
@@ -47,8 +48,8 @@ export function GoogleItemActions({ item, board, dirty = false }: { item: Item; 
     {calendar?.fallbackReason && <p role="status">{calendar.fallbackReason}</p>}
     {calendar?.syncState === "pending" || calendar?.syncState === "syncing" ? <p role="status">Envio à Agenda pendente.</p> : null}
     {calendar?.nextAttemptAt && <p>Próxima verificação a partir de {new Date(calendar.nextAttemptAt).toLocaleString("pt-BR")}.</p>}
-    <p>Propostas confirmadas com prazo são enviadas à Agenda. A mudança de diretoria migra o evento; a Agenda da mesa é usada quando não há diretoria definida ou sua conexão está indisponível. O prazo vira um evento de dia inteiro.</p>
-    <button className="secondary" disabled={calendarDisabled || (!item.due && !item.meetingDate)} onClick={() => act(() => run(async () => {
+    <p>Propostas confirmadas com prazo são enviadas à Agenda. A mudança de diretoria migra o evento; a Agenda da mesa é usada quando a conexão da diretoria está indisponível. Horários salvos definem início e fim; sem horários, o prazo vira dia inteiro.</p>
+    <button className="secondary" disabled={calendarDisabled || (!item.due && !item.meetingDate && !item.eventStartAt)} onClick={() => act(() => run(async () => {
       const result = await api<NonNullable<Item["googleCalendar"]>>(base + "/calendar", { method: "POST" });
       setMessage(result.fallbackReason || `Evento sincronizado na Agenda de ${result.actualDepartment ?? intendedDepartment}.`);
     }, ""))}>{item.googleCalendar?.enabled ? "Atualizar / tentar novamente na Agenda" : "Enviar à Agenda"}</button>
@@ -62,10 +63,11 @@ export function GoogleItemActions({ item, board, dirty = false }: { item: Item; 
     {member?.role === "admin" && member.department === "Mesa" && /atas/i.test(board.id + board.name) && <button className="secondary" disabled={disabled} onClick={() => { setConsent(false); setConfirm(true); setOperation(crypto.randomUUID()); }}>Exportar ata ao Drive</button>}
     {message && <p role="status">{message}</p>}
     {confirm && <Modal title="Confirmar ata no Drive" close={() => setConfirm(false)}><div className="modal-body">
-      <p>Confira o título e o texto salvos nesta ata. Será criado um documento de texto (.txt) privado na conta da mesa.</p>
+      <p>Confira o título e o texto salvos nesta ata. O arquivo será privado na conta da mesa.</p>
+      <label>Formato<select value={format} onChange={e => { setFormat(e.target.value); setConsent(false); setOperation(crypto.randomUUID()); }}><option value="pdf">PDF institucional</option><option value="txt">Texto (.txt)</option></select></label>
       <label>Gestão de destino<select value={year} onChange={e => { setYear(e.target.value); setConsent(false); setOperation(crypto.randomUUID()); }}><option value="2026">Gestão 2026</option><option value="2027">Gestão 2027</option></select></label>
       <label><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/>Confirmo gravar esta ata em Farol / Gestão {year} no Drive da mesa.</label>
-      <button className="primary" disabled={!consent || busy} onClick={() => act(() => run(async () => { await api(base + "/minutes", { method: "POST", body: JSON.stringify({ operationId: operation, year, confirmed: true }) }); setConfirm(false); }, "Ata salva no Drive."))}>Confirmar exportação da ata</button>
+      <button className="primary" disabled={!consent || busy} onClick={() => act(() => run(async () => { await api(base + "/minutes", { method: "POST", body: JSON.stringify({ operationId: operation, year, format, confirmed: true }) }); setConfirm(false); }, "Ata salva no Drive."))}>Confirmar exportação da ata</button>
     </div></Modal>}
-  </section>;
+  </details></section>;
 }

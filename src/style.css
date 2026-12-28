@@ -1143,6 +1143,7 @@ button.secondary,
 }
 .bulk-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 15px;
   align-items: center;
   padding: 12px 18px;
@@ -3548,3 +3549,25 @@ legend {
 .push-invitation{display:flex;gap:16px;padding:20px;margin:0 0 24px;border:2px solid #204d49;border-radius:18px;background:#fff2d6;color:#20413e;box-shadow:4px 4px 0 #d4b883}
 .push-invitation>svg{flex-shrink:0;margin-top:5px}.push-invitation h2{margin:0 0 8px;font-size:1.2rem}.push-invitation p{margin:0 0 16px}.push-actions{display:flex;gap:10px;flex-wrap:wrap}.push-invitation .primary{background:#204d49;color:#fff}.push-invitation .secondary{background:#fffaf0;color:#20413e;border:1px solid #204d49}.push-invitation button:focus-visible,.push-settings button:focus-visible{outline:3px solid #204d49;outline-offset:4px}.push-settings{padding:20px;border:1px solid var(--border);border-radius:14px;margin:20px 0;background:white}.push-feedback{padding:12px 16px;background:#fff2d6;color:#20413e;border-radius:10px}
 @media(max-width:700px){.push-invitation{padding:16px;gap:10px}.push-actions{flex-direction:column;align-items:stretch}.push-actions button{min-height:44px}}
+
+/* Shared work surfaces: retain the purple identity and make dense work optional. */
+.saved-views,.detail-navigation,.batch-fields{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.saved-views{padding:12px 0;border-bottom:1px solid var(--border);margin-bottom:12px}
+.saved-views label{display:grid;gap:4px;font-size:.8rem}.saved-views select{max-width:300px}
+.batch-fields{padding:14px;background:#f7f5ff;border-radius:12px}.batch-fields label{display:grid;gap:5px}
+.batch-result{padding:12px 0;border-bottom:1px solid var(--border)}.batch-result p{margin:5px 0;overflow-wrap:anywhere}
+.health-accounts,.item-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin:16px 0}
+.health-accounts article,.item-cards article{padding:16px;border:1px solid var(--border);border-radius:12px;background:#fff;min-width:0;overflow-wrap:anywhere}
+.health-accounts h4{margin:0 0 8px}.health-accounts p{font-size:.85rem}.integration-health{margin-top:24px}
+.item-cards .card-title{font-size:1rem;font-weight:650;text-align:left;padding:0;background:none;color:#302551}
+.item-cards label{display:grid;gap:5px}.item-cards p{font-size:.85rem}.sync-chip{display:inline-flex;align-items:center;padding:4px 8px;border-radius:20px;background:#e9f5ed;color:#1f593b;font-size:.75rem}
+.sync-chip.error{background:#fff0dc;color:#794009}.command-palette input{width:100%}.command-palette .search-result{width:100%;min-height:44px}
+.nav-main kbd{margin-left:8px;font-size:.7rem;color:inherit;border:1px solid #b9b2d7;border-radius:4px;padding:1px 4px}
+.side-overlay{justify-content:flex-end;padding:0}.side-overlay>.modal{width:min(850px,92vw);height:100dvh;max-height:100dvh;margin:0;border-radius:16px 0 0 16px}
+.detail-navigation{margin-bottom:16px}.event-time-fields{border:1px solid var(--border);padding:14px;border-radius:10px;margin:16px 0;display:grid;gap:10px}.event-time-fields label{display:grid;gap:4px}
+.workspace[data-density=compact] .item-table td{height:34px}.workspace[data-density=compact] .item-table td input,.workspace[data-density=compact] .item-table td select{min-height:28px}
+.workspace[data-density=compact] .group-heading{padding-top:7px;padding-bottom:7px}.workspace[data-density=compact] .kanban-card{padding:10px}
+.keyboard-hint{font-size:.75rem;margin:6px 0 12px}
+.modal{overscroll-behavior:contain}.modal-body>*,.batch-fields>*{flex-shrink:0}
+.calendar-queue{padding:12px;margin:10px 0;border:1px solid var(--border);border-radius:10px;background:#faf9ff}.calendar-queue article{padding:10px 0;border-bottom:1px solid var(--border)}.calendar-queue p{font-size:.85rem}.calendar-queue summary{cursor:pointer;font-weight:600}
+@media(max-width:700px){.side-overlay>.modal{width:100%;border-radius:0}.saved-views{align-items:stretch}.saved-views label{flex:1;min-width:180px}.saved-views select{max-width:100%}.batch-fields{display:grid;grid-template-columns:1fr}.item-cards{grid-template-columns:1fr}.item-cards button,.item-cards select{min-height:44px}.keyboard-hint{display:none}}

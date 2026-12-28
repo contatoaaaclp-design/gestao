@@ -6,6 +6,7 @@ import { HandoverSettings } from "./HandoverSettings";
 import { PushSettings } from "./PushSettings";
 import { EmailSettings } from "./EmailSettings";
 import { About } from "./About";
+import { IntegrationHealth } from "./IntegrationHealth";
 import { NavigationSettings } from "./NavigationSettings";
 import { useEffect, useState } from "react";
 import {
@@ -377,6 +378,7 @@ export function SettingsView({ openBoard }: { openBoard?: (board: import("../sha
             {connections.google?.calendar?.nextAttemptAt && <p>Próxima tentativa da Agenda a partir de {new Date(connections.google.calendar.nextAttemptAt).toLocaleString("pt-BR")}.</p>}
             <p>Gmail, Contatos, Sheets, Docs e Forms: não habilitados nesta etapa. Confirmar uma proposta com prazo também autoriza seu envio à Agenda. Compartilhamento de arquivos continua manual, por diretoria.</p>
           </div>
+          <IntegrationHealth />
           {health?.integrations && (
             <p className="hint">
               Configuração do servidor: Google{" "}

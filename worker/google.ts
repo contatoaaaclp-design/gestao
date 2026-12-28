@@ -6,6 +6,8 @@ import { departmentAccounts } from "../shared/marine";
 import { type Board, type Item, type Member, canAccess } from "../shared/model";
 import { providerToken, reconnect } from "./integrations";
 import { automaticCalendarIntent, syncCalendar } from "./calendar-sync";
+import { validateEventTime } from "../shared/event-time";
+import { minutesPdf } from "../shared/minutes-pdf";
 export { syncCalendar, scanGoogleCalendar } from "./calendar-sync";
 
 const scope = (service: string) => `https://www.googleapis.com/auth/${service}`;
@@ -24,14 +26,19 @@ export async function googleCall(db: DB, uid: string, path: string, init: Reques
   if (!res.ok && !allowed.includes(res.status)) throw new HttpError(res.status === 429 ? 429 : 502, "O Google não concluiu a operação. Confira permissões e tente novamente manualmente.");
   return res;
 }
-export function calendarPayload(item: Item) {
+export function calendarPayload(item: Item, origin?: string) {
+  try { validateEventTime(item); } catch (error) { throw new HttpError(400, (error as Error).message); }
+  const description = [item.description.slice(0, 18000), item.department ? `Diretoria: ${item.department}` : "", item.nextStep ? `Próximo passo: ${item.nextStep}` : "",
+    origin ? `Abrir no Farol: ${origin}/app?board=${encodeURIComponent(item.boardId)}&item=${encodeURIComponent(item.id)}` : ""].filter(Boolean).join("\n\n");
+  if (item.eventStartAt && item.eventEndAt) return { summary: item.name, description, status: "confirmed",
+    start: { dateTime: item.eventStartAt, timeZone: item.eventTimeZone }, end: { dateTime: item.eventEndAt, timeZone: item.eventTimeZone } };
   const date = item.due || item.meetingDate || "";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date))) throw new HttpError(400, "Salve um prazo ou data de reunião válida no item antes de enviar à Agenda.");
   const end = new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10);
-  return { summary: item.name, description: item.description.slice(0, 20000), status: "confirmed", start: { date }, end: { date: end } };
+  return { summary: item.name, description, status: "confirmed", start: { date }, end: { date: end } };
 }
 export async function calendarFingerprint(item: Item) {
-  return digest(JSON.stringify([item.name, item.description, item.due, item.meetingDate ?? "", item.deleted, item.archived, item.status, item.owner, item.department ?? ""]));
+  return digest(JSON.stringify([item.name, item.description, item.due, item.meetingDate ?? "", item.deleted, item.archived, item.status, item.owner, item.department ?? "", item.eventStartAt ?? "", item.eventEndAt ?? "", item.eventTimeZone ?? "", item.nextStep ?? ""]));
 }
 async function connected(db: DB, uid: string, service: string) {
   const c = await db.get<any>(`integrations/${uid}-google`);
@@ -57,9 +64,10 @@ async function driveFolder(db: DB, uid: string, key: string, name: string, paren
 const uploadInput = z.object({ operationId: z.uuid(), name: z.string().min(1).max(240), content: z.string().max(14 * 1024 * 1024).regex(/^[A-Za-z0-9+/]*={0,2}$/), type: z.string().regex(/^[\w.+-]+\/[\w.+-]+$/).max(120) });
 export async function driveUpload(db: DB, actor: Actor, board: Board, item: Item, raw: unknown, minutes = false) {
   interactive(actor); googleOwner(board, actor.member);
-  const data = minutes ? z.object({ confirmed: z.literal(true), year: z.enum(["2026", "2027"]), operationId: z.uuid() }).parse(raw) : null;
+  const data = minutes ? z.object({ confirmed: z.literal(true), year: z.string().regex(/^20\d{2}$/), operationId: z.uuid(), format: z.enum(["txt", "pdf"]).default("txt") }).parse(raw) : null;
   if (minutes && (actor.member.role !== "admin" || actor.member.department !== "Mesa" || !/atas/i.test(board.id + board.name))) throw new HttpError(403, "Apenas a mesa pode confirmar a exportação de uma ata.");
-  const input = data ? { operationId: data.operationId, name: `${item.name.slice(0, 180)}.txt`, type: "text/plain", content: base64url.encode(new TextEncoder().encode(`${item.name}\n\n${item.description}`)).replaceAll("-", "+").replaceAll("_", "/") } : uploadInput.parse(raw);
+  const exportBytes = data?.format === "pdf" ? minutesPdf(item.name, item.description, data.year, item.updatedAt) : new TextEncoder().encode(`${item.name}\n\n${item.description}`);
+  const input = data ? { operationId: data.operationId, name: `${item.name.slice(0, 180)}.${data.format}`, type: data.format === "pdf" ? "application/pdf" : "text/plain", content: base64url.encode(exportBytes).replaceAll("-", "+").replaceAll("_", "/") } : uploadInput.parse(raw);
   const bytes = Uint8Array.from(atob(input.content), c => c.charCodeAt(0));
   if (!bytes.length || bytes.length > 10 * 1024 * 1024) throw new HttpError(400, "O arquivo deve ter entre 1 byte e 10 MB.");
   await connected(db, actor.uid, "drive.file");

@@ -3,9 +3,12 @@ import { Bell } from "lucide-react";
 import { useData } from "./data";
 import { claimPushInvitation } from "./push-invitation";
 
-type PushConfig = { enabled: boolean; publicKey: string; registeredEndpoint: string };
+type PushConfig = { enabled: boolean; publicKey: string; registeredEndpoint: string; deviceCount?: number; preferences?: { proposals: boolean; deadlines: boolean } };
+function currentDevice() { try { const key = "farol-push-device-v1"; let value = localStorage.getItem(key); if (!value || !/^[\w-]{1,80}$/.test(value)) { value = crypto.randomUUID(); localStorage.setItem(key, value); } return value; } catch { return ""; } }
 function useDevicePush() {
   const { api, demo } = useData();
+  const [deviceId] = useState(currentDevice);
+  const deviceHeaders: Record<string, string> = deviceId ? { "X-Farol-Device": deviceId } : {};
   const supported = !demo && window.isSecureContext && "serviceWorker" in navigator &&
     "PushManager" in window && "Notification" in window;
   const [config, setConfig] = useState<PushConfig>();
@@ -31,7 +34,7 @@ function useDevicePush() {
     void (async () => {
       try {
         const [settings, worker] = await Promise.all([
-          api<PushConfig>("/push"), navigator.serviceWorker.ready,
+          api<PushConfig>("/push", { headers: deviceHeaders }), navigator.serviceWorker.ready,
         ]);
         const subscription = await worker.pushManager.getSubscription();
         if (cancelled) return;
@@ -88,7 +91,7 @@ function useDevicePush() {
         subscription = null;
       }
       subscription ??= await registration.current.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      await api("/push", { method: "POST", body: JSON.stringify(subscription.toJSON()) });
+      await api("/push", { method: "POST", headers: deviceHeaders, body: JSON.stringify(subscription.toJSON()) });
       setActive(true); setInvitation(false);
       setMessage("Notificações ativas neste aparelho.");
     } catch {
@@ -100,7 +103,7 @@ function useDevicePush() {
     if (locked.current || !registration.current) return;
     locked.current = true; setBusy(true); setError(""); setMessage("");
     try {
-      await api("/push", { method: "DELETE" });
+      await api("/push", { method: "DELETE", headers: deviceHeaders });
       setActive(false); setInvitation(false);
       await (await registration.current.pushManager.getSubscription())?.unsubscribe();
       setMessage("Notificações desativadas neste aparelho.");
@@ -110,7 +113,13 @@ function useDevicePush() {
   }
   return { supported, ready, enabled: !!config?.enabled, permission,
     active: active && permission === "granted", busy, error, message, invitation,
-    activate, deactivate, refresh, dismiss: () => setInvitation(false) };
+    activate, deactivate, refresh, deviceCount: config?.deviceCount,
+    preferences: config?.preferences ?? { proposals: true, deadlines: true },
+    async savePreferences(preferences: { proposals: boolean; deadlines: boolean }) {
+      await api("/push", { method: "PATCH", headers: deviceHeaders, body: JSON.stringify(preferences) });
+      setConfig(value => value ? { ...value, preferences } : value);
+    },
+    dismiss: () => setInvitation(false) };
 }
 const PushContext = createContext<ReturnType<typeof useDevicePush> | null>(null);
 export function DevicePushProvider({ children }: { children: ReactNode }) {

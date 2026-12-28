@@ -12,6 +12,7 @@ Sistema interno em português para projetos, CRM, desenvolvimento e atendimento.
 
 | Documento | Conteúdo |
 | --- | --- |
+| [API e produtividade](docs/MELHORIAS-API-PRODUTIVIDADE-2026-12-28.md) | Lotes com prévia, Muse 1.4, saúde Google, horários, PDF, visualizações e Push por aparelho |
 | [Melhorias das diretorias](docs/MELHORIAS-DIRETORIAS-2026-12-26.md) | API de propostas, feed, contagens, Agenda por diretoria e validação por fase |
 | [Guia do Farol](docs/GUIA-DO-GESTAO.md) | Uso diário, primeiro acesso e pendências operacionais |
 | [Desenvolvimento](docs/DESENVOLVIMENTO.md) | Estrutura do código, frontend/API locais e comandos de verificação |
@@ -56,7 +57,7 @@ O Farol continua sendo um site e pode ser instalado pelo navegador, com ícone p
 - **Android:** abra o site publicado em HTTPS e toque em **Instalar aplicativo**. Se o navegador não oferecer o instalador automaticamente, use **Instalar aplicativo** ou **Adicionar à tela inicial** no menu do navegador.
 - **iPhone/iPad:** abra no Safari, toque em **Compartilhar → Adicionar à Tela de Início → Adicionar**. O botão no site mostra essas instruções.
 - A pessoa entra normalmente com sua conta autorizada. Instalar o PWA não cria outra conta nem substitui o login.
-- Sem conexão, novas navegações mostram uma página de reconexão. Quadros, anexos, integrações e operações no servidor precisam de internet. Não há edição operacional offline nem fila de alterações de usuário sem conexão.
+- Sem conexão, novas navegações mostram uma página de reconexão. Em uma sessão já aberta, quadros salvos localmente podem ser consultados em leitura, com indicação do horário da cópia. Anexos, integrações e operações no servidor precisam de internet. Não há edição operacional offline nem fila de alterações de usuário sem conexão.
 - O service worker guarda **somente arquivos públicos de instalação**: ícones, manifesto e página de reconexão. Não guarda HTML da conta, respostas de API, formulários, dados Firebase ou anexos. O login segue o comportamento existente do Firebase Authentication.
 - Atualizações não recarregam uma sessão aberta automaticamente. Quando houver uma versão aguardando, o aplicativo pede para salvar o trabalho antes de **Atualizar aplicativo**.
 
@@ -117,7 +118,7 @@ Depois do primeiro endereço definitivo, atualize `APP_ORIGIN`, os domínios aut
 
 Não há contratação de planos pagos. As cotas dos provedores continuam se aplicando. Confira o uso nos consoles Firebase, Supabase e Cloudflare. Erros de cota aparecem no aplicativo; alertas de orçamento não são limites rígidos de gasto. Este projeto não ativa Firebase Blaze.
 
-## Gmail, Agenda e GitHub
+## Google Agenda, Drive e GitHub
 
 Os adaptadores estão implementados; o teste com suas contas depende da configuração abaixo.
 
@@ -125,8 +126,7 @@ Os adaptadores estão implementados; o teste com suas contas depende da configur
 - GitHub OAuth: cadastre `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET`. Callback: `APP_ORIGIN/api/v1/integrations/github/callback`. Em Configurações, conecte a conta e associe `organização/repositório` a um quadro de desenvolvimento.
 - GitHub webhook opcional: cadastre `GITHUB_WEBHOOK_SECRET`; no repositório, configure `APP_ORIGIN/api/v1/integrations/github/webhook`, conteúdo JSON e eventos **Issues** e **Pull requests**. Assinaturas são verificadas e entregas repetidas são deduplicadas.
 - A sincronização GitHub lê cinco registros por lote, guarda o cursor e continua no agendador. Atualizações locais de título, descrição e estado são colocadas em uma fila. Uma escrita pendente local tem prioridade sobre uma leitura externa. Um repositório fica associado a uma conta responsável.
-- Em **Central de comunicação**, consulte mensagens recentes, crie eventos e revise e-mails antes de confirmar o envio.
-- Em **Entrada de tickets pelo Gmail**, escolha o quadro. Mensagens da caixa de entrada recebidas **após ativar** a conexão viram tickets; a importação percorre páginas e usa IDs estáveis para evitar duplicação. O conteúdo não é publicado como HTML.
+- Agenda e Drive são operados pelas ações do item. Gmail e importação de tickets por Gmail não estão habilitados nesta conexão; as rotas antigas são recusadas. E-mails transacionais usam o serviço Resend configurado separadamente.
 
 ## Conectar o aplicativo Muse
 

@@ -39,6 +39,7 @@ import { BackupReminder } from "./BackupSettings";
 import { DevicePushProvider, PushInvitation } from "./DevicePush";
 import { configured, useData } from "./data";
 import { GlobalSearch } from "./GlobalSearch";
+import { CommandPalette } from "./CommandPalette";
 import { itemLink, readItemLink } from "./item-link";
 import { MarineHub } from "./Marine";
 import { useNavigationModules } from "./NavigationSettings";
@@ -301,6 +302,14 @@ function Workspace() {
   const data = useData();
   const { state, member, activeBoard, setActiveBoard, demo } = data;
   const { enabled: enabledModules } = useNavigationModules();
+  const [commands, setCommands] = useState(false);
+  const [createItemRequested, setCreateItemRequested] = useState(false);
+  const [density, setDensity] = useState(() => { try { return localStorage.getItem("farol-density") === "compact" ? "compact" : "comfortable"; } catch { return "comfortable"; } });
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setCommands(value => !value); } };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const [target, setTarget] = useState(() => readItemLink(location.search));
   const [pendingLink, setPendingLink] = useState(
     () => !!readItemLink(location.search),
@@ -372,7 +381,8 @@ function Workspace() {
   const unread =
     state.notifications.filter((n) => !n.read).length + state.proposals.length;
   return (
-    <div className={"workspace " + (collapsed ? "collapsed" : "")}>
+    <div className={"workspace " + (collapsed ? "collapsed" : "")} data-density={density}>
+      {commands && <CommandPalette close={() => setCommands(false)} openBoard={openTarget} navigate={page => setPage(page)} search={() => setShowSearch(true)} create={() => { if (board) { setPage("board"); setCreateItemRequested(true); } }} />}
       <aside className="sidebar">
         <a href="/" className="brand">
           <img className="logo-symbol" src="/icons/farol-logo.png" alt="" />
@@ -398,6 +408,8 @@ function Workspace() {
           )}
         </button>
         <div className="nav-main">
+          <button onClick={() => setCommands(true)} aria-label="Comandos Ctrl K"><Search size={19} /><span>Comandos <kbd aria-hidden="true">Ctrl K</kbd></span></button>
+          <button aria-label={density === "compact" ? "Modo confortável" : "Modo compacto"} onClick={() => { const next = density === "compact" ? "comfortable" : "compact"; setDensity(next); try { localStorage.setItem("farol-density", next); } catch {} }}><Layers size={19} /><span>{density === "compact" ? "Modo confortável" : "Modo compacto"}</span></button>
           <button
             aria-label="Calendário consolidado"
             className={page === "calendar" ? "selected" : ""}
@@ -647,6 +659,8 @@ function Workspace() {
                   openItem={(id) => openTarget(board, id ?? "")}
                   favorite={favorites.includes(board.id)}
                   toggleFavorite={() => toggleFavorite(board.id)}
+                  createRequested={createItemRequested}
+                  consumeCreate={() => setCreateItemRequested(false)}
                 />
               ) : (
                 <Empty title="Seu espaço começa aqui">

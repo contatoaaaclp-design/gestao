@@ -16,6 +16,7 @@ export function googleFixture() {
   records.set(`members/${member.id}`, member); records.set(`boards/${board.id}`, board); records.set(`boards/${board.id}/items/${item.id}`, item);
   const write = (p: string, value: any) => { records.set(p, structuredClone(value)); versions.set(p, (versions.get(p) ?? 0) + 1); };
   db.get = async <T>(p: string) => { db.requestCount++; return structuredClone(records.get(p) ?? null) as T | null; };
+  db.getMany = async <T>(paths: string[]) => new Map(paths.filter(path => records.has(path)).map(path => [path, structuredClone(records.get(path)) as T]));
   db.versioned = async <T>(p: string) => { db.requestCount++; return records.has(p) ? { data: structuredClone(records.get(p)) as T, updateTime: String(versions.get(p) ?? 0) } : null; };
   db.versionedMany = async <T>(paths: string[]) => new Map((await Promise.all(paths.map(async path => [path, await db.versioned<T>(path)] as const))).filter((entry): entry is readonly [string, { data: T; updateTime: string }] => !!entry[1]));
   db.list = async <T>(p: string, n = 100) => [...records].filter(([key]) => key.startsWith(p + "/") && !key.slice(p.length + 1).includes("/")).slice(0, n).map(([, v]) => structuredClone(v) as T);

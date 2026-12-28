@@ -77,6 +77,11 @@ import { navigationRoute } from "./navigation";
 import { proposalNoticeWrites, scanProposalExpiry, proposalExpired } from "./proposal-notifications";
 import { departmentAccounts } from "../shared/marine";
 import { proposeTransfer } from "./department-transfer";
+import { apiError } from "./api-errors";
+import { batchRoute } from "./batch";
+import { integrationHealth } from "./integration-health";
+import { connectorProductivity } from "./connector-productivity";
+import { savedViewsRoute } from "./saved-views";
 const json = (value: unknown, status = 200) =>
   Response.json(value, {
     status,
@@ -202,6 +207,12 @@ export async function route(request: Request, env: Env): Promise<Response> {
   }
   interactive(actor);
   if (!["GET", "HEAD"].includes(method)) clearConnectorCache();
+  const healthResponse = await integrationHealth(request, db, actor, path);
+  if (healthResponse) return healthResponse;
+  const batchResponse = await batchRoute(request, db, actor, path);
+  if (batchResponse) return batchResponse;
+  const savedViews = await savedViewsRoute(request, db, actor, path);
+  if (savedViews) return savedViews;
   const proposalEdit = path.match(/^\/proposals\/([\w-]+)$/);
   if (proposalEdit && method === "PATCH") return json(await editProposal(request, db, actor, proposalEdit[1], await body(request)));
   if (proposalEdit && method === "GET") {
@@ -568,6 +579,10 @@ export async function route(request: Request, env: Env): Promise<Response> {
       throw new HttpError(400, "Coleção inválida.");
     if (["guestViews","financeSnapshots","meetingReviews","budgets","bankImportSettings"].includes(kind) && actor.member.role !== "admin") throw new HttpError(403,"Coleção restrita à mesa.");
     if(["eventRecords","eventBadges"].includes(kind)&&actor.member.role!=="admin"&&!["Eventos","Esportes"].includes(actor.member.department??""))throw new HttpError(403,"Fichas do evento restritas à equipe autorizada.");
+    if (kind === "savedViews") {
+      const page = await db.page<any>(`boards/${board.id}/savedViews`, 100, url.searchParams.get("pageToken") ?? "");
+      return json({ ...page, items: page.items.filter(view => view.shared || view.userId === actor.uid || actor.member.role === "admin") });
+    }
     return json(
       await listPage(
         db,
@@ -624,6 +639,10 @@ async function connector(
 ) {
   if (!actor.scopes.includes("read"))
     throw new HttpError(403, "Credencial sem permissão de leitura.");
+  const productivity = await connectorProductivity(request, db, actor, path);
+  if (productivity) return productivity;
+  const batch = await batchRoute(request, db, actor, path);
+  if (batch) return batch;
   const tracking = await connectorTracking(request, db, actor, path);
   if (tracking) return tracking;
   if (request.method === "GET" && path === "/connector/overview") return connectorOverview(db, actor, url.searchParams.get("pageToken") ?? "");
@@ -777,6 +796,7 @@ async function connector(
 }
 export default {
   async fetch(request: Request, env: Env) {
+    const requestId = crypto.randomUUID();
     try {
       const url = new URL(request.url);
       if (url.hostname === "gestao.aaaclp.com" && env.APP_ORIGIN === "https://farol.aaaclp.com") {
@@ -791,32 +811,13 @@ export default {
         !new URL(request.url).pathname.startsWith("/guest/")
       )
         return env.ASSETS.fetch(request);
-      return await route(request, env);
+      const response = await route(request, env);
+      const headers = new Headers(response.headers);
+      headers.set("X-Request-Id", requestId);
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     } catch (e) {
-      if (e instanceof z.ZodError)
-        return json(
-          {
-            error: "Dados inválidos.",
-            details: e.issues.map((i) => ({
-              path: i.path,
-              message: i.message,
-            })),
-          },
-          400,
-        );
-      if (e instanceof HttpError) {
-        const response = json({ error: e.message, ...(e.status === 429 ? { action: "Aguarde o tempo de Retry-After e aumente o intervalo entre tentativas." } : {}) }, e.status);
-        if (e.status === 429 || e.status === 503) response.headers.set("Retry-After", "600");
-        return response;
-      }
-      console.error(
-        "request_failed",
-        e instanceof Error ? e.name : "UnknownError",
-      );
-      return json(
-        { error: "Não foi possível concluir a operação. Tente novamente." },
-        500,
-      );
+      if (!(e instanceof z.ZodError) && !(e instanceof HttpError)) console.error("request_failed", requestId, e instanceof Error ? e.name : "UnknownError");
+      return apiError(e, requestId);
     }
   },
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext) {

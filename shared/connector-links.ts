@@ -19,7 +19,7 @@ export function proposalResult(p: Proposal, origin: string, time = Date.now()) {
     itemExists: state === "approved" && p.action !== "rename_group", idempotencyKey: p.idempotencyKey,
     expiresAt, ageSeconds: Math.max(0, Math.floor((time - Date.parse(p.createdAt)) / 1000)),
     updatedAt: p.updatedAt ?? p.reviewedAt ?? p.createdAt,
-    origin: { type: "connector", name: p.credentialName ?? "Muse" },
+    origin: { type: p.source === "interactive" ? "interactive" : "connector", name: p.credentialName ?? "Muse" },
     ...connectorLinks(origin, p.boardId, p.action === "rename_group" ? "" : p.itemId,
       String(p.payload.group ?? ""), p.id) };
 }

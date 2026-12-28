@@ -184,6 +184,7 @@ export type Member = {
 };
 export type Team = { id: string; name: string; memberIds: string[] };
 export type Proposal = {
+  source?: "connector" | "interactive";
   expiryReminderAt?: string;
   requestFingerprint?: string;
   updatedAt?: string;
@@ -320,6 +321,18 @@ export function canReviewProposal(board: Board, member: Member, proposerId: stri
   return member.active && canAccess(board, member.id, member.role, member.teamIds) &&
     (member.role === "admin" || (board.accessPolicy === "department" && member.department === board.department) ||
       (board.accessPolicy === "shared" && !!department && department === member.department) || (!board.accessPolicy && member.id === proposerId));
+}
+export const departmentNames = ["Mesa", "Esportes", "Eventos", "Marketing", "Sociocultural", "Produtos"] as const;
+// A transfer proposal changes ONLY the department, to a different known department.
+// It is the one proposal the destination department may confirm while the item
+// still belongs to the origin; any extra field keeps the normal own-department rule.
+export function isDepartmentTransfer(action: string, payload: Record<string, unknown> | undefined, currentDepartment: string | undefined) {
+  if (action !== "update" || !payload) return false;
+  const keys = Object.keys(payload);
+  return keys.length === 1 && keys[0] === "department" &&
+    typeof payload.department === "string" &&
+    (departmentNames as readonly string[]).includes(payload.department) &&
+    !!currentDepartment && payload.department !== currentDepartment;
 }
 export function canEditBoard(board: Board, member: Member) {
   if (board.readOnly) return false;

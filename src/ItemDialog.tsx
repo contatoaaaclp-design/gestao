@@ -1,10 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { canEditItem, type Board, type Item } from "../shared/model";
 import { useData } from "./data";
 import { Modal, act } from "./ui";
-const ItemDetail = lazy(() =>
-  import("./ItemDetail").then((m) => ({ default: m.ItemDetail })),
-);
+import { ItemDetail } from "./ItemDetail";
 
 export function ItemDialog({
   board,
@@ -46,15 +44,13 @@ export function ItemDialog({
   const item = restored ?? local ?? (remote?.id === itemId ? remote : null);
   if (item && !item.deleted)
     return (
-      <Suspense fallback={<p role="status">Abrindo item…</p>}>
-        <ItemDetail
-          key={item.id}
-          item={item}
-          board={board}
-          close={close}
-          returnFocus={returnFocus.current}
-        />
-      </Suspense>
+      <ItemDetail
+        key={item.id}
+        item={item}
+        board={board}
+        close={close}
+        returnFocus={returnFocus.current}
+      />
     );
   const canRestore = !!item && !!member && canEditItem(board, item, member);
   return (

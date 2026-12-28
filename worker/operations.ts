@@ -351,7 +351,8 @@ export async function saveItem(
       },
     });
   if (!previous || previous.owner !== item.owner || previous.department !== item.department) {
-    writes.push(...emailOutbox(emailEvent(`assignment-${board.id}-${item.id}-${item.updatedAt}`, "assignment", board, item, emailDepartment)));
+    // Distinct changes may share a millisecond; use the committed audit identity.
+    writes.push(...emailOutbox(emailEvent(`assignment-${board.id}-${item.id}-${activity.id}`, "assignment", board, item, emailDepartment)));
   }
   await db.commit(writes);
   if (item.googleCalendar && (confirmedProposal || previous?.googleCalendar) && db.env.GOOGLE_CLIENT_ID) {

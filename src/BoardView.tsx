@@ -169,7 +169,6 @@ export function BoardView({
   }, [board.id, view]);
   const file = useRef<HTMLInputElement>(null);
   const [guestViews, setGuestViews] = useState(false);
-  useEffect(() => { if (navigator.onLine) import("./ItemDetail").catch(() => {}); }, []);
   const all = state.items.filter((i) => i.boardId === board.id);
   let items = (
     trash ? all.filter((i) => i.deleted || i.archived) : visibleItems(all)

@@ -5,7 +5,7 @@ import { approveProposal, saveItem } from "../worker/operations";
 import { readInbox } from "../worker/inbox";
 import { validateProposalPayload } from "../worker/connector-tracking";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 async function setup() {
   const f = await transferFixture(); vi.stubGlobal("fetch", f.mockFetch);
   const propose = () => proposeTransfer(f.db, f.actors.Marketing, f.board.id, f.item.id, { department: "Produtos", sourceUpdatedAt: f.current().updatedAt });
@@ -66,10 +66,16 @@ it("manter responsável antigo não devolve edição nem diretoria à origem", a
 
 it("criar ou trocar responsável continua atribuindo sua diretoria quando não há diretoria explícita", async () => {
   const f = await setup();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-28T12:00:00Z"));
   const created = await saveItem(f.db, f.actor, f.board, "assigned-new", { name: "Demanda nova", owner: "marketing" });
   expect(created.department).toBe("Marketing");
   const moved = await saveItem(f.db, f.actor, f.board, created.id, { name: created.name, owner: "produtos" });
   expect(moved.department).toBe("Produtos");
+  expect(moved.updatedAt).toBe(created.updatedAt);
+  const notices = [...f.records.values()].filter(value => value.emailOnly && value.email?.itemId === created.id);
+  expect(notices).toHaveLength(2);
+  expect(new Set(notices.map(value => value.id)).size).toBe(2);
 });
 
 it("diretoria não edita item alheio nem transfere diretamente; mensagem orienta o fluxo", async () => {

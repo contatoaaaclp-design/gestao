@@ -7,6 +7,7 @@ const PUBLIC_FILES = [
   "/manifest.webmanifest",
   "/icons/farol-logo.png",
   "/icons/icon-192.png",
+  "/icons/notification-badge-96.png",
   "/icons/icon-512.png",
   "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png",
@@ -34,7 +35,7 @@ self.addEventListener("message", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data?.json() ?? {}; } catch { /* use generic message */ }
-  event.waitUntil(self.registration.showNotification("Farol", { body: "Há atualizações na sua caixa de entrada.", icon: "/icons/icon-192.png", tag: typeof data.tag === "string" ? data.tag : "farol-inbox" }));
+  event.waitUntil(self.registration.showNotification("Farol", { body: "Há atualizações na sua caixa de entrada.", icon: "/icons/icon-192.png", badge: "/icons/notification-badge-96.png", tag: typeof data.tag === "string" ? data.tag : "farol-inbox" }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

@@ -18,6 +18,7 @@ export function pwaBuild(): Plugin {
         "manifest.webmanifest",
         "icons/farol-logo.png",
         "icons/icon-192.png",
+        "icons/notification-badge-96.png",
         "icons/icon-512.png",
         "icons/icon-maskable-512.png",
         "icons/apple-touch-icon.png",

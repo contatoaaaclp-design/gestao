@@ -48,6 +48,12 @@ test("manifesto, ícones e service worker de produção estão disponíveis", as
   expect(
     manifest.icons.some((i: { purpose: string }) => i.purpose === "maskable"),
   ).toBe(true);
+  const badge = await request.get("/icons/notification-badge-96.png");
+  expect(badge.ok()).toBe(true);
+  expect(badge.headers()["content-type"]).toContain("image/png");
+  const badgeBytes = await badge.body();
+  expect([badgeBytes.readUInt32BE(16), badgeBytes.readUInt32BE(20)]).toEqual([96, 96]);
+  expect(await page.evaluate(async () => !!(await caches.match("/icons/notification-badge-96.png")))).toBe(true);
   expect(
     await page.locator('link[rel="apple-touch-icon"]').getAttribute("href"),
   ).toBe("/icons/apple-touch-icon.png");

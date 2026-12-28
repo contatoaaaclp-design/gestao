@@ -311,3 +311,11 @@ Commit: `7e1d996f929812d0bd042cddc6ce4f383851abfff34c990829753a142d6cc5e7` · pu
 ## Publicação registrada
 
 Commit: `294924deedf2b472e5299c6e5074eada06d7dcf75f26dbb7055bc9478911f521` · publicação: 2026-12-28T04:16:27Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Convite de notificações na primeira abertura — 28/12/2026
+
+Implementado cartão no topo do espaço autenticado: **“Os avisos do Farol, perto de você”**, com a frase **“Receba avisos de propostas novas e prazos da sua diretoria neste aparelho.”** e botões **Ativar notificações** / **Agora não**. O pedido nativo depende do clique; não há solicitação automática de permissão. O convite só aparece com suporte, serviço configurado e permissão ainda não decidida, fora da demonstração.
+
+Preferência por navegador/aparelho, independente da conta: no máximo uma impressão por sessão, intervalo mínimo de sete dias e teto de três impressões totais. “Agora não” fecha sem bloquear o app. Configurações mostra Push no topo, com **Ativo neste aparelho**, **Desativado** ou **Bloqueado pelo navegador**, incluindo orientação curta para desbloqueio. Ativo exige permissão concedida e correspondência entre a inscrição local e a registrada no servidor. O envio existente continua em **um aparelho por conta**; ativar em outro substitui o anterior. Não houve mudança de destinatários, textos, horários de envio ou autorização de propostas/Muse.
+
+Validação local completa: **280 unitários/de servidor**, **15 regras/transporte REST no emulador**, **140 E2E** desktop/celular (20 novos), **38 acessibilidade** e **15 PWA** (3 exclusões preexistentes), além de TypeScript/Vite e dry-run aprovados. CI e publicação pelo pipeline normal ainda pendentes neste registro. Roteiro de homologação no celular e limites em [VALIDACAO.md](VALIDACAO.md). Nenhum serviço, pacote ou plano novo, envio de teste real ou alteração de dado institucional.

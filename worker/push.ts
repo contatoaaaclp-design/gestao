@@ -35,7 +35,8 @@ export async function pushRoute(
   if (path !== "/push") return null;
   if (request.method === "GET")
     return Response.json(
-      { enabled: enabled(db), publicKey: db.env.VAPID_PUBLIC_KEY ?? "" },
+      { enabled: enabled(db), publicKey: db.env.VAPID_PUBLIC_KEY ?? "",
+        registeredEndpoint: (await db.get<{ endpoint: string }>(`pushSubscriptions/${actor.uid}`))?.endpoint ?? "" },
       { headers: { "Cache-Control": "no-store" } },
     );
   if (request.method === "DELETE") {

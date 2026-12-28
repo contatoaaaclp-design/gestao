@@ -36,6 +36,7 @@ import {
   visibleItems,
 } from "../shared/model";
 import { BackupReminder } from "./BackupSettings";
+import { DevicePushProvider, PushInvitation } from "./DevicePush";
 import { configured, useData } from "./data";
 import { GlobalSearch } from "./GlobalSearch";
 import { itemLink, readItemLink } from "./item-link";
@@ -130,7 +131,7 @@ export default function App() {
     );
   return (
     <>
-      <Workspace />
+      <DevicePushProvider key={member.id}><Workspace /></DevicePushProvider>
       <Toast />
     </>
   );
@@ -614,6 +615,7 @@ function Workspace() {
           </label>
         </div>
         <div className="page-content">
+          <PushInvitation />
           <Suspense fallback={<p role="status">Carregando tela…</p>}>
             <BackupReminder />
             {unavailableTarget ? (

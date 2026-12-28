@@ -319,3 +319,7 @@ Implementado cartão no topo do espaço autenticado: **“Os avisos do Farol, pe
 Preferência por navegador/aparelho, independente da conta: no máximo uma impressão por sessão, intervalo mínimo de sete dias e teto de três impressões totais. “Agora não” fecha sem bloquear o app. Configurações mostra Push no topo, com **Ativo neste aparelho**, **Desativado** ou **Bloqueado pelo navegador**, incluindo orientação curta para desbloqueio. Ativo exige permissão concedida e correspondência entre a inscrição local e a registrada no servidor. O envio existente continua em **um aparelho por conta**; ativar em outro substitui o anterior. Não houve mudança de destinatários, textos, horários de envio ou autorização de propostas/Muse.
 
 Validação local completa: **280 unitários/de servidor**, **15 regras/transporte REST no emulador**, **140 E2E** desktop/celular (20 novos), **38 acessibilidade** e **15 PWA** (3 exclusões preexistentes), além de TypeScript/Vite e dry-run aprovados. CI e publicação pelo pipeline normal ainda pendentes neste registro. Roteiro de homologação no celular e limites em [VALIDACAO.md](VALIDACAO.md). Nenhum serviço, pacote ou plano novo, envio de teste real ou alteração de dado institucional.
+
+## Publicação registrada
+
+Commit: `629639a403a81d014979e653b2791aafad4287a993632dbbea8924332e1398da` · publicação: 2026-12-28T12:02:09Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

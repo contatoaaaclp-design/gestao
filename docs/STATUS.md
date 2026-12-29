@@ -385,3 +385,7 @@ Commit: `6e66feae134ffd58bad6f0c896ee5a4cf9c2bf4d6d26c16982d3c920a36b6ae2` · pu
 O [PR #48](https://github.com/contatoaaaclp-design/gestao/pull/48) fornece o farol monocromático para a barra, preservando os arquivos coloridos. O [PR #49](https://github.com/contatoaaaclp-design/gestao/pull/49) corrigiu a descrição longa do registro e a repetição limitada do download. Publicação final às **14h54min55s de São Paulo**, [pipeline 52351253135](https://github.com/contatoaaaclp-design/gestao/actions/runs/52351253135), Worker `ac6a0bdd-cc00-4f53-b1e7-8daaa8dd4cf3`, com check/deploy verdes e PR de registro criado com 264 caracteres. Suíte: 287 unitários, 15 regras, 144 E2E, 38 acessibilidade e 15 PWA (3 exclusões preexistentes), build/dry-run e comparação do artefato aprovados.
 
 Smoke às 14h55: frontend/API no commit publicado, novo PNG 96×96 correto, ícone colorido 192×192 igual ao arquivo preservado e service worker fornecendo badge novo com icon anterior. Evidência `artifacts/badge-workflow-smoke-20261228.json`. Nenhum Push ou proposta de teste foi criado para esta mudança visual. Atualizar o aplicativo/service worker e conferir numa notificação nova; avisos já exibidos não são redesenhados, e a aparência final é controlada pelo Android/navegador.
+
+## Publicação registrada
+
+Commit: `964fcdd517e3fc9055141c49df06bfb32d268f4b9383e6590f9e11ec613a7f7f` · publicação: 2026-12-28T23:59:06Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

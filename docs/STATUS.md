@@ -1,5 +1,13 @@
 # Inventário e critérios de entrega
 
+## Consolidação de dependências — 28/12/2026
+
+Branch `chore/deps-consolidar-28-12`, baseada diretamente na main `73d58e6`, posterior a `964fcdd`. Inclui TypeScript **7.1.2**, `@types/node` **26.6.12**, Worker types **5.20261223.1**, plugin React **6.4.0**, Vite **8.4.6**, Lucide React **1.96.0** e Wrangler **4.177.0**. Lockfile regenerado com npm 10.9.8; demais dependências diretas preservadas.
+
+Validação local em Node **24.12.0**/Java 21: **302 unitários/servidor, 15 regras em emulador isolado, 154 E2E desktop/celular, 38 acessibilidade e 15 PWA**, com três exclusões PWA preexistentes. Build TypeScript/Vite, `check:worker` e dry-run explícito aprovados; zero vulnerabilidades conhecidas na auditoria de produção e árvore npm sem peers inválidos. Nenhuma correção de fonte ou mudança de comportamento foi necessária. Configuração TypeScript original preservada, incluindo `strict` e o `skipLibCheck` preexistente; os conflitos ambientais DOM/Worker/Node já presentes na base foram reproduzidos separadamente e estão detalhados em VALIDACAO, sem afirmar ausência de colisões fora da configuração do projeto. Tipos Node 26 não autorizam APIs exclusivas desse runtime.
+
+Destino: substituição de **#35, #38, #39, #40 e #41** pelo [PR único #54](https://github.com/contatoaaaclp-design/gestao/pull/54); encerramento dos originais somente após CI verde, com comentário de referência ao substituto e à execução aprovada. Nenhum pacote excluído ou ignore de major necessário. Nenhum merge, deploy manual, serviço pago, credencial, permissão ou dado de produção alterado. Evidências em `artifacts/deps-20261228/`; produção continua na publicação `964fcdd`.
+
 ## Resposta aos cliques e leituras após gravações — 27/12/2026
 
 Implementado: feedback comum em `act`, com spinner, `aria-busy`, `aria-disabled` e bloqueio de nova ativação por mouse/teclado enquanto a operação estiver pendente; ambas as decisões de uma proposta ficam bloqueadas juntas. Estado acessível de processamento, confirmação ao concluir e erro visível. Ações encadeadas compartilham o bloqueio até a última terminar. O mecanismo fica fora do estado do quadro, evitando um novo render do quadro só para exibir o progresso. O formulário ItemDetail já tinha `busy` próprio, preservado. Entradas de modal/toast e cores das abas usam transições de 160 ms; movimento reduzido desativa animações, inclusive o spinner. Não havia animação contínua pesada no CSS anterior que explicasse a espera nas gravações.

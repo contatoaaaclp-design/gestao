@@ -72,6 +72,22 @@ npx tsx scripts/admin.ts provision SEU_UID seu@email.com 'Seu nome'
 
 Esse comando cria o membro administrativo no Firestore; não cria uma conta de login. Convide as demais pessoas pelo painel depois.
 
+## Preparar banco e arquivos em um ambiente novo
+
+Use Firebase Spark com Authentication Google e Firestore nativo; escolha a região antes de gravar dados. As regras e os índices não são publicados pelo deploy do Worker. No projeto de destino revisado, execute:
+
+```powershell
+npx firebase-tools@14.22.0 deploy --only 'firestore:rules,firestore:indexes' --project SEU_PROJECT_ID
+```
+
+No Supabase gratuito, execute o [schema de armazenamento](../scripts/supabase.sql) pelo SQL Editor. Mantenha o bucket `gestao` privado, com limite de 10 MB por arquivo e sem políticas públicas de leitura/escrita. Cadastre os dois segredos do Storage somente no backend. Upload/download usa URLs temporárias após conferir acesso ao quadro; copiar binários em restauração é procedimento separado do JSON.
+
+## Integração GitHub opcional
+
+Cadastre `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` no Worker, com callback `APP_ORIGIN/api/v1/integrations/github/callback`. Conecte em Configurações e associe `organização/repositório` a um quadro de desenvolvimento. Webhook opcional usa `GITHUB_WEBHOOK_SECRET`, URL `APP_ORIGIN/api/v1/integrations/github/webhook`, conteúdo JSON e eventos Issues/Pull requests. Assinaturas e entregas repetidas são verificadas pelo backend.
+
+A sincronização lê cinco registros por lote, persiste cursor e retoma no agendador. Atualizações locais ficam em fila e prevalecem sobre leitura externa pendente; um repositório usa uma conta responsável. Código disponível não comprova credenciais ou homologação da conta atual; conferir somente se a integração for habilitada.
+
 ## O que depende de outras contas
 
 Anexos exigem o projeto Supabase, bucket privado e `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`. Agenda/Drive seguem [GOOGLE](GOOGLE.md), com diagnóstico das seis contas; Gmail não é habilitado. GitHub depende de OAuth/webhook; Muse usa o [OpenAPI 1.4.0 e os perfis autorizados](CONECTOR-MUSE.md). E-mail Resend tem configuração própria em [EMAIL](EMAIL.md). O banco principal continua Firebase. Sem essas conexões, não considere as integrações validadas.

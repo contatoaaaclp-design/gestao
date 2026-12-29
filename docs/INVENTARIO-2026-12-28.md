@@ -42,11 +42,11 @@ Não se copiam integralmente os 188 KB dos dois diários para o arquivo morto: o
 
 Os tamanhos são bytes dos arquivos de `docs/`, incluindo subpastas e imagem, sem tamanho de diretórios ou compressão Git. A medição final aparece abaixo após a verificação. Nenhum arquivo de código, workflow, dependência, permissão ou dado operacional faz parte deste diff. Nenhum merge ou deploy manual foi executado.
 
-Verificações locais desta revisão: 302 testes unitários/servidor em 42 arquivos aprovados com Node 24.12.0; 145 links internos, incluindo âncoras, conferidos sem erro; UTF-8 e `git diff --check` aprovados. O projeto não fornece lint Markdown. A CI do PR executa as demais suítes normais, sem publicação de branch de documentação.
+Verificações locais desta revisão: 302 testes unitários/servidor em 42 arquivos aprovados com Node 24.12.0; 146 links internos, incluindo âncoras, conferidos sem erro; UTF-8 e `git diff --check` aprovados. O projeto não fornece lint Markdown. A CI do PR executa as demais suítes normais, sem publicação de branch de documentação.
 
 | Conjunto | Antes (bytes) | Depois (bytes) | Redução |
 | --- | ---: | ---: | ---: |
-| `docs/` inteira, com histórico/imagem | 659,537 | 440,555 | 33.2% |
-| Markdown de `docs/` | 372,332 | 153,350 | 58.8% |
+| `docs/` inteira, com histórico/imagem | 659,537 | 442,182 | 33.0% |
+| Markdown de `docs/` | 372,332 | 154,977 | 58.4% |
 | `STATUS.md` | 72,928 | 3,361 | 95.4% |
 | `VALIDACAO.md` | 115,874 | 7,143 | 93.8% |

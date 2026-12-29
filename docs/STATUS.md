@@ -397,3 +397,7 @@ Smoke às 14h55: frontend/API no commit publicado, novo PNG 96×96 correto, íco
 ## Publicação registrada
 
 Commit: `964fcdd517e3fc9055141c49df06bfb32d268f4b9383e6590f9e11ec613a7f7f` · publicação: 2026-12-28T23:59:06Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.
+
+## Publicação registrada
+
+Commit: `e3679679644b33e08e4b426cbdd8b2c6cf51c636d1d31f641552eee01befcbe2` · publicação: 2026-12-29T01:07:45Z (UTC). Deploy concluído; validação funcional com contas reais continua pendente.

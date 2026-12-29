@@ -16,7 +16,7 @@ As leituras de verificação após alterações usam parâmetro único de consul
 
 **Aplicativo Muse:** após o roteiro de atualização do OpenAPI e consultas de permissões, busca paginada por “reunião” no quadro Atas e contexto de um resultado quando disponível, o usuário confirmou que o teste passou. Essa confirmação é a evidência do ensaio dentro do aplicativo; a execução não foi observada diretamente pelo agente. As escritas, conflitos e lotes foram validados por HTTP autenticado conforme descrito acima, sem afirmar que esses fluxos de escrita também foram executados pelo Muse.
 
-**Validações complementares:** demais contas Google, transferência/fallback/reconexão, formato TXT, escritas dentro do aplicativo Muse e Push em aparelhos físicos. Os estados de conexão registrados no banco não comprovam uma chamada atual ao Google. **Encerramento:** revogar a credencial temporária “Homologação PR51” pela interface normal do Farol; essa revogação ainda depende do usuário. A credencial habitual do Muse deve ser preservada.
+**Validações complementares:** demais contas Google, transferência/fallback/reconexão, formato TXT, escritas dentro do aplicativo Muse e Push em aparelhos físicos. Os estados de conexão registrados no banco não comprovam uma chamada atual ao Google. **Encerramento:** o usuário optou por pular a revogação da credencial temporária “Homologação PR51”; ela foi mantida ativa, com escopo e validade originais. A credencial habitual do Muse também foi preservada.
 
 ## Contraste durante animações — preparação da publicação de 28/12/2026
 

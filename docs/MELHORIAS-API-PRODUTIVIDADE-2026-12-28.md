@@ -50,7 +50,7 @@ O usuário forneceu uma credencial local fora do repositório, validada com aces
 
 Após a publicação de `964fcdd`, passaram 29 requisições autenticadas de homologação do conector, usando credencial gerada pelo usuário e limitada ao quadro Atas. O ciclo real da Agenda da Mesa foi aprovado: envio pela sessão humana, atualização pelo conector com horário/fuso e remoção do evento aceita pela integração sem erro. O usuário também exportou e inspecionou um PDF institucional em Gestão 2027 e informou ter removido somente esse arquivo para a lixeira do Drive. A API confirmou o vínculo PDF; os três itens e o documento descartáveis foram removidos pelo conector, preservando auditoria/lixeira. O usuário confirmou ainda que o teste de consultas dentro do Muse passou, após o roteiro de atualização do OpenAPI, permissões e busca/contexto. Essa execução no aplicativo foi confirmada pelo usuário, sem observação direta pelo agente. Nenhuma conexão ou permissão OAuth foi alterada. Evidências e limites da comprovação em [VALIDACAO](VALIDACAO.md).
 
-Checklist complementar (Agenda/PDF da Mesa e consultas no Muse já conferidos; revogar a credencial temporária “Homologação PR51” ao encerrar):
+Checklist complementar (Agenda/PDF da Mesa e consultas no Muse já conferidos; por decisão do usuário, a credencial temporária “Homologação PR51” foi mantida com escopo e validade originais):
 
 1. Titulares conferem as seis contas e consentimentos na central. Ausência de erro registrado não comprova funcionamento real.
 2. Mesa e diretoria usam uma demanda descartável, enviam dia inteiro e depois horário explícito, conferem link, atualização, conclusão e remoção.

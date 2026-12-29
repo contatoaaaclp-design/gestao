@@ -1,5 +1,31 @@
 # Verificação da versão inicial
 
+## Dependências consolidadas sobre a main atual — 28/12/2026
+
+Branch `chore/deps-consolidar-28-12` criada de `origin/main` em `73d58e6`, posterior à publicação `964fcdd`, sem usar branches antigas como base. Atualizações diretas limitadas a:
+
+| Pacote | Versão final | Origem |
+| --- | --- | --- |
+| `typescript` | `7.1.2` | #35 |
+| `@types/node` | `26.6.12` | #35 |
+| `@cloudflare/workers-types` | `5.20261223.1` | #39, substitui a versão menor de #35 |
+| `@vitejs/plugin-react` | `6.4.0` | #38 |
+| `vite` | `8.4.6` | #38 |
+| `lucide-react` | `1.96.0` | #40 |
+| `wrangler` | `4.177.0` | #41 |
+
+Versões fixadas no manifesto e lockfile regenerado com npm **10.9.8**, incluindo conferência em **Node 24.12.0**. Demais dependências diretas preservadas; diferenças transitivas decorrem dos pacotes atualizados, incluindo compilador nativo TypeScript, Rolldown e workerd/Miniflare. `npm ls --all` terminou com código zero e a auditoria de produção não encontrou vulnerabilidades conhecidas.
+
+**Compatibilidade:** Vite aceita `@types/node ^20.19.0 || >=22.12.0` e `tsx ^4.8.1`; plugin React exige Vite `^8.0.0`; Vitest 5.1.2 aceita Vite `^6.4.0 || ^7.0.0 || ^8.0.0` e tipos Node `^22.0.0 || >=24.0.0`. Vite/plugin exigem Node `^20.19.0 || >=22.12.0`, Vitest aceita Node 24, tsx 4.23.16 exige Node >=18 e Wrangler >=22.19. Nenhum desses pacotes declara peer que rejeite TypeScript 7. A estação padrão permanece em Node 22.23.2, mas esta validação usou Node **24.12.0** isolado e Java 21. Os tipos Node 26 excedem o runtime: nenhuma API exclusiva do Node 26 foi introduzida; testes de servidor e ferramentas executaram no Node 24.
+
+**Limite dos globais:** `strict`, `types`, bibliotecas DOM e o `skipLibCheck: true` já existente foram preservados. A checagem normal de todos os fontes passa. Um diagnóstico adicional com arquivo vazio, DOM/Worker/Node e `skipLibCheck` desativado reproduziu colisões na combinação anterior da main (TypeScript 5.9.3, tipos Node 22.20.8 e Worker 5.20261216.1: 110 diagnósticos) e na nova (356); TypeScript 7 com tipos anteriores produziu 341. Os totais não são comparação direta de gravidade: o compilador mudou a apresentação dos identificadores duplicados. Não se declara ausência de conflitos entre todas as bibliotecas globais sem `skipLibCheck`; a mistura já existe na base e continua como limite da configuração atual. O diagnóstico completo do projeto também foi guardado. Nenhuma opção foi afrouxada para aprovar a atualização.
+
+Resultados locais: **302 unitários/de servidor em 42 arquivos**, **15 regras/transporte REST** em emulador Firestore isolado `demo-gestao` na porta 18091, **154 E2E desktop/celular**, **38 acessibilidade** e **15 PWA aprovados, com as três exclusões preexistentes conforme perfil**. Build TypeScript/Vite, `npm run check:worker` e `wrangler deploy --dry-run` aprovados; ambos os dry-runs empacotaram 3136,19 KiB (628,59 KiB gzip), sem publicação. Unitários com quatro workers e suítes de navegador com dois, sem mudar timeouts, cobertura ou exclusões. Não houve falha das suítes nem necessidade de correção de código-fonte. O build conserva o aviso de chunks maiores que 500 kB.
+
+Evidências locais ignoradas em `artifacts/deps-20261228/`: `compatibility.log`, `dependency-tree.json`, `audit-production.json`, `build.log`, `unit.log`, `rules.log`, `e2e.log`, `a11y.log`, `pwa.log`, `worker.log`, `wrangler-dry-run.log` e diagnósticos `globals-*.log`. Configuração temporária do emulador removida ao encerrar a execução.
+
+**Destino dos PRs:** substituição de #35 (TypeScript/Node), #38 (Vite/React), #39 (Worker types), #40 (ícones) e #41 (Wrangler) por um único PR desta branch. O encerramento dos originais fica condicionado à CI verde no commit consolidado, com comentário de referência ao substituto e à execução aprovada. Todos os sete pacotes entraram; nenhuma incompatibilidade exigiu exclusão de pacote ou `ignore` no Dependabot. Sem merge, deploy manual, credencial nova, alteração de permissões ou escrita de dados de produção; a versão publicada permanece `964fcdd`.
+
 ## API 1.4 publicada e conector real — 28/12/2026
 
 Os PRs [#51](https://github.com/contatoaaaclp-design/gestao/pull/51) e [#52](https://github.com/contatoaaaclp-design/gestao/pull/52) foram incorporados. O [pipeline 52411723750](https://github.com/contatoaaaclp-design/gestao/actions/runs/52411723750) aprovou **302 testes unitários/de servidor, 15 regras, 154 E2E, 38 acessibilidade e 15 PWA**, com três exclusões PWA preexistentes. Build, Worker, comparação do artefato e publicação aprovados em Node 24. Commit publicado `964fcdd517e3fc9055141c49df06bfb32d268f4b9383e6590f9e11ec613a7f7f`, às **20h59min06s de São Paulo**; Worker `fa71cd55-b90f-461f-8baf-7fd2cdf14c80`.

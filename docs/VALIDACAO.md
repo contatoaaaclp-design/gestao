@@ -24,7 +24,7 @@ Resultados locais: **302 unitários/de servidor em 42 arquivos**, **15 regras/tr
 
 Evidências locais ignoradas em `artifacts/deps-20261228/`: `compatibility.log`, `dependency-tree.json`, `audit-production.json`, `build.log`, `unit.log`, `rules.log`, `e2e.log`, `a11y.log`, `pwa.log`, `worker.log`, `wrangler-dry-run.log` e diagnósticos `globals-*.log`. Configuração temporária do emulador removida ao encerrar a execução.
 
-**Destino dos PRs:** substituição de #35 (TypeScript/Node), #38 (Vite/React), #39 (Worker types), #40 (ícones) e #41 (Wrangler) por um único PR desta branch. O encerramento dos originais fica condicionado à CI verde no commit consolidado, com comentário de referência ao substituto e à execução aprovada. Todos os sete pacotes entraram; nenhuma incompatibilidade exigiu exclusão de pacote ou `ignore` no Dependabot. Sem merge, deploy manual, credencial nova, alteração de permissões ou escrita de dados de produção; a versão publicada permanece `964fcdd`.
+**Destino dos PRs:** substituição de #35 (TypeScript/Node), #38 (Vite/React), #39 (Worker types), #40 (ícones) e #41 (Wrangler) pelo [PR único #54](https://github.com/contatoaaaclp-design/gestao/pull/54). O encerramento dos originais fica condicionado à CI verde no commit consolidado, com comentário de referência ao substituto e à execução aprovada. Todos os sete pacotes entraram; nenhuma incompatibilidade exigiu exclusão de pacote ou `ignore` no Dependabot. Sem merge, deploy manual, credencial nova, alteração de permissões ou escrita de dados de produção; a versão publicada permanece `964fcdd`.
 
 ## API 1.4 publicada e conector real — 28/12/2026
 

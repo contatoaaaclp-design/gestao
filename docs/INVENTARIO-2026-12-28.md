@@ -13,7 +13,7 @@ Base: `e367967`, mesma versão conferida no frontend/API públicos e no pipeline
 | `docs/NOTIFICACOES.md` | a | Sete dias, lembretes atuais, sinais da caixa e até cinco aparelhos Push |
 | `docs/EMAIL.md` | a | Configuração/fila Resend preservadas, evidências centralizadas e tetos identificados como configuração do projeto |
 | `docs/TROCA-DE-GESTAO.md` | a | Mantido checklist, atualizado para credenciais/perfis atuais e revisão de contas/aparelhos |
-| `docs/BACKUP-E-RESTAURACAO.md` | a | Conteúdo atual, visualizações/recorrências, limites de Auth/binários/credenciais e conferência de vínculos/contadores restaurados |
+| `docs/BACKUP-E-RESTAURACAO.md` | a | Conteúdo atual, duração recalculada pelas coleções/páginas atuais, visualizações/recorrências, limites de Auth/binários/credenciais e conferência de vínculos/contadores restaurados |
 | `docs/QUOTAS.md` | a | Custos/limites atuais, busca/contexto/lotes, diagnóstico e Push; estimativas antigas detalhadas acessíveis no Git |
 | `docs/ACESSIBILIDADE.md` | a | Corrigido para 19 telas/38 cenários, privacidade incluída; mantidos limites da auditoria |
 | `docs/DEPLOY.md` | a | Pipeline atual, npm ci, ID de artefato, retentativa obrigatória e descrição curta de registro; sem mudar workflow |
@@ -46,7 +46,7 @@ Verificações locais desta revisão: 302 testes unitários/servidor em 42 arqui
 
 | Conjunto | Antes (bytes) | Depois (bytes) | Redução |
 | --- | ---: | ---: | ---: |
-| `docs/` inteira, com histórico/imagem | 659,537 | 440,248 | 33.2% |
-| Markdown de `docs/` | 372,332 | 153,043 | 58.9% |
+| `docs/` inteira, com histórico/imagem | 659,537 | 440,555 | 33.2% |
+| Markdown de `docs/` | 372,332 | 153,350 | 58.8% |
 | `STATUS.md` | 72,928 | 3,361 | 95.4% |
 | `VALIDACAO.md` | 115,874 | 7,143 | 93.8% |

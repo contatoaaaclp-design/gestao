@@ -44,11 +44,13 @@ Até cinco inscrições por conta, mantidas no documento privado já existente. 
 
 Configurações permite escolher propostas e prazos/outros avisos, para todos os aparelhos da conta. Silenciar Push não remove a caixa de entrada. O diagnóstico consulta a primeira página dos últimos 20 avisos, respeita acesso atual aos quadros e não devolve endpoints ou chaves. Aceite do provedor não comprova exibição no aparelho. Convite, permissão por gesto, VAPID e frequência do agendador foram preservados.
 
-## Homologação real pendente
+## Homologação real e pendências
 
-O usuário forneceu uma credencial local fora do repositório, validada com acesso real de leitura ao Firebase em 28/12/2026. As seis contas institucionais estão ativas e têm escopos de Agenda/Drive registrados, sem marca de reconexão ou erro no registro da conexão. Há última sincronização de Agenda registrada para Mesa, Esportes, Marketing e Produtos; não há esse registro para Eventos/Sociocultural. Drive tem última sincronização registrada somente para Mesa. Esses estados vêm do Firestore, não de consulta ao Google em tempo real. A tentativa de acessar o navegador conectado retornou indisponibilidade do canal nativo. Nenhum evento, proposta, arquivo ou conexão real foi criado nesta entrega.
+O usuário forneceu uma credencial local fora do repositório, validada com acesso real de leitura ao Firebase em 28/12/2026. A consulta inicial registrou seis contas institucionais ativas com escopos de Agenda/Drive e sem marca de reconexão ou erro. Havia última sincronização de Agenda registrada para Mesa, Esportes, Marketing e Produtos; não para Eventos/Sociocultural. Drive tinha última sincronização registrada somente para Mesa. Esses estados iniciais vêm do Firestore, sem consulta ao Google em tempo real. A tentativa de acessar o navegador conectado retornou indisponibilidade do canal nativo.
 
-Após publicar a versão revisada:
+Após a publicação de `964fcdd`, passaram 29 requisições autenticadas de homologação do conector, usando credencial gerada pelo usuário e limitada ao quadro Atas. O ciclo real da Agenda da Mesa foi aprovado: envio pela sessão humana, atualização pelo conector com horário/fuso e remoção do evento aceita pela integração sem erro. O usuário também exportou e inspecionou um PDF institucional em Gestão 2027 e informou ter removido somente esse arquivo para a lixeira do Drive. A API confirmou o vínculo PDF; os três itens e o documento descartáveis foram removidos pelo conector, preservando auditoria/lixeira. Nenhuma conexão ou permissão OAuth foi alterada. Evidências e limites da comprovação em [VALIDACAO](VALIDACAO.md).
+
+Checklist restante (os ensaios acima cobrem somente a conta Mesa e o PDF):
 
 1. Titulares conferem as seis contas e consentimentos na central. Ausência de erro registrado não comprova funcionamento real.
 2. Mesa e diretoria usam uma demanda descartável, enviam dia inteiro e depois horário explícito, conferem link, atualização, conclusão e remoção.

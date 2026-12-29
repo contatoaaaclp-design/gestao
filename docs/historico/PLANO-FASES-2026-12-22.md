@@ -1,3 +1,5 @@
+> Arquivo morto: registro da época, sem valor de instrução atual. Recursos publicados e pendências estão em [STATUS](../STATUS.md); uso em [GUIA-DO-GESTAO](../GUIA-DO-GESTAO.md). A regra atual da Agenda está em [GOOGLE](../GOOGLE.md) e prevalece sobre a precedência antiga de responsável descrita aqui.
+
 # Melhorias Farol solicitadas em 22/12/2026
 
 Execução em fases do arquivo `prompt-farol-melhorias-completas-22-12.md`, fornecido pelo usuário. A autorização inclui implementação, testes e publicação pelo pipeline existente. A especificação não substitui os controles de acesso do código nem autoriza inventar dados institucionais. Não foram alteradas credenciais ou permissões Muse existentes.

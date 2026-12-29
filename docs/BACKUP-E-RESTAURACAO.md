@@ -1,12 +1,14 @@
 # Backup e restauração
 
+Revisado em 28/12/2026 contra a versão publicada `e367967`. Uso diário: [manual](GUIA-DO-GESTAO.md); resultado dos testes e limites reais: [VALIDACAO](VALIDACAO.md).
+
 ## Rotina da mesa
 
 Em Configurações → Dados e arquivos → Backup mensal da Atlética, a mesa pode gerar uma cópia, acompanhar o processamento e baixar as três últimas cópias completas, com data e tamanho. Há aviso se não existir cópia ou se a última tiver mais de 35 dias. Guardar também no Drive institucional da Atlética.
 
-O cron já existente processa uma página de 100 registros a cada oito minutos. A primeira execução de cada mês em São Paulo inicia uma cópia; falhas retomam a página pendente. A solicitação manual usa a mesma fila. Uma cópia só aparece depois de concluída; durante a execução, a versão anterior continua disponível. Um workspace com 12 quadros leva aproximadamente 14 horas, dependendo do volume e de falhas. O JSON representa o intervalo de coleta, não uma transação instantânea: evitar alterações durante uma cópia destinada à passagem de gestão.
+O cron já existente processa uma página de 100 registros a cada oito minutos. A primeira execução de cada mês em São Paulo inicia uma cópia; falhas retomam a página pendente. A solicitação manual usa a mesma fila. Uma cópia só aparece depois de concluída; durante a execução, a versão anterior continua disponível. A duração depende das páginas de todas as fontes, inclusive coleções vazias: hoje são 22 coleções por quadro e 12 fontes globais. Com 12 quadros e uma página por fonte, são 276 páginas mais a finalização, aproximadamente 37 horas sem falhas; páginas adicionais ou novas tentativas aumentam esse tempo. Não é um prazo garantido. O JSON representa o intervalo de coleta, não uma transação instantânea: evitar alterações durante uma cópia destinada à passagem de gestão.
 
-O arquivo contém quadros (incluindo arquivados e permissões), itens, comentários, atividades, automações, documentos, metadados de anexos, modelos, propostas, membros, equipes e dados protegidos da migração/organização. Senhas, tokens, chaves de formulário e credenciais são removidos. Firebase Auth e arquivos binários não são exportados: copiar os binários separadamente e conferir o acesso Google dos usuários no destino. Formulários precisam de novo link após restaurar. Tokens Muse devem ser recriados pela pessoa autorizada; propostas antigas devem ser conferidas e, se necessário, rejeitadas e recriadas.
+O arquivo contém quadros (incluindo arquivados e permissões), itens, comentários, atividades, automações, documentos, metadados de anexos, modelos/recorrências, visualizações salvas, lançamentos e previsões financeiras, fichas operacionais, propostas, membros, equipes e dados protegidos da migração/organização. Senhas, tokens, chaves de formulário, inscrições Push e credenciais são removidos. Visualizações pessoais ficam fora do backup manual de quadro de outro membro; a mesa pode incluí-las no backup institucional/administrativo. Firebase Auth e arquivos binários não são exportados: copiar os binários separadamente e conferir o acesso Google dos usuários no destino. Formulários precisam de novo link após restaurar. Tokens Muse devem ser recriados pela pessoa autorizada, respeitando o [contrato atual 1.4.0](CONECTOR-MUSE.md); propostas antigas devem ser conferidas e, se necessário, rejeitadas e recriadas. Reconectar as contas Google; vínculos restaurados não comprovam uma Agenda válida no destino. Contadores anuais de ofícios restaurados ficam bloqueados até nova conferência da mesa.
 
 ## Armazenamento e plano gratuito
 
@@ -18,7 +20,7 @@ Limite conservador de 10 MB por JSON; no máximo três cópias concluídas e uma
 
 1. Baixar uma cópia concluída e guardá-la no Drive da conta `contato.aaaclp@gmail.com`. Conferir data, tamanho e JSON antes de prosseguir. Fazer cópia separada dos binários de anexos.
 2. Criar/selecionar um projeto Firebase institucional de destino **vazio**. Não usar as credenciais de produção. O script recusa destinos com quadros, membros, equipes, propostas, convites, tokens ou dados protegidos. Não há sobrescrita nem rollback automático; em falha parcial, recriar um destino vazio antes de repetir.
-3. Instalar as dependências com Node compatível com `package.json`: `npm ci --legacy-peer-deps`.
+3. Instalar as dependências com Node compatível com `package.json`: `npm ci`.
 4. Colocar o JSON da conta de serviço do **destino** fora do repositório e definir no PowerShell:
 
    ```powershell

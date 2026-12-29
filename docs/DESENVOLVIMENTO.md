@@ -1,18 +1,18 @@
 # Desenvolvimento do Farol
 
-Referência revisada em 21/12/2026 a partir de `package.json`, das configurações de teste e do código. Para operar o sistema, veja o [guia de uso](GUIA-DO-GESTAO.md); para publicar, veja [DEPLOY.md](DEPLOY.md).
+Referência revisada em 28/12/2026 a partir de `package.json`, das configurações de teste e do código. Para operar o sistema, veja o [guia de uso](GUIA-DO-GESTAO.md); para publicar, veja [DEPLOY.md](DEPLOY.md).
 
 ## Requisitos e demonstração
 
 - Node.js **24.12.0 ou superior**; `.nvmrc` fixa `24.12.0` e a CI usa a versão principal 24.
-- npm e instalação com `--legacy-peer-deps`, como na CI.
+- npm e instalação com `npm ci`, como na CI; preservar o lockfile.
 - Chromium do Playwright para testes de navegador e geração de ícones.
 - Java 21 para executar os testes de regras com o emulador Firestore, como na CI.
 
 Na raiz do repositório:
 
 ```powershell
-npm ci --legacy-peer-deps
+npm ci
 npm run dev
 ```
 
@@ -87,12 +87,28 @@ O evento `scheduled` dispara a cada minuto e seleciona uma fase por `minuto UTC 
 | 0 | Filas de escrita externa/GitHub e limpeza de limites expirados |
 | 1 | Sincronização de conexões externas |
 | 2 | Prazos, lembretes Marine e SLA |
-| 3 | Até cinco eventos de automação |
+| 3 | Até cinco eventos de automação (incluindo transferência de e-mail à fila) |
 | 4 | Backup mensal retomável |
 | 5 | Expiração de propostas |
-| 6 | Envio de Web Push |
+| 6 | Despertar a fila de e-mail e enviar Web Push |
 | 7 | Geração de recorrências |
 
 Cada fase volta a cada oito minutos, sujeita aos lotes e à continuidade por cursor. Isso não garante entrega de alertas ou criação de demandas no instante exato. Consulte os procedimentos de [backup](BACKUP-E-RESTAURACAO.md) e [notificações](NOTIFICACOES.md) e acompanhe `scheduled_failed` nos logs do Worker.
 
-Ao alterar comportamento ou operação, atualize o guia correspondente e os limites em [STATUS.md](STATUS.md). Registre em [VALIDACAO.md](VALIDACAO.md) apenas verificações efetivamente executadas, com ambiente e pendências. A identificação da versão publicada e o registro automático de release são descritos em [DEPLOY.md](DEPLOY.md).
+API do conector publicada: **1.4.0**. Busca/contexto/texto e lotes retomáveis estão em `worker/connector-productivity.ts` e `worker/batch.ts`; contrato em [CONECTOR-MUSE](CONECTOR-MUSE.md). Diagnóstico Google em `worker/integration-health.ts`; até cinco inscrições Push por conta em `worker/push.ts`. Referência de cotas: [QUOTAS](QUOTAS.md).
+
+Ao alterar comportamento ou operação, atualize o guia correspondente e o estado em [STATUS.md](STATUS.md). Registre em [VALIDACAO.md](VALIDACAO.md) apenas verificações efetivamente executadas, com ambiente e pendências. A identificação da versão publicada e o registro automático de release são descritos em [DEPLOY.md](DEPLOY.md).
+
+## Importação e administração de dados
+
+Esses comandos alteram dados quando recebem `--apply`; não fazem parte de atualização documental nem do primeiro acesso. Use credenciais de destino revisadas fora do repositório e simulação antes de aplicar. Relatórios em `.migration/` podem conter dados privados e não entram no Git.
+
+Marine: `npm run seed:marine` prepara/simula estrutura sem itens; `npm run import:marine -- 'C:\caminho\gestao-import-monday-73-itens.json'` simula o arquivo fornecido. Aplicação explícita usa `--apply --date-policy=confirm`. [Decisões e evidência da importação](MARINE-2027.md).
+
+Importador monday: configure `MONDAY_API_TOKEN` no ambiente seguro e execute `npm run migrate:monday` para inventário/simulação. Revise `.migration/report.json`, snapshot e `.migration/mapping.json`, com `reviewed:true`, mapeamentos `users`, `statuses` e `boards`. Cada quadro define módulo `work`, `crm`, `dev` ou `service` e membros autorizados; `skip:true` exclui da importação. Quadros importados são privados. Só depois use `npm run migrate:monday -- --apply`; `--files` inclui anexos com Supabase configurado. Checkpoint permite retomar sem duplicar, e `--refresh` atualiza explicitamente a partir de novo inventário. Confira contagens/amostras e `.migration/migration-result.json` antes de encerrar a origem.
+
+Workdocs, automações, permissões complexas e integrações não são portados automaticamente. Fórmulas/espelhos/tipos sem correspondência ficam como texto e no snapshot para revisão. Subtarefas: um nível; anexos acima de 10 MB e colunas além do limite são relatados sem excluir a origem.
+
+Dependabot verifica npm e Actions semanalmente, segunda às 09h em São Paulo, até cinco PRs por ecossistema. Vite/plugin React e transporte de artefatos são agrupados; não há merge automático. Revisar compatibilidade/changelog e CI no commit antes de mesclar. O histórico de decisões técnicas está em [REGISTROS](historico/REGISTROS-ATE-2026-12-28.md).
+
+Não há script de lint Markdown ou verificador de links no `package.json`. Em revisão documental, conferir destinos/âncoras internos e diff sem mudanças de código. `tests/release.test.ts` testa o registro em STATUS usando uma pasta temporária; se a suíte for executada, não precisa acrescentar release ao arquivo real. A CI de PR executa a suíte completa mesmo em documentação; push exclusivamente documental não publica.

@@ -1,3 +1,5 @@
+> Arquivo morto: registro da época, sem valor de instrução atual. Recursos publicados e pendências estão em [STATUS](../STATUS.md); uso em [GUIA-DO-GESTAO](../GUIA-DO-GESTAO.md). A regra atual da Agenda está em [GOOGLE](../GOOGLE.md) e prevalece sobre a precedência antiga de responsável descrita aqui.
+
 # Melhorias das diretorias — execução em 27/12/2026
 
 Referência: `prompt-farol-melhorias-diretorias-26-12.md`, fornecido pelo usuário. Implementação local; este registro não declara publicação, envio ao GitHub ou homologação em produção.

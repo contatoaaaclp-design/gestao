@@ -1,6 +1,6 @@
 # E-mail transacional do Farol
 
-Implementação inicial de 23/12/2026; modelo visual reformulado em 23/12/2026. Na validação operacional de 23/12/2026, a mesa informou conta Resend Free (`contato.aaaclp@gmail.com`), domínio `aaaclp.com` verificado, `RESEND_API_KEY` cadastrado no Worker, tela **Configurações → Notificações por e-mail** exibindo **“E-mail configurado.”** e recebimento do e-mail de teste vindo de `farol@aaaclp.com`. Nenhuma conta, assinatura paga, cartão ou alteração de DNS é criada pelo código.
+Referência revisada em 28/12/2026 contra `worker/email-queue.ts` e a versão publicada `e367967`. Operação simples no [manual](GUIA-DO-GESTAO.md#notificações-pwa-e-e-mail). Modelo visual reformulado em 23/12/2026. Na validação operacional de 23/12/2026, a mesa informou conta Resend Free (`contato.aaaclp@gmail.com`), domínio `aaaclp.com` verificado, `RESEND_API_KEY` cadastrado no Worker, tela **Configurações → Notificações por e-mail** exibindo **“E-mail configurado.”** e recebimento do e-mail de teste vindo de `farol@aaaclp.com`. Nenhuma conta, assinatura paga, cartão ou alteração de DNS é criada pelo código.
 
 ## Modelo visual e compatibilidade
 
@@ -16,7 +16,7 @@ Na tela **Configurações → Notificações por e-mail**, enquanto a consulta i
 
 ## Configuração manual pela mesa
 
-1. Criar uma conta institucional no [Resend](https://resend.com), usando o plano **Free** de e-mails transacionais. Não habilitar upgrade, excedentes pagos nem outros serviços pagos. O limite contratado neste projeto é 100 envios/dia e 3.000/mês. Reservar a conta para os avisos do Farol; outros aplicativos compartilham a cota do provedor.
+1. Criar uma conta institucional no [Resend](https://resend.com), usando o plano **Free** de e-mails transacionais. Não habilitar upgrade, excedentes pagos nem outros serviços pagos. Os tetos internos configurados neste projeto são 100 tentativas/dia e 3.000/mês; confira também a franquia atual da conta no provedor. Reservar a conta para os avisos do Farol; outros aplicativos compartilham a cota do provedor.
 2. Em Domains, adicionar `aaaclp.com`. Na conta Cloudflare do contato, abrir DNS → Records e copiar **exatamente os nomes, tipos, conteúdos e prioridades fornecidos pelo Resend** para DKIM e SPF/retorno de mensagens. Registros que admitem proxy devem ficar DNS only. Não inventar chaves DKIM ou substituir registros MX de recebimento existentes. Não criar dois SPF no mesmo nome: se houver um SPF, revisar a composição antes de alterar. O remetente sugerido é `Farol AAA CLP <farol@aaaclp.com>`; as respostas vão para `contato.aaaclp@gmail.com`.
 3. Conferir o DMARC existente em `_dmarc.aaaclp.com`. Se ausente, iniciar com `v=DMARC1; p=none`, acompanhar a autenticação e revisar a política antes de torná-la restritiva. Não substituir uma política institucional já definida. Voltar ao Resend e verificar os registros até o domínio aparecer como Verified. A configuração não exige contratar uma caixa postal no domínio.
 4. Gerar uma API key **Sending access**, limitada ao domínio, e guardá-la no cofre institucional. No computador autorizado, executar `npx wrangler secret put RESEND_API_KEY` e colar a chave **somente no prompt interativo local**. Nunca enviar a chave por mensagem/chat, ticket, PR ou screenshot; nunca criar variável `VITE_RESEND_API_KEY`, incluí-la em `wrangler.jsonc` ou versioná-la. O pipeline usa o segredo já cadastrado no Worker.
@@ -57,8 +57,6 @@ Manutenção autenticada, restrita à mesa/admin e recusada ao conector:
 
 Essas rotas usam a sessão Firebase normal da mesa; não aceitar nem compartilhar API key do Resend como autenticação. Manutenção e reenvio não são executados automaticamente nem fazem parte dos testes com contas reais.
 
-## Homologação com conta real
+## Evidências e conferências
 
-Já validado manualmente em 23/12/2026 (conforme relato da mesa): conta Resend Free (`contato.aaaclp@gmail.com`), domínio `aaaclp.com` verificado, `RESEND_API_KEY` no Worker, tela exibindo “E-mail configurado.” e e-mail de teste recebido pela mesa vindo de `farol@aaaclp.com`.
-
-Ainda pendente: conferir o novo modelo visual recebido na mesa (incluindo exibição com imagens bloqueadas e no celular), autenticação SPF/DKIM/DMARC no cabeçalho recebido, proposta real chegando só à diretoria dona, preferências e isolamento entre diretorias, prazo real e encaminhamentos, e resumo semanal após fechamento. Aprovação automatizada com Resend mockado não comprova entregabilidade, spam ou acesso às contas reais. Registrar resultados em `docs/VALIDACAO.md` sem segredos.
+Teste recebido pela mesa em 23/12/2026; demais categorias, isolamento, aparência e cabeçalhos recebidos têm seus limites registrados em [VALIDACAO](VALIDACAO.md), a fonte única de homologação. Esta integração não usa Gmail. Mudanças da API Muse 1.4.0, diagnóstico Google e até cinco aparelhos Push não alteram a fila Resend nem dão ao conector acesso às rotas administrativas de e-mail.

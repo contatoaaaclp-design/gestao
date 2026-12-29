@@ -1,10 +1,12 @@
 # Firebase e Cloudflare: configuração da empresa
 
+Referência revisada em 28/12/2026 contra a configuração e o código publicados `e367967`. Segredos existentes são preservados; esta revisão não configura serviços nem altera dados.
+
 A hospedagem, a API e o agendamento usam exclusivamente Cloudflare Workers, mantendo o plano gratuito. O banco principal é Firebase/Firestore e os arquivos ficam no Supabase privado.
 
 ## Configuração registrada
 
-Resumo dos registros de 20–21/12/2026, sem nova conferência de contas nesta revisão documental. Consulte [VALIDACAO.md](VALIDACAO.md) para evidências e pendências.
+Base de infraestrutura registrada em 20–21/12/2026, sem nova leitura de contas/segredos nesta revisão. Disponibilidade e SHA público foram reconferidos em 28/12; Agenda/PDF da mesa e consultas Muse têm evidências posteriores. Consulte [VALIDACAO.md](VALIDACAO.md) para evidências e pendências.
 
 - Firebase: projeto `gestao-189af`, aplicativo Web e Firestore `(default)` em modo nativo/Standard, região `nam5`.
 - Regras e índices do repositório publicados.
@@ -34,7 +36,10 @@ Para preparar o ambiente local, execute `npm run config:init -- gestao-189af`. O
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Projeto Supabase e chave de serviço com acesso ao bucket privado | Segredos do Worker |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Cliente OAuth para Agenda/Drive; separado do login Firebase. Ver [GOOGLE.md](GOOGLE.md) | Segredos opcionais do Worker |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_WEBHOOK_SECRET` | Aplicativo OAuth e webhook GitHub | Segredos opcionais do Worker |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Configuração institucional de Web Push | Segredos opcionais do Worker; ver [NOTIFICACOES.md](NOTIFICACOES.md) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Configuração institucional de Web Push, até cinco aparelhos por conta | Segredos opcionais do Worker; ver [NOTIFICACOES.md](NOTIFICACOES.md) |
+| `RESEND_API_KEY` | Chave restrita de envio do e-mail institucional | Segredo opcional do Worker; ver [EMAIL](EMAIL.md) |
+| `EMAIL_FROM`, `EMAIL_REPLY_TO` | Remetente/resposta institucionais | Variáveis de servidor em `wrangler.jsonc` |
+| `EMAIL_QUEUE` | Fila em Durable Object SQLite | Binding/migração em `wrangler.jsonc`, publicado pela CI |
 
 Em Firebase → Configurações do projeto → Geral → Seus aplicativos, selecione o aplicativo Web para obter os quatro campos públicos. A credencial de servidor vem de Contas de serviço e deve ficar fora do repositório. No `.env.local`, a chave PEM pode ficar entre aspas duplas com `\n` entre as linhas; o backend aceita quebras reais ou escapadas. Não prefixe segredos com `VITE_`.
 
@@ -48,7 +53,7 @@ npm run config:cloudflare
 npx wrangler secret bulk .wrangler/deploy-secrets.json
 ```
 
-O arquivo temporário de segredos está ignorado pelo Git. `config:cloudflare` exporta as credenciais Firebase, Supabase, proteção OAuth e integrações Google/GitHub preenchidas. As três variáveis VAPID não entram nessa exportação; cadastre-as separadamente com `npx wrangler secret put NOME`, conforme [NOTIFICACOES.md](NOTIFICACOES.md). O comando `secret bulk` configura o Worker remoto; ele não prepara o backend local. Para desenvolvimento, use `.dev.vars` conforme [DESENVOLVIMENTO.md](DESENVOLVIMENTO.md). A publicação usa a CI de `main`; credenciais do GitHub Actions, registro de versão e fallback manual estão em [DEPLOY.md](DEPLOY.md).
+O arquivo temporário de segredos está ignorado pelo Git. `config:cloudflare` exporta as credenciais Firebase, Supabase, proteção OAuth e integrações Google/GitHub preenchidas. As variáveis VAPID e `RESEND_API_KEY` não entram nessa exportação; cadastre-as separadamente com `npx wrangler secret put NOME`, conforme [NOTIFICACOES.md](NOTIFICACOES.md). O comando `secret bulk` configura o Worker remoto; ele não prepara o backend local. Para desenvolvimento, use `.dev.vars` conforme [DESENVOLVIMENTO.md](DESENVOLVIMENTO.md). A publicação usa a CI de `main`; credenciais do GitHub Actions, registro de versão e fallback manual estão em [DEPLOY.md](DEPLOY.md).
 
 O cron é o evento `scheduled` do Worker, configurado em `wrangler.jsonc` para disparar a cada minuto. Não depende de uma rota HTTP de agendamento nem de uma variável secreta adicional.
 
@@ -69,6 +74,6 @@ Esse comando cria o membro administrativo no Firestore; não cria uma conta de l
 
 ## O que depende de outras contas
 
-Anexos exigem o projeto Supabase, bucket privado e `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`. Gmail, Agenda, GitHub e Muse precisam da configuração descrita no README. O banco principal continua Firebase. Sem essas conexões, não considere as integrações validadas.
+Anexos exigem o projeto Supabase, bucket privado e `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`. Agenda/Drive seguem [GOOGLE](GOOGLE.md), com diagnóstico das seis contas; Gmail não é habilitado. GitHub depende de OAuth/webhook; Muse usa o [OpenAPI 1.4.0 e os perfis autorizados](CONECTOR-MUSE.md). E-mail Resend tem configuração própria em [EMAIL](EMAIL.md). O banco principal continua Firebase. Sem essas conexões, não considere as integrações validadas.
 
 Depois de publicar, teste login Google, criação e persistência de um item e instalação do PWA em um celular real. O cron alterna as fases a cada minuto; acompanhe erros `scheduled_failed` nos logs e o consumo das cotas gratuitas.
